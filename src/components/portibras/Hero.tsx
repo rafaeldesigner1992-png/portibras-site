@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { MessageCircle, ShieldCheck, MapPin } from "lucide-react";
 import heroImg from "@/assets/hero-firedoor.jpg";
-import { WHATSAPP_URL } from "./WhatsAppFloat";
+import { WHATSAPP_URL, trackWhatsAppConversion } from "./WhatsAppFloat";
 
 export function Hero() {
   return (
@@ -63,6 +63,7 @@ export function Hero() {
             href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={trackWhatsAppConversion}
             className="group inline-flex items-center gap-3 rounded-md bg-gradient-red px-7 py-4 text-base font-semibold text-white shadow-red transition-all hover:translate-y-[-2px] hover:brightness-110"
           >
             <MessageCircle className="h-5 w-5" strokeWidth={2.5} />

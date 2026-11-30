@@ -14,18 +14,35 @@ export const Route = createFileRoute("/")({
     meta: [
       {
         title:
-          "PORTIBRAS — Manutenção de Portas Corta-Fogo no Rio de Janeiro",
+          "Porta Corta-Fogo RJ | R Fire & Portibras — Desde 2015",
       },
       {
         name: "description",
         content:
-          "Manutenção e instalação especializada de portas corta-fogo no RJ. Peças direto da fábrica, parcelamento em até 12x e relatório técnico digital próprio.",
+          "Manutenção, instalação e fornecimento de portas corta-fogo no Rio de Janeiro. Laudos técnicos fotográficos, conformidade ABNT NBR 11742 e AVCB. R Fire & Portibras — desde 2015. Orçamento gratuito.",
       },
-      { property: "og:title", content: "PORTIBRAS — Portas Corta-Fogo RJ" },
+      {
+        name: "keywords",
+        content:
+          "porta corta-fogo rio de janeiro, manutenção porta corta-fogo rj, instalação porta corta-fogo, laudo técnico ABNT NBR 11742, AVCB bombeiros, porta corta-fogo condomínio, r fire portibras",
+      },
+      { property: "og:title", content: "R Fire & Portibras | Porta Corta-Fogo RJ" },
       {
         property: "og:description",
         content:
-          "Segurança real e conformidade técnica para seu condomínio. Especialistas em portas corta-fogo no Rio de Janeiro.",
+          "Manutenção, instalação e laudos técnicos de portas corta-fogo no RJ. Desde 2015. Maracanã, Shopping Leblon, CCBB e +500 clientes atendidos.",
+      },
+      { property: "og:image", content: "https://www.rfire.com.br/og-image.jpg" },
+      { property: "og:url", content: "https://www.rfire.com.br" },
+      { property: "og:type", content: "website" },
+      { property: "og:locale", content: "pt_BR" },
+      { property: "og:site_name", content: "R Fire & Portibras" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "R Fire & Portibras | Porta Corta-Fogo RJ" },
+      {
+        name: "twitter:description",
+        content:
+          "Manutenção, instalação e laudos técnicos de portas corta-fogo no RJ. Desde 2015.",
       },
     ],
   }),

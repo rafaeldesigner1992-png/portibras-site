@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { MessageCircle, CreditCard, Factory, Flame } from "lucide-react";
-import { WHATSAPP_URL } from "./WhatsAppFloat";
+import { WHATSAPP_URL, trackWhatsAppConversion } from "./WhatsAppFloat";
 
 export function FinalCTA() {
   return (
@@ -52,6 +52,7 @@ export function FinalCTA() {
             href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={trackWhatsAppConversion}
             className="group inline-flex items-center gap-3 rounded-md bg-gradient-red px-8 py-5 text-base font-semibold text-white shadow-red transition hover:translate-y-[-2px] hover:brightness-110"
           >
             <MessageCircle className="h-5 w-5" strokeWidth={2.5} />
