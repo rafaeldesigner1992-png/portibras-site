@@ -82,15 +82,15 @@ function Inicio() {
       </div>
 
       {/* Cartões */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         {tiles.map(({ href, icone: Icone, titulo, valor, detalhe, destaque }) => (
           <Link key={titulo} to={href}
-            className={cn("flex min-h-[9.5rem] flex-col justify-between rounded-3xl p-4 transition active:scale-[.98]",
+            className={cn("flex min-h-[6.75rem] flex-col justify-between gap-2.5 rounded-2xl p-3.5 transition active:scale-[.98]",
               destaque ? cn(GRADIENTE, "shadow-lg shadow-[#1a6b2f]/20") : "border border-gray-200 bg-white hover:border-[#1a6b2f]")}>
-            <Icone className={cn("h-6 w-6", destaque ? "" : "text-[#1a6b2f] dark:text-[#5eea8a]")} />
+            <Icone className={cn("h-5 w-5", destaque ? "" : "text-[#1a6b2f] dark:text-[#5eea8a]")} />
             <div>
               <p className={cn("text-xs font-medium", destaque ? "opacity-70" : "text-gray-500")}>{titulo}</p>
-              <p className={cn("mt-0.5 truncate text-xl font-bold", destaque ? "" : "text-gray-900")}>{valor}</p>
+              <p className={cn("mt-0.5 truncate text-base font-bold", destaque ? "" : "text-gray-900")}>{valor}</p>
               <p className={cn("mt-0.5 truncate text-[11px]", destaque ? "opacity-70" : "text-gray-500")}>{detalhe}</p>
             </div>
           </Link>

@@ -23,8 +23,6 @@ export const ITENS = [
   { href: "/portal/dados", label: "Meus dados", icon: UserCog },
 ] as const;
 
-const PRINCIPAIS: string[] = ["/portal", "/portal/servicos", "/portal/conversas", "/portal/documentos"];
-
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { escuro } = useTema();
   const dados = usePortalDados();
@@ -33,7 +31,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const ativo = (href: string, exato?: boolean) => (exato ? pathname === href : pathname.startsWith(href));
   const [mais, setMais] = useState(false);
   useEffect(() => { setMais(false); }, [pathname]);
-  const emMais = !PRINCIPAIS.some((h) => ativo(h, h === "/portal"));
+  const noServicos = ["/portal/servicos", "/portal/vistorias", "/portal/chamados"].some((h) => ativo(h));
 
   return (
     <div className={cn("flex min-h-[100dvh] bg-gray-50", escuro ? "painel-dark dark" : "bg-[#f6f8f6] text-gray-900")}>
@@ -82,11 +80,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </div>}
 
         {/* Topo */}
-        <header className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 md:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-gray-200 bg-[#f6f8f6] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:bg-[#050806] md:px-8 md:pt-3">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/icons/portal-icon-192.png" alt="Portibras" className="h-9 w-9 flex-shrink-0 rounded-lg md:hidden" />
+            <Link to="/portal" className="flex-shrink-0 md:hidden"><img src="/icons/portal-icon-192.png" alt="Início" className="h-9 w-9 rounded-lg" /></Link>
             <div className="min-w-0">
-              <p className="line-clamp-2 text-sm font-semibold leading-tight text-gray-900">{dados.cliente.nome}</p>
+              <p className="truncate text-sm font-semibold text-gray-900">{dados.cliente.nome}</p>
               <p className="truncate text-xs text-gray-500">CNPJ {dados.cliente.cnpj}</p>
             </div>
           </div>
@@ -95,18 +93,18 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 pb-32 md:pb-0">{children}</main>
+        <main className="flex-1 pb-36 md:pb-0">{children}</main>
       </div>
 
-      {/* Barra inferior flutuante — celular */}
+      {/* Barra inferior — celular: Serviços | Chat | Menu */}
       {mais && (
         <>
           <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden" onClick={() => setMais(false)} />
-          <div className="pt-pop fixed inset-x-3 bottom-[5.75rem] z-50 rounded-3xl border border-white/10 bg-[#101612]/95 p-4 text-white shadow-2xl backdrop-blur-xl md:hidden">
+          <div className="pt-pop fixed inset-x-3 bottom-[6.5rem] z-50 rounded-3xl border border-white/10 bg-[#101612]/95 p-4 text-white shadow-2xl backdrop-blur-xl md:hidden">
             <div className="grid grid-cols-3 gap-2">
-              {ITENS.filter((i) => !PRINCIPAIS.includes(i.href)).map(({ href, label, icon: Icon }) => (
-                <Link key={href} to={href} className={cn("flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-xs font-medium transition",
-                  ativo(href) ? "bg-[#1a6b2f]/40 text-[#5eea8a]" : "bg-white/5 text-white/80 hover:bg-white/10")}>
+              {ITENS.filter((i) => i.href !== "/portal/conversas").map(({ href, label, icon: Icon, ...r }) => (
+                <Link key={href} to={href} className={cn("flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs font-medium transition",
+                  ativo(href, "exato" in r ? r.exato : false) ? "bg-[#1a6b2f]/40 text-[#5eea8a]" : "bg-white/5 text-white/80 hover:bg-white/10")}>
                   <Icon className="h-5 w-5" /> {label}
                 </Link>
               ))}
@@ -118,29 +116,23 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           </div>
         </>
       )}
-      <nav className="fixed inset-x-3 bottom-3 z-40 md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="mx-auto flex max-w-md items-center justify-around rounded-[28px] border border-gray-200 bg-white/90 px-2 py-2 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-[#101612]/90">
-          {ITENS.filter((i) => PRINCIPAIS.includes(i.href)).map(({ href, label, icon: Icon, ...r }) => {
-            const on = ativo(href, "exato" in r ? r.exato : false);
-            return (
-              <Link key={href} to={href} className={cn("flex min-w-[3.75rem] flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[10px] font-semibold transition", on ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
-                <span className={cn("relative flex h-8 w-11 items-center justify-center rounded-2xl transition", on && "bg-[#1a6b2f]/15")}>
-                  <Icon className="h-5 w-5" />
-                  {href === "/portal/conversas" && naoLidas > 0 && (
-                    <span className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{naoLidas > 9 ? "9+" : naoLidas}</span>
-                  )}
-                </span>
-                {label}
-              </Link>
-            );
-          })}
+      {/* Faixa sólida: nada do conteúdo aparece atrás ou em volta da barra */}
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-[#f6f8f6] px-4 pt-2 dark:bg-[#050806] md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <nav className="relative mx-auto flex h-16 max-w-xs items-center justify-between rounded-full border border-gray-200 bg-white px-7 shadow-xl dark:border-white/10 dark:bg-[#101612]">
+          <Link to="/portal/servicos" className={cn("flex flex-col items-center gap-0.5 text-[10px] font-semibold", noServicos ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
+            <Wrench className="h-[22px] w-[22px]" /> Serviços
+          </Link>
+          <Link to="/portal/conversas" search={{ c: undefined }} aria-label="Conversas"
+            className={cn("absolute left-1/2 top-0 flex h-[4.25rem] w-[4.25rem] -translate-x-1/2 -translate-y-1/3 items-center justify-center rounded-full bg-gradient-to-br from-[#2fb85f] to-[#1a6b2f] text-white shadow-lg shadow-[#1a6b2f]/40 ring-4 ring-[#f6f8f6] transition active:scale-95 dark:ring-[#050806]")}>
+            <MessagesSquare className="h-7 w-7" />
+            {naoLidas > 0 && <span className="absolute -right-0.5 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-[#f6f8f6] dark:ring-[#050806]">{naoLidas > 9 ? "9+" : naoLidas}</span>}
+          </Link>
           <button type="button" onClick={() => setMais((v) => !v)} aria-expanded={mais}
-            className={cn("flex min-w-[3.75rem] flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[10px] font-semibold transition", mais || emMais ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
-            <span className={cn("flex h-8 w-11 items-center justify-center rounded-2xl transition", (mais || emMais) && "bg-[#1a6b2f]/15")}><LayoutGrid className="h-5 w-5" /></span>
-            Mais
+            className={cn("flex flex-col items-center gap-0.5 text-[10px] font-semibold", mais ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
+            <LayoutGrid className="h-[22px] w-[22px]" /> Menu
           </button>
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       <InstallPrompt />
     </div>
