@@ -4,7 +4,8 @@ import {
   BadgeCheck, Building2, CheckCircle2, Clock, Globe, Loader2, MessageSquare,
   RefreshCw, ShieldAlert, ShieldCheck, Users, XCircle, Activity, Plus, Mail, UserCog,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { ponte, enviarAvisosPendentes } from "@/lib/portalPonte";
+import { ConversaPainel } from "@/components/painel/ConversaPainel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel/portal")({
@@ -28,7 +29,7 @@ type ClienteRow = {
   acessos_30d: number; servicos: number; vistorias_aprovadas: number; vistorias_total: number; contatos: number;
 };
 type AtividadeRow = { criado_em: string; email: string | null; cnpj: string | null; cliente_nome: string | null; acao: string };
-type ConversaRow = { id: string; cnpj: string; cliente_nome: string | null; status: string; card_origem_id: string | null; criado_em: string; atualizado_em: string };
+type ConversaRow = { id: string; cnpj: string; cliente_nome: string | null; status: string; card_origem_id: string | null; criado_em: string; atualizado_em: string; aberta_por_email: string | null; ultima_msg: string | null; ultimo_autor: string | null; total: number };
 
 // ─── Utilidades ──────────────────────────────────────────────────────────────
 const fmtCnpj = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -42,28 +43,6 @@ const STATUS_COR: Record<string, string> = {
   recusado: "bg-red-100 text-red-800",
   revogado: "bg-gray-200 text-gray-700",
 };
-
-// ─── Ponte com o banco do portal ────────────────────────────────────────────
-// O painel continua com o login que já funciona (Supabase). Cada ação vai para /api/portal-admin,
-// que confere esse login no servidor (perfil admin) e só então fala com o banco do portal.
-type RespostaPonte = { data: unknown; error: unknown; status: number };
-async function ponte(acao: string, extra: Record<string, unknown> = {}): Promise<RespostaPonte> {
-  try {
-    const { data: s } = await supabase.auth.getSession();
-    const token = s.session?.access_token;
-    if (!token) return { data: null, error: { message: "Sessão expirada. Entre novamente no sistema." }, status: 401 };
-    const r = await fetch("/api/portal-admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ acao, ...extra }),
-    });
-    const j = (await r.json().catch(() => ({}))) as { dados?: unknown; erro?: string };
-    if (!r.ok) return { data: null, error: { message: j.erro ?? "Falha ao falar com o portal" }, status: r.status };
-    return { data: j.dados ?? null, error: null, status: r.status };
-  } catch {
-    return { data: null, error: { message: "Sem conexão com o servidor" }, status: 0 };
-  }
-}
 
 // ─── Página ──────────────────────────────────────────────────────────────────
 type Estado = "carregando" | "sem_ponte" | "sem_permissao" | "erro" | "ok";
@@ -150,6 +129,12 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
   }, [carregarResumo]);
   // Ao abrir o Portal, traz os clientes da Base de Clientes do sistema (só cria/atualiza, nunca apaga).
   useEffect(() => { void sincronizar(); }, [sincronizar]);
+  // Enquanto o Portal está aberto: confere o resumo e dispara o e-mail de aviso da fila a cada minuto.
+  useEffect(() => {
+    enviarAvisosPendentes();
+    const t = setInterval(() => { if (document.visibilityState === "visible") { enviarAvisosPendentes(); void carregarResumo(); } }, 60000);
+    return () => clearInterval(t);
+  }, [carregarResumo]);
 
   const abas: { id: Aba; label: string; icon: typeof Users; badge?: number }[] = [
     { id: "vinculos", label: "Vínculos", icon: ShieldCheck, badge: resumo?.vinculos_pendentes },
@@ -207,7 +192,7 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
       {aba === "alteracoes" && <AbaAlteracoes onMudou={carregarResumo} />}
       {aba === "clientes" && <AbaClientes key={versao} />}
       {aba === "atividade" && <AbaAtividade />}
-      {aba === "conversas" && <AbaConversas />}
+      {aba === "conversas" && <AbaConversas onMudou={carregarResumo} />}
     </>
   );
 }
@@ -543,30 +528,54 @@ function AbaAtividade() {
 }
 
 // ─── Conversas (somente leitura por enquanto) ───────────────────────────────
-function AbaConversas() {
-  const buscar = useCallback(() => ponte("conversas"), []);
+function AbaConversas({ onMudou }: { onMudou: () => void }) {
+  const buscar = useCallback(() => ponte("inbox"), []);
   const { dados, carregando, erro, recarregar } = useLista<ConversaRow>(buscar);
+  const [aberta, setAberta] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<"abertas" | "aguardando" | "todas">("abertas");
+
+  // atualiza a lista sozinha enquanto a aba está aberta
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === "visible") void recarregar(); }, 15000);
+    return () => clearInterval(t);
+  }, [recarregar]);
+
+  const lista = dados.filter((c) => filtro === "todas" || (filtro === "aguardando" ? c.status === "aguardando" : c.status !== "encerrada"));
+  const aguardando = dados.filter((c) => c.status === "aguardando").length;
+
   return (
     <>
-      <Topo carregando={carregando} onRecarregar={recarregar} />
+      <Topo carregando={carregando} onRecarregar={() => { void recarregar(); onMudou(); }}>
+        {([["abertas", "Abertas"], ["aguardando", `Aguardando (${aguardando})`], ["todas", "Todas"]] as const).map(([f, rot]) => (
+          <button key={f} onClick={() => setFiltro(f)}
+            className={cn("rounded-full px-3 py-1 text-xs font-semibold", filtro === f ? "bg-gray-900 text-white" : "bg-white border border-gray-100 text-gray-600 hover:bg-gray-50")}>{rot}</button>
+        ))}
+      </Topo>
       {erro && <p className="mb-3 text-sm text-red-600">{erro}</p>}
-      <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-gray-500">
-            <tr><th className="p-3">Cliente</th><th className="p-3">Status</th><th className="p-3">Card da logística</th><th className="p-3">Atualizada</th></tr>
-          </thead>
-          <tbody>
-            {dados.map((c) => (
-              <tr key={c.id} className="border-t border-gray-50">
-                <td className="p-3"><span className="font-semibold text-gray-900">{c.cliente_nome ?? "—"}</span> <span className="font-mono text-xs text-gray-500">{fmtCnpj(c.cnpj)}</span></td>
-                <td className="p-3 capitalize">{c.status.replace("_", " ")}</td>
-                <td className="p-3">{c.card_origem_id ?? "—"}</td>
-                <td className="p-3 text-gray-600">{fmtData(c.atualizado_em)}</td>
-              </tr>
-            ))}
-            {!carregando && dados.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-gray-500">Nenhuma conversa ainda. O chat do portal será ligado nas próximas etapas.</td></tr>}
-          </tbody>
-        </table>
+      {!carregando && lista.length === 0 && (
+        <p className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-gray-500">Nenhuma conversa {filtro === "aguardando" ? "aguardando resposta" : "por aqui"}.</p>
+      )}
+      <div className="space-y-3">
+        {lista.map((c) => (
+          <div key={c.id} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+            <button className="flex w-full flex-wrap items-start gap-3 text-left" onClick={() => setAberta(aberta === c.id ? null : c.id)}>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-gray-900">{c.cliente_nome ?? "Cliente"}</span>
+                  <span className="font-mono text-xs text-gray-500">{fmtCnpj(c.cnpj)}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold",
+                    c.status === "aguardando" ? "bg-amber-100 text-amber-800" : c.status === "em_atendimento" ? "bg-blue-100 text-blue-800" : "bg-gray-200 text-gray-700")}>
+                    {c.status === "aguardando" ? "Aguardando" : c.status === "em_atendimento" ? "Em atendimento" : "Encerrada"}
+                  </span>
+                  {c.card_origem_id && <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-800">com card da logística</span>}
+                </div>
+                {c.ultima_msg && <p className="mt-1 truncate text-sm text-gray-600">{c.ultimo_autor === "equipe" ? "Você: " : c.ultimo_autor === "bot" ? "Bot: " : ""}{c.ultima_msg}</p>}
+                <p className="mt-0.5 text-xs text-gray-400">{c.aberta_por_email ?? "—"} · {c.total} mensagens · atualizada {fmtData(c.atualizado_em)}</p>
+              </div>
+            </button>
+            {aberta === c.id && <div className="mt-3"><ConversaPainel id={c.id} status={c.status} onMudou={() => { void recarregar(); onMudou(); }} /></div>}
+          </div>
+        ))}
       </div>
     </>
   );

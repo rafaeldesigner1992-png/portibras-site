@@ -145,6 +145,35 @@ export default async function handler(req: Req, res: Res) {
         const ok = (await sql`select public.ponte_decidir_alteracao(${id}::uuid, ${body.aprovar}::boolean, ${por}) as r`)[0]?.r;
         return ok ? res.status(200).json({ ok: true }) : res.status(409).json({ erro: "Pedido não está mais pendente" });
       }
+      case "inbox": {
+        const c = texto(body.cnpj, 30).replace(/\D/g, "");
+        return res.status(200).json({ dados: await sql`select * from public.ponte_inbox(${c || null}::text)` });
+      }
+      case "thread": {
+        const id = texto(body.id, 40);
+        if (!UUID.test(id)) return res.status(400).json({ erro: "dados inválidos" });
+        return res.status(200).json({ dados: await sql`select * from public.ponte_thread(${id}::uuid)` });
+      }
+      case "responder": {
+        const id = texto(body.id, 40);
+        const msg = texto(body.texto, 4000).trim();
+        if (!UUID.test(id) || !msg) return res.status(400).json({ erro: "dados inválidos" });
+        const ok = (await sql`select public.ponte_responder(${id}::uuid, ${msg}, ${por}) as r`)[0]?.r;
+        return ok ? res.status(200).json({ ok: true }) : res.status(404).json({ erro: "conversa não encontrada" });
+      }
+      case "status_conversa": {
+        const id = texto(body.id, 40);
+        const st = texto(body.status, 20);
+        if (!UUID.test(id) || !["aguardando", "em_atendimento", "encerrada"].includes(st)) return res.status(400).json({ erro: "dados inválidos" });
+        await sql`select public.ponte_status_conversa(${id}::uuid, ${st})`;
+        return res.status(200).json({ ok: true });
+      }
+      case "vincular_card": {
+        const id = texto(body.id, 40);
+        if (!UUID.test(id)) return res.status(400).json({ erro: "dados inválidos" });
+        await sql`select public.ponte_vincular_card(${id}::uuid, ${texto(body.card, 80)})`;
+        return res.status(200).json({ ok: true });
+      }
       case "clientes":
         return res.status(200).json({ dados: await sql`select * from public.ponte_clientes()` });
       case "atividade":

@@ -3,7 +3,6 @@ import {
   Home, Wrench, ClipboardCheck, CalendarDays, LifeBuoy, FolderOpen, Receipt, MessageCircle, FlaskConical, UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { WHATSAPP_PORTIBRAS } from "@/portal/dados";
 import { usePortalDados } from "@/portal/dadosReais";
 import { InstallPrompt } from "./InstallPrompt";
 import { SeletorTema } from "./SeletorTema";
@@ -25,7 +24,6 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const dados = usePortalDados();
   const pathname = useRouterState().location.pathname.replace(/\/$/, "") || "/";
   const ativo = (href: string, exato?: boolean) => (exato ? pathname === href : pathname.startsWith(href));
-  const zap = `https://wa.me/${WHATSAPP_PORTIBRAS}?text=${encodeURIComponent("Olá! Preciso de ajuda pelo Portal do Cliente.")}`;
 
   return (
     <div className={cn("flex min-h-[100dvh] bg-gray-50", escuro ? "painel-dark dark" : "bg-[#f6f8f6] text-gray-900")}>
@@ -56,10 +54,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="space-y-3 border-t border-gray-100 p-3">
           <div className="flex justify-center"><SeletorTema compacto /></div>
-          <a href={zap} target="_blank" rel="noreferrer"
+          <Link to="/portal/chamados"
              className="flex items-center justify-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#218a3a]">
             <MessageCircle className="h-4 w-4" /> Falar com a Portibras
-          </a>
+          </Link>
         </div>
       </aside>
 
@@ -81,10 +79,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex flex-shrink-0 items-center gap-2 md:hidden">
             <SeletorTema compacto />
-            <a href={zap} target="_blank" rel="noreferrer" aria-label="Falar com a Portibras"
+            <Link to="/portal/chamados" aria-label="Falar com a Portibras"
                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f] text-white">
               <MessageCircle className="h-4 w-4" />
-            </a>
+            </Link>
           </div>
         </header>
 

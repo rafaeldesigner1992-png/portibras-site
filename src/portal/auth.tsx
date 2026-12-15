@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { portalConfigurado, portal } from "@/lib/portalClient";
+import { avisarEquipe } from "./alerta";
 
 export type Sessao = { user: { id: string; email: string } };
 
@@ -85,6 +86,7 @@ export function AuthPortalProvider({ children }: { children: React.ReactNode }) 
       const { data, error } = await portal!.rpc("solicitar_vinculo", { p_cnpj: cnpj, p_telefone: telefone ?? null });
       if (error) return { erro: String(error.message).includes("muitas tentativas") ? "Muitas tentativas. Aguarde 1 hora e tente de novo." : "Não foi possível enviar o pedido." };
       if (data === "invalido") return { erro: "CNPJ inválido. Confira os números." };
+      if (String(data) === "pendente") avisarEquipe();
       await carregarVinculos();
       return { status: String(data) };
     },

@@ -4,6 +4,8 @@ import { Camera, Check, Send } from "lucide-react";
 import { Pagina, Cartao, Selo, Vazio, botaoPrimario } from "@/components/portal/ui";
 import { usePortalDados } from "@/portal/dadosReais";
 import { portal } from "@/lib/portalClient";
+import { ChatCliente } from "@/components/portal/ChatCliente";
+import { avisarEquipe } from "@/portal/alerta";
 
 export const Route = createFileRoute("/portal/chamados")({
   component: Chamados,
@@ -20,6 +22,7 @@ function Chamados() {
   const [assunto, setAssunto] = useState("");
   const [arquivo, setArquivo] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [aberto, setAberto] = useState<string | null>(null);
 
   async function abrir(e: React.FormEvent) {
     e.preventDefault();
@@ -31,13 +34,24 @@ function Chamados() {
     } else {
       if (!portal || !dados.cnpj) return;
       setEnviando(true);
-      const { error } = await portal.rpc("abrir_conversa", { p_cnpj: dados.cnpj, p_texto: assunto.trim() });
+      const { data: novoId, error } = await portal.rpc("abrir_conversa", { p_cnpj: dados.cnpj, p_texto: assunto.trim() });
       setEnviando(false);
       if (error) { setErro("Não foi possível abrir o chamado agora. Tente novamente em instantes."); return; }
+      avisarEquipe();
       await dados.recarregar();
+      if (typeof novoId === "string") setAberto(novoId);
     }
     setAssunto(""); setArquivo(null); setOk(true);
     setTimeout(() => setOk(false), 4000);
+  }
+
+  const atual = aberto ? lista.find(c => c.id === aberto) : null;
+  if (aberto && !dados.demo) {
+    return (
+      <Pagina titulo="Chamados" subtitulo="Converse com a equipe da Portibras. Tudo fica registrado aqui.">
+        <ChatCliente id={aberto} titulo={atual?.assunto ?? "Chamado"} onVoltar={() => setAberto(null)} onMudou={() => void dados.recarregar()} />
+      </Pagina>
+    );
   }
 
   return (
@@ -66,12 +80,12 @@ function Chamados() {
       {lista.length === 0 && <Vazio texto="Você ainda não abriu nenhum chamado." />}
       <div className="space-y-3">
         {lista.map(c => (
-          <Cartao key={c.id}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
+          <Cartao key={c.id} className={dados.demo ? "" : "cursor-pointer transition hover:border-[#1a6b2f]/50"}>
+            <div className="flex flex-wrap items-start justify-between gap-2" onClick={() => { if (!dados.demo) setAberto(c.id); }}>
               <p className="text-sm font-medium text-gray-900">{c.assunto}</p>
               <Selo tom={TOM[c.status]}>{c.status}</Selo>
             </div>
-            <p className="mt-1 text-xs text-gray-500">Aberto em {c.abertoEm}</p>
+            <p className="mt-1 text-xs text-gray-500">Aberto em {c.abertoEm}{!dados.demo && " · toque para conversar"}</p>
           </Cartao>
         ))}
       </div>

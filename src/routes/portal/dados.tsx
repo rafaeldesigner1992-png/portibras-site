@@ -4,6 +4,7 @@ import { Check, Send } from "lucide-react";
 import { Pagina, Cartao, Selo, Vazio, botaoPrimario } from "@/components/portal/ui";
 import { usePortalDados } from "@/portal/dadosReais";
 import { portal } from "@/lib/portalClient";
+import { avisarEquipe } from "@/portal/alerta";
 
 export const Route = createFileRoute("/portal/dados")({
   component: MeusDados,
@@ -52,7 +53,7 @@ function MeusDados() {
       return;
     }
     const r = String(data);
-    if (r === "ok") { setMsg({ ok: true, texto: "Pedido enviado. Nossa equipe confere e atualiza o seu cadastro." }); setValor(""); setDetalhe(""); await carregar(); }
+    if (r === "ok") { avisarEquipe(); setMsg({ ok: true, texto: "Pedido enviado. Nossa equipe confere e atualiza o seu cadastro." }); setValor(""); setDetalhe(""); await carregar(); }
     else if (r === "ja_pendente") setMsg({ ok: false, texto: "Você já enviou esse pedido e ele está em análise." });
     else if (r === "fila_cheia") setMsg({ ok: false, texto: "Há muitos pedidos em análise. Aguarde a resposta da equipe." });
     else setMsg({ ok: false, texto: tipo === "email" ? "E-mail inválido. Confira o endereço." : tipo === "telefone" ? "Telefone inválido. Use DDD + número." : "Confira o nome informado." });
