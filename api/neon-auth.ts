@@ -36,6 +36,9 @@ export default async function handler(req: Req, res: Res) {
     res.setHeader("Cache-Control", "no-store");
     const tipo = r.headers.get("content-type"); if (tipo) res.setHeader("Content-Type", tipo);
     const local = r.headers.get("location"); if (local) res.setHeader("Location", local);
+    // O token (JWT) que o portal usa para ler o banco vem nestes cabeçalhos; sem repassá-los o login
+    // "funciona" mas as consultas voltam vazias (vínculo aprovado não aparece).
+    for (const h of ["set-auth-jwt", "set-auth-token"]) { const v = r.headers.get(h); if (v) res.setHeader(h, v); }
     // Cookies voltam sem "Domain", ficando presos ao domínio do site.
     const cookies = r.headers.getSetCookie().map((c) => c.replace(/;\s*Domain=[^;]*/i, ""));
     if (cookies.length) res.setHeader("Set-Cookie", cookies);
