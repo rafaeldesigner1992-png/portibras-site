@@ -991,7 +991,16 @@ function FinanceiroPage() {
           <h1 className="text-2xl font-bold text-gray-900">Financeiro</h1>
           <p className="mt-1 text-sm text-gray-500 capitalize">{mes}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <a
+            href="https://pro.contaazul.com/#/ca/visao-geral"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Abrir Conta Azul
+          </a>
           {abaAtiva === "conta-azul" && caConectado && (
             <>
               <button
