@@ -4639,8 +4639,8 @@ function CrmPage() {
             <h1 className="text-2xl font-bold text-gray-900">CRM Comercial</h1>
             <p className="mt-0.5 text-sm text-gray-500">{leads.length} lead{leads.length !== 1 ? "s" : ""} na pipeline</p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-lg border border-gray-200 overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 rounded-lg border border-gray-200 overflow-hidden">
               <button onClick={() => setView("lista")} className={cn("flex items-center gap-1.5 px-3 py-2 text-sm", view === "lista" ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 hover:bg-gray-50")}>
                 <LayoutList className="h-4 w-4" /> Lista
               </button>
@@ -4649,11 +4649,11 @@ function CrmPage() {
               </button>
             </div>
             <button onClick={() => importRef.current?.click()} title="Importar leads do Hunter Desktop (CSV)"
-              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-600 shadow-sm hover:bg-gray-50">
-              <Upload className="h-4 w-4" /> Importar CSV
+              className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-600 shadow-sm hover:bg-gray-50">
+              <Upload className="h-4 w-4" /> <span><span className="hidden sm:inline">Importar </span>CSV</span>
             </button>
             <input ref={importRef} type="file" accept=".csv" className="hidden" onChange={handleImportFile} />
-            <button onClick={() => abrirModal()} className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]">
+            <button onClick={() => abrirModal()} className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]">
               <Plus className="h-4 w-4" /> Novo Lead
             </button>
           </div>
@@ -4682,7 +4682,7 @@ function CrmPage() {
                   </div>
 
                   {/* Corpo */}
-                  <div className="flex items-center gap-0 px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-y-3 px-4 py-3 sm:px-5">
 
                     {/* Meta */}
                     <div className="flex items-center gap-2.5 pr-5">
@@ -4697,10 +4697,10 @@ function CrmPage() {
                       </div>
                     </div>
 
-                    <div className="mx-1 h-8 w-px bg-gray-100 shrink-0" />
+                    <div className="mx-1 hidden h-8 w-px bg-gray-100 shrink-0 sm:block" />
 
                     {/* Realizado */}
-                    <div className="flex items-center gap-2.5 px-5">
+                    <div className="flex items-center gap-2.5 pr-5 sm:px-5">
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 shrink-0">
                         <TrendingUp className="h-4 w-4 text-emerald-600" />
                       </div>
@@ -4712,10 +4712,10 @@ function CrmPage() {
                       </div>
                     </div>
 
-                    <div className="mx-1 h-8 w-px bg-gray-100 shrink-0" />
+                    <div className="mx-1 hidden h-8 w-px bg-gray-100 shrink-0 sm:block" />
 
                     {/* Progresso circular mini */}
-                    <div className="flex items-center gap-2.5 px-5">
+                    <div className="flex items-center gap-2.5 pr-5 sm:px-5">
                       <div className={cn(
                         "flex h-8 w-8 items-center justify-center rounded-lg shrink-0 text-[11px] font-extrabold",
                         atingida ? "bg-emerald-500 text-white" : pctRound >= 70 ? "bg-amber-50 text-amber-600" : "bg-orange-50 text-orange-500"

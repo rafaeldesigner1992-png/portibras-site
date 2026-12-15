@@ -1025,7 +1025,7 @@ function LogisticaPage() {
     if (!a.data_agendada) return false;
     const ad = new Date(a.data_agendada + "T00:00:00");
     return ad.toDateString() === dia.toDateString();
-  });
+  }).sort((x, y) => (x.hora_inicio ?? "99:99").localeCompare(y.hora_inicio ?? "99:99"));
   // Parâmetros de custo logístico — carregados do localStorage na primeira renderização
   const CONFIG_CUSTO_KEY = "portibras_config_custo_v1";
   const configCustoDefault = {
@@ -2329,7 +2329,7 @@ function LogisticaPage() {
       const dataFormatada = v.data_agendada
         ? new Date(v.data_agendada + "T00:00:00").toLocaleDateString("pt-BR")
         : "sem data registrada";
-      const horaFormatada = v.hora_inicio ? ` às ${v.hora_inicio}` : "";
+      const horaFormatada = v.hora_inicio ? ` às ${v.hora_inicio.slice(0, 5)}` : "";
       const nota = `✅ Vistoria realizada em ${dataFormatada}${horaFormatada}.\n\nO atendimento foi concluído com sucesso. Pode prosseguir com o contato.`;
       await supabase.from("crm_conversas").insert({
         lead_id: v.crm_lead_id,
@@ -3204,9 +3204,9 @@ function LogisticaPage() {
 
             {/* ── Vista Lista ── */}
             {viewPedidos === "lista" && (
-              <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
+              <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-x-auto">
                 {/* Cabeçalho da tabela */}
-                <div className="grid grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 border-b border-gray-100 px-4 py-2.5 bg-gray-50">
+                <div className="grid min-w-[720px] grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 border-b border-gray-100 px-4 py-2.5 bg-gray-50">
                   <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Cliente</span>
                   <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Etapa</span>
                   <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Valor</span>
@@ -3261,7 +3261,7 @@ function LogisticaPage() {
                           key={p.id}
                           onClick={() => abrirPedido(p)}
                           className={cn(
-                            "grid grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 items-center px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors",
+                            "grid min-w-[720px] grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 items-center px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors",
                             i < todos.length - 1 && "border-b border-gray-50"
                           )}
                         >
@@ -3326,7 +3326,7 @@ function LogisticaPage() {
                               key={p.id}
                               onClick={() => abrirPedido(p)}
                               className={cn(
-                                "grid grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 items-center px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors",
+                                "grid min-w-[720px] grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 items-center px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors",
                                 i < grupo.length - 1 && "border-b border-gray-50"
                               )}
                             >
@@ -4608,7 +4608,7 @@ function LogisticaPage() {
                 </div>
                 <div className="space-y-2">
                   {vistoriasAgendar.map(v => (
-                    <div key={v.id} className="rounded-xl border-2 border-purple-200 bg-purple-50 p-4 flex items-start justify-between gap-4">
+                    <div key={v.id} className="rounded-xl border-2 border-purple-200 bg-purple-50 p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
                           <span className="font-semibold text-sm text-gray-900">{v.cliente_nome || v.titulo}</span>
@@ -4616,11 +4616,11 @@ function LogisticaPage() {
                         </div>
                         {v.endereco && <p className="text-xs text-gray-600 flex items-center gap-1"><MapPin className="h-3 w-3" />{v.endereco}</p>}
                         {v.data_agendada
-                          ? <p className="text-xs text-purple-700 font-medium mt-0.5 flex items-center gap-1"><CalendarIcon className="h-3 w-3" />Agendada: {new Date(v.data_agendada + "T00:00:00").toLocaleDateString("pt-BR")}{v.hora_inicio ? ` às ${v.hora_inicio}` : ""}</p>
+                          ? <p className="text-xs text-purple-700 font-medium mt-0.5 flex items-center gap-1"><CalendarIcon className="h-3 w-3" />Agendada: {new Date(v.data_agendada + "T00:00:00").toLocaleDateString("pt-BR")}{v.hora_inicio ? ` às ${v.hora_inicio.slice(0, 5)}` : ""}</p>
                           : <p className="text-xs text-orange-600 font-medium mt-0.5">⏳ Sem data — clique em Agendar</p>
                         }
                       </div>
-                      <div className="shrink-0 flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                         <button
                           onClick={() => abrirModalAtend(v)}
                           className="flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700"
@@ -4663,7 +4663,7 @@ function LogisticaPage() {
                   const slaDias = slaAt ? Math.ceil((slaAt.getTime() - Date.now()) / 86_400_000) : null;
                   return (
                     <div key={t.id} className={cn(
-                      "rounded-xl border-2 p-4 flex items-start justify-between gap-4",
+                      "rounded-xl border-2 p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4",
                       slaExpired ? "border-red-400 bg-red-50" : "border-orange-200 bg-orange-50"
                     )}>
                       <div className="flex-1 min-w-0">
@@ -4694,7 +4694,7 @@ function LogisticaPage() {
                           <span className="ml-2 text-[10px] text-gray-400">{new Date(t.criado_em).toLocaleDateString("pt-BR")}</span>
                         </div>
                       </div>
-                      <div className="shrink-0 flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                         <button
                           onClick={() => {
                             // Abre o modal de agendamento de atendimento pré-preenchido com dados do ticket
@@ -4881,7 +4881,12 @@ function LogisticaPage() {
                           });
                           const feriado = feriadoDia(dia);
                           return (
-                            <div key={di} className={cn(
+                            <div key={di}
+                              onClick={() => {
+                                // No celular os chips são pequenos: tocar no dia abre a lista completa do dia
+                                if (!fechada && eventos.length > 0 && window.matchMedia("(max-width: 767px)").matches) setCalDiaPopup(dia);
+                              }}
+                              className={cn(
                               "min-h-[80px] p-1.5 border-r border-gray-100 last:border-r-0",
                               !eMes && "bg-gray-50/60",
                               eHoje && "bg-green-50",
@@ -4907,7 +4912,7 @@ function LogisticaPage() {
                                       a.status === "Em andamento" ? "bg-yellow-100 text-yellow-700" :
                                       CLASS_COR[a.classificacao] ?? "bg-blue-100 text-blue-700"
                                     )}>
-                                    {a.hora_inicio ? `${a.hora_inicio} ` : ""}{a.titulo}
+                                    {a.hora_inicio ? `${a.hora_inicio.slice(0, 5)} ` : ""}<span className="hidden md:inline">{a.titulo}</span>
                                   </div>
                                 ))}
                                 {eventos.length > 3 && (
@@ -5543,7 +5548,7 @@ function LogisticaPage() {
                               <span className="flex items-center gap-1">
                                 <CalendarIcon className="h-3 w-3" />
                                 {new Date(atend.data_agendada + "T00:00:00").toLocaleDateString("pt-BR")}
-                                {atend.hora_inicio && ` ${atend.hora_inicio}`}
+                                {atend.hora_inicio && ` ${atend.hora_inicio.slice(0, 5)}`}
                               </span>
                             )}
                             {atend.responsaveis?.length > 0 && (
@@ -5695,7 +5700,7 @@ function LogisticaPage() {
                               <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", CLASS_COR[a.classificacao])}>{a.classificacao}</span>
                             </div>
                             {(a.hora_inicio || a.hora_fim) && (
-                              <p className="text-xs text-gray-500 mt-1">🕐 {a.hora_inicio || "—"}{a.hora_fim ? ` → ${a.hora_fim}` : ""}</p>
+                              <p className="text-xs text-gray-500 mt-1">🕐 {a.hora_inicio?.slice(0, 5) || "—"}{a.hora_fim ? ` → ${a.hora_fim.slice(0, 5)}` : ""}</p>
                             )}
                             {a.endereco && (
                               <p className="text-xs text-gray-400 mt-0.5 truncate">📍 {a.endereco}</p>
@@ -5740,7 +5745,7 @@ function LogisticaPage() {
                   {(calEventoPopup.hora_inicio || calEventoPopup.hora_fim) && (
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-gray-400 shrink-0" />
-                      <span>{calEventoPopup.hora_inicio || "—"}{calEventoPopup.hora_fim ? ` → ${calEventoPopup.hora_fim}` : ""}</span>
+                      <span>{calEventoPopup.hora_inicio?.slice(0, 5) || "—"}{calEventoPopup.hora_fim ? ` → ${calEventoPopup.hora_fim.slice(0, 5)}` : ""}</span>
                     </div>
                   )}
                   {calEventoPopup.endereco && (

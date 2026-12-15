@@ -1031,7 +1031,7 @@ function FinanceiroPage() {
       </div>
 
       {/* Abas */}
-      <div className="flex gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1 w-fit">
+      <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-50 p-1 w-fit [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
           { key: "interno", label: "Lançamentos internos" },
           { key: "vendas", label: "📦 Vendas" },
@@ -1045,7 +1045,7 @@ function FinanceiroPage() {
               if (key === "compras") { carregarComprasPagar(); carregarAquisicoesFin(); }
             }}
             className={cn(
-              "rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              "shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors",
               abaAtiva === key
                 ? "bg-white text-gray-900 shadow-sm"
                 : "text-gray-500 hover:text-gray-700"

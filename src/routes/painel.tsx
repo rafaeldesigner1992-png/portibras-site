@@ -20,7 +20,7 @@ function PainelLayout() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-gray-50">
         <div className="text-center">
           <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-[#1a6b2f] border-t-transparent" />
           <p className="text-sm text-gray-500">Carregando…</p>
@@ -32,15 +32,16 @@ function PainelLayout() {
   if (!usuario) return null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
-      {/* Sidebar — oculta no mobile */}
+    <div className="flex h-[100dvh] overflow-hidden bg-gray-50">
+      {/* Sidebar — tablet (só ícones) e computador */}
       <div className="hidden md:flex">
         <PainelSidebar />
       </div>
-      <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
+      {/* painel-main: base das regras responsivas em styles.css */}
+      <main className="painel-main min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
         <Outlet />
       </main>
-      {/* Bottom nav — apenas no mobile */}
+      {/* Barra flutuante — apenas no celular */}
       <MobileNav />
     </div>
   );

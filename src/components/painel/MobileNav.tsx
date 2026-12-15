@@ -11,27 +11,35 @@ import {
   BookOpen,
   Building2,
   GitBranch,
-  Menu,
+  Target,
+  Megaphone,
+  Settings,
+  Smartphone,
+  LayoutGrid,
   X,
-  ChevronRight,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PERFIS } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-// Itens que aparecem na bottom bar (os 4 mais usados + menu)
-const BOTTOM_ITEMS = [
-  { modulo: "dashboard", label: "Início",    href: "/painel",        icon: LayoutDashboard },
-  { modulo: "crm",       label: "CRM",       href: "/painel/crm",    icon: Users },
-  { modulo: "contratos", label: "Contratos", href: "/painel/contratos", icon: FileText },
-  { modulo: "logistica", label: "Logística", href: "/painel/logistica", icon: Package },
+// Candidatos para a barra de baixo, em ordem de prioridade.
+// Mostramos os 4 primeiros que o perfil do usuário pode acessar.
+const BARRA_ITENS = [
+  { modulo: "dashboard",  label: "Início",     href: "/painel",            icon: LayoutDashboard },
+  { modulo: "crm",        label: "CRM",        href: "/painel/crm",        icon: Users },
+  { modulo: "contratos",  label: "Contratos",  href: "/painel/contratos",  icon: FileText },
+  { modulo: "logistica",  label: "Logística",  href: "/painel/logistica",  icon: Package },
+  { modulo: "financeiro", label: "Financeiro", href: "/painel/financeiro", icon: DollarSign },
+  { modulo: "orcamentos", label: "Orçamentos", href: "/painel/orcamentos", icon: Calculator },
 ];
 
-// Todos os itens do menu (para o drawer)
-const ALL_ITEMS = [
-  { modulo: "dashboard",   label: "Dashboard",        href: "/painel",               icon: LayoutDashboard },
-  { modulo: "crm",         label: "CRM Comercial",    href: "/painel/crm",           icon: Users },
+// Menu completo (mesmos itens da sidebar do computador)
+const MENU_ITENS = [
+  { modulo: "dashboard",   label: "Dashboard",         href: "/painel",               icon: LayoutDashboard },
+  { modulo: "dashboard",   label: "Metas & KPIs",      href: "/painel/metas",         icon: Target },
+  { modulo: "crm",         label: "CRM Comercial",     href: "/painel/crm",           icon: Users },
+  { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },
   { modulo: "crm",         label: "Clientes",          href: "/painel/clientes",      icon: Building2 },
   { modulo: "contratos",   label: "Contratos",         href: "/painel/contratos",     icon: FileText },
   { modulo: "orcamentos",  label: "Orçamentos",        href: "/painel/orcamentos",    icon: Calculator },
@@ -40,146 +48,155 @@ const ALL_ITEMS = [
   { modulo: "organograma", label: "Gestão de Pessoas", href: "/painel/pessoas",       icon: UserCog },
   { modulo: "organograma", label: "Organograma / RH",  href: "/painel/organograma",   icon: GitBranch },
   { modulo: "crm",         label: "Script de Vendas",  href: "/painel/script-vendas", icon: BookOpen },
+  { modulo: "marketing",   label: "Marketing / Ads",   href: "/painel/marketing",     icon: Megaphone },
+  { modulo: "dashboard",   label: "Mobile",            href: "/painel/mobile",        icon: Smartphone },
 ];
 
 export function MobileNav() {
   const { usuario, logout, temAcesso } = useAuth();
   const routerState = useRouterState();
   const pathname = routerState.location.pathname;
-  const [drawerAberto, setDrawerAberto] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(false);
 
-  // Fechar drawer ao navegar
-  useEffect(() => { setDrawerAberto(false); }, [pathname]);
+  // Fecha o menu ao navegar
+  useEffect(() => { setMenuAberto(false); }, [pathname]);
 
-  // Travar scroll do body quando drawer aberto
+  // Trava o scroll do fundo com o menu aberto
   useEffect(() => {
-    if (drawerAberto) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = menuAberto ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [drawerAberto]);
+  }, [menuAberto]);
 
-  const itensVisiveis = BOTTOM_ITEMS.filter(i => temAcesso(i.modulo));
-  const todosVisiveis = ALL_ITEMS.filter(i => temAcesso(i.modulo));
+  const barra = BARRA_ITENS.filter(i => temAcesso(i.modulo)).slice(0, 4);
+  const menu = MENU_ITENS.filter(i => temAcesso(i.modulo));
 
   function isAtivo(href: string) {
     return href === "/painel" ? pathname === "/painel" : pathname.startsWith(href);
   }
+  const algumaDaBarraAtiva = barra.some(i => isAtivo(i.href));
 
   return (
     <>
-      {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white md:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        <div className="flex items-stretch">
-          {itensVisiveis.map(item => {
+      {/* Barra flutuante (vidro escuro) — só no celular */}
+      <nav
+        aria-label="Navegação principal"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2.5 px-4 md:hidden"
+        style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom, 0px))" }}
+      >
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/10 bg-[#0d1710]/85 p-1.5 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          {barra.map(item => {
             const Icon = item.icon;
             const ativo = isAtivo(item.href);
             return (
-              <Link key={item.href} to={item.href}
+              <Link
+                key={item.href}
+                to={item.href}
+                aria-label={item.label}
+                aria-current={ativo ? "page" : undefined}
                 className={cn(
-                  "flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold uppercase tracking-wide transition-colors",
-                  ativo ? "text-[#1a6b2f]" : "text-gray-400"
-                )}>
-                <Icon className={cn("h-5 w-5 transition-transform", ativo && "scale-110")} />
-                <span>{item.label}</span>
-                {ativo && <span className="absolute bottom-0 h-0.5 w-10 rounded-t-full bg-[#1a6b2f]" />}
+                  "flex h-11 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-all duration-200 active:scale-95",
+                  ativo
+                    ? "bg-white/14 px-4 text-[#5eea8a]"
+                    : "w-11 text-white/60"
+                )}
+              >
+                <Icon className="h-5 w-5 flex-shrink-0" strokeWidth={ativo ? 2.4 : 2} />
+                {ativo && <span>{item.label}</span>}
               </Link>
             );
           })}
-          {/* Botão menu (abre drawer) */}
-          <button onClick={() => setDrawerAberto(true)}
-            className={cn(
-              "flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold uppercase tracking-wide transition-colors",
-              drawerAberto ? "text-[#1a6b2f]" : "text-gray-400"
-            )}>
-            <Menu className="h-5 w-5" />
-            <span>Menu</span>
-          </button>
         </div>
+
+        {/* Botão redondo de menu, separado da barra */}
+        <button
+          type="button"
+          onClick={() => setMenuAberto(true)}
+          aria-label="Abrir menu"
+          className={cn(
+            "pointer-events-auto flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#0d1710]/85 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-transform active:scale-95",
+            !algumaDaBarraAtiva ? "text-[#5eea8a]" : "text-white/70"
+          )}
+        >
+          <LayoutGrid className="h-5 w-5" />
+        </button>
       </nav>
 
-      {/* Drawer lateral (slide from left) */}
-      {drawerAberto && (
-        <>
-          {/* Overlay escuro */}
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm md:hidden"
-            onClick={() => setDrawerAberto(false)} />
+      {/* Menu completo — folha que sobe de baixo */}
+      {menuAberto && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setMenuAberto(false)}
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[28px] bg-[#0d1710] text-white shadow-2xl"
+            style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom, 0px))" }}
+          >
+            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/20" />
 
-          {/* Painel do drawer */}
-          <div className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-white shadow-2xl md:hidden"
-            style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-
-            {/* Cabeçalho do drawer */}
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4"
-              style={{ paddingTop: "max(16px, env(safe-area-inset-top, 0px))" }}>
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f]">
-                  <span className="text-sm font-bold text-white">P</span>
+            <div className="flex items-center justify-between px-5 pb-3 pt-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[#1a6b2f] text-sm font-bold">
+                  {usuario?.nome?.charAt(0).toUpperCase() ?? "P"}
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-gray-900">PORTIBRAS</p>
-                  <p className="text-xs text-gray-400">Painel Interno</p>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{usuario?.nome ?? "PORTIBRAS"}</p>
+                  {usuario && (
+                    <p className="text-xs text-white/50">{PERFIS[usuario.perfil]?.label}</p>
+                  )}
                 </div>
               </div>
-              <button onClick={() => setDrawerAberto(false)}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+              <button
+                type="button"
+                onClick={() => setMenuAberto(false)}
+                aria-label="Fechar menu"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white/80 active:scale-95"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Usuário */}
-            {usuario && (
-              <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-3">
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#1a6b2f]/10 text-sm font-bold text-[#1a6b2f]">
-                  {usuario.nome.charAt(0).toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-gray-900">{usuario.nome}</p>
-                  <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-medium", PERFIS[usuario.perfil]?.cor)}>
-                    {PERFIS[usuario.perfil]?.label}
-                  </span>
-                </div>
-              </div>
-            )}
+            <div className="grid grid-cols-2 gap-2.5 overflow-y-auto px-4 pb-3 pt-1">
+              {menu.map((item, idx) => {
+                const Icon = item.icon;
+                const ativo = isAtivo(item.href);
+                return (
+                  <Link
+                    key={`${item.href}-${idx}`}
+                    to={item.href}
+                    className={cn(
+                      "flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 transition-colors active:scale-[0.98]",
+                      ativo
+                        ? "border-[#5eea8a]/40 bg-[#5eea8a]/12 text-[#5eea8a]"
+                        : "border-white/8 bg-white/[0.06] text-white/90"
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="mt-2 text-[13px] font-semibold leading-tight">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
 
-            {/* Menu completo */}
-            <nav className="flex-1 overflow-y-auto px-3 py-3">
-              <ul className="space-y-1">
-                {todosVisiveis.map((item, idx) => {
-                  const Icon = item.icon;
-                  const ativo = isAtivo(item.href);
-                  return (
-                    <li key={`${item.href}-${idx}`}>
-                      <Link to={item.href}
-                        className={cn(
-                          "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors",
-                          ativo
-                            ? "bg-[#1a6b2f] text-white"
-                            : "text-gray-700 hover:bg-gray-100"
-                        )}>
-                        <Icon className="h-4.5 w-4.5 flex-shrink-0 h-5 w-5" />
-                        <span className="flex-1">{item.label}</span>
-                        {ativo && <ChevronRight className="h-4 w-4 opacity-60" />}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-
-            {/* Sair */}
-            <div className="border-t border-gray-100 px-3 py-3">
-              <button onClick={() => { setDrawerAberto(false); logout(); }}
-                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors">
-                <LogOut className="h-5 w-5" />
-                Sair da conta
+            <div className="flex gap-2.5 px-4 pt-1">
+              {usuario?.perfil === "admin" && (
+                <Link
+                  to="/painel/configuracoes"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] py-3 text-sm font-medium text-white/80 active:scale-[0.98]"
+                >
+                  <Settings className="h-4 w-4" /> Configurações
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => { setMenuAberto(false); logout(); }}
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-red-500/15 py-3 text-sm font-medium text-red-300 active:scale-[0.98]"
+              >
+                <LogOut className="h-4 w-4" /> Sair
               </button>
             </div>
           </div>
-        </>
+        </div>
       )}
     </>
   );

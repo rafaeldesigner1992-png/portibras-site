@@ -105,19 +105,20 @@ function DonutChart({
 
 // ─── KPI Card ───────────────────────────────────────────
 function KPICard({
-  titulo, valor, subtitulo, icon: Icon, cor, loading, destaque,
+  titulo, valor, subtitulo, icon: Icon, cor, loading, destaque, className,
 }: {
   titulo: string; valor: string | number; subtitulo?: React.ReactNode;
-  icon: React.ElementType; cor: string; loading?: boolean; destaque?: boolean;
+  icon: React.ElementType; cor: string; loading?: boolean; destaque?: boolean; className?: string;
 }) {
   return (
     <div className={cn(
-      "rounded-xl border bg-white p-4 shadow-sm",
-      destaque ? "border-blue-200" : "border-gray-200"
+      "min-w-0 rounded-xl border bg-white p-3.5 shadow-sm sm:p-4",
+      destaque ? "border-blue-200" : "border-gray-200",
+      className
     )}>
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{titulo}</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide break-words">{titulo}</p>
           {loading ? (
             <div className="mt-2 h-7 w-16 rounded bg-gray-100 animate-pulse" />
           ) : (
@@ -405,8 +406,9 @@ function DashboardPage() {
             Ver todos <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <KPICard
+            className="col-span-2 sm:col-span-1"
             titulo="Total"
             valor={dados?.totalClientes ?? "—"}
             subtitulo="Clientes cadastrados"
@@ -532,7 +534,7 @@ function DashboardPage() {
           <Activity className="h-3.5 w-3.5" />
           Operacional
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <KPICard
             titulo="Funcionários"
             valor={dados?.totalFuncionarios ?? "—"}
@@ -685,7 +687,7 @@ function DashboardPage() {
           </div>
         ) : dados ? (
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
               {/* Clientes */}
               <div className="flex flex-col items-center gap-3">
                 <DonutChart

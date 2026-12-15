@@ -27,6 +27,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const MENU = [
   { modulo: "dashboard",   label: "Dashboard",        href: "/painel",               icon: LayoutDashboard },
@@ -65,10 +66,13 @@ export function PainelSidebar() {
   const routerState = useRouterState();
   const pathname = routerState.location.pathname;
 
-  const [recolhido, setRecolhido] = useState<boolean>(() => {
+  const [recolhidoManual, setRecolhido] = useState<boolean>(() => {
     try { return localStorage.getItem(STORAGE_KEY) === "true"; }
     catch { return false; }
   });
+  // iPad e telas até 1279px: menu sempre compacto (só ícones) para sobrar espaço ao conteúdo
+  const compacto = useMediaQuery("(max-width: 1279px)");
+  const recolhido = compacto || recolhidoManual;
 
   const [modalAberto, setModalAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -82,7 +86,7 @@ export function PainelSidebar() {
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, String(recolhido)); }
     catch { /* ignore */ }
-  }, [recolhido]);
+  }, [recolhidoManual]);
 
   async function abrirModal() {
     setModalAberto(true);
@@ -234,7 +238,7 @@ export function PainelSidebar() {
     <>
       <aside
         className={cn(
-          "relative flex h-screen flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
+          "relative flex h-[100dvh] flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
           recolhido ? "w-[68px]" : "w-64"
         )}
       >
@@ -258,9 +262,9 @@ export function PainelSidebar() {
         <button
           onClick={() => setRecolhido(r => !r)}
           title={recolhido ? "Expandir menu" : "Recolher menu"}
-          className="absolute -right-3 top-[26px] z-10 flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-400 shadow-sm hover:bg-gray-50 hover:text-gray-700 transition-colors"
+          className="absolute -right-3 top-[26px] z-10 hidden xl:flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-400 shadow-sm hover:bg-gray-50 hover:text-gray-700 transition-colors"
         >
-          {recolhido
+          {recolhidoManual
             ? <PanelLeftOpen className="h-3.5 w-3.5" />
             : <PanelLeftClose className="h-3.5 w-3.5" />
           }

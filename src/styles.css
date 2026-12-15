@@ -187,3 +187,68 @@
       focus:border-[#1a6b2f] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#1a6b2f]/20 transition-colors;
   }
 }
+
+/* ==========================================================================
+   Painel — camada responsiva (celular, tablet/iPad e computador)
+   Escopo: tudo dentro de <main class="painel-main"> em routes/painel.tsx.
+   Breakpoints: celular < 768px · tablet 768–1279px (menu só com ícones) · computador ≥ 1280px
+   ========================================================================== */
+
+.painel-main {
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-bottom: 7rem;
+}
+
+/* Páginas que ocupam a altura toda: usam a altura visível real (iOS) e,
+   no celular, descontam a barra flutuante de baixo. */
+.painel-main .h-screen { height: 100dvh; }
+.painel-main .min-h-screen { min-height: 100dvh; }
+@media (max-width: 767px) {
+  .painel-main .h-screen { height: calc(100dvh - 6.25rem - env(safe-area-inset-bottom, 0px)); }
+  .painel-main .min-h-screen { min-height: calc(100dvh - 6.25rem - env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Janelas (modais) usam a altura visível real, sem estourar sob a barra do Safari */
+.painel-main [class*="max-h-[90vh]"] { max-height: 90dvh; }
+.painel-main [class*="max-h-[85vh]"] { max-height: 85dvh; }
+.painel-main [class*="max-h-[70vh]"] { max-height: 70dvh; }
+.painel-main [class*="max-h-[60vh]"] { max-height: 60dvh; }
+
+/* Tabelas largas rolam na horizontal em vez de empurrar a página */
+@media (max-width: 1023px) {
+  .painel-main table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Toque: campos com 16px evitam o zoom automático do iPhone/iPad ao focar */
+@media (pointer: coarse) {
+  .painel-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  .painel-main select,
+  .painel-main textarea {
+    font-size: 16px;
+  }
+  .painel-main button,
+  .painel-main [role="button"],
+  .painel-main summary { touch-action: manipulation; }
+}
+
+/* Celular: janelas viram folha que sobe de baixo (mesmo padrão do menu) */
+@media (max-width: 639px) {
+  .painel-main .fixed.inset-0.items-center.justify-center { align-items: flex-end; padding: 0; }
+  .painel-main .fixed.inset-0.items-center.justify-center > div[class*="rounded"] {
+    width: 100%;
+    max-width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: painel-sheet-up 0.22s ease-out;
+  }
+}
+@keyframes painel-sheet-up {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
