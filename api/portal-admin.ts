@@ -20,6 +20,19 @@ function texto(v: unknown, max: number): string {
   return typeof v === "string" ? v.slice(0, max) : "";
 }
 
+type ClienteBase = { nome: string | null; cnpj: string | null; email: string | null; email_financeiro: string | null; telefone: string | null; whatsapp: string | null; telefone_financeiro: string | null };
+
+// Lê a Base de Clientes do sistema interno com o token do próprio usuário (respeita as regras do Supabase).
+async function lerBaseClientes(token: string): Promise<ClienteBase[]> {
+  const r = await fetch(
+    `${SUPABASE_URL}/rest/v1/clientes?select=nome,cnpj,email,email_financeiro,telefone,whatsapp,telefone_financeiro&limit=5000`,
+    { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } },
+  );
+  if (!r.ok) throw new Error("base de clientes indisponível");
+  return (await r.json()) as ClienteBase[];
+}
+const separar = (v: string | null) => (v ?? "").split(/[;,\s]+/).map((s) => s.trim()).filter(Boolean);
+
 async function identificarAdmin(token: string): Promise<{ id: string; email: string } | null> {
   const h = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
   const u = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: h });
@@ -82,6 +95,17 @@ export default async function handler(req: Req, res: Res) {
         return res.status(200).json({ dados: await sql`select * from public.ponte_atividade(150)` });
       case "conversas":
         return res.status(200).json({ dados: await sql`select * from public.ponte_conversas(100)` });
+      case "sincronizar": {
+        const base = await lerBaseClientes(token);
+        const itens = base.map((c) => ({
+          cnpj: c.cnpj ?? "",
+          nome: c.nome ?? "",
+          emails: [...separar(c.email), ...separar(c.email_financeiro)].slice(0, 10),
+          telefones: [c.telefone, c.whatsapp, c.telefone_financeiro].filter(Boolean),
+        }));
+        const out = await sql`select public.ponte_sincronizar_clientes(${JSON.stringify(itens)}::jsonb) as r`;
+        return res.status(200).json({ dados: { ...(out[0]?.r as object), total_base: base.length } });
+      }
       case "salvar_cliente": {
         const cnpj = texto(body.cnpj, 30);
         const nome = texto(body.nome, 200);

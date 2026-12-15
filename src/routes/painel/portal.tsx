@@ -129,11 +129,27 @@ function Aviso({ icone, titulo, children }: { icone: React.ReactNode; titulo: st
 function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
   const [aba, setAba] = useState<Aba>("vinculos");
   const [resumo, setResumo] = useState<Resumo | null>(resumoInicial);
+  const [versao, setVersao] = useState(0);
+  const [sync, setSync] = useState<{ total_base: number; clientes: number; contatos: number; ignorados: number; nomes_ignorados: string[] } | null>(null);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [erroSync, setErroSync] = useState<string | null>(null);
 
   const carregarResumo = useCallback(async () => {
     const { data } = await ponte("resumo");
     if (data) setResumo(data as Resumo);
   }, []);
+
+  const sincronizar = useCallback(async () => {
+    setSincronizando(true); setErroSync(null);
+    const { data, error } = await ponte("sincronizar");
+    setSincronizando(false);
+    if (error) { setErroSync(msgErro(error)); return; }
+    setSync(data as NonNullable<typeof sync>);
+    setVersao((v) => v + 1);
+    await carregarResumo();
+  }, [carregarResumo]);
+  // Ao abrir o Portal, traz os clientes da Base de Clientes do sistema (só cria/atualiza, nunca apaga).
+  useEffect(() => { void sincronizar(); }, [sincronizar]);
 
   const abas: { id: Aba; label: string; icon: typeof Users; badge?: number }[] = [
     { id: "vinculos", label: "Vínculos", icon: ShieldCheck, badge: resumo?.vinculos_pendentes },
@@ -164,8 +180,30 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
         ))}
       </div>
 
-      {aba === "vinculos" && <AbaVinculos onMudou={carregarResumo} />}
-      {aba === "clientes" && <AbaClientes />}
+      <div className="mb-4 rounded-2xl border border-gray-100 bg-white p-3 text-sm text-gray-600 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          {sincronizando
+            ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Sincronizando com a Base de Clientes…</span>
+            : sync
+              ? <span><b className="text-gray-900">{sync.clientes}</b> de {sync.total_base} clientes da Base de Clientes estão no portal
+                  {sync.ignorados > 0 && <> · <b className="text-amber-700">{sync.ignorados} sem CNPJ válido</b> (não entram no portal)</>}</span>
+              : <span>Base de Clientes ainda não sincronizada.</span>}
+          <button onClick={() => void sincronizar()} disabled={sincronizando}
+            className="ml-auto flex items-center gap-2 rounded-xl border border-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+            <RefreshCw className={cn("h-3.5 w-3.5", sincronizando && "animate-spin")} /> Sincronizar agora
+          </button>
+        </div>
+        {erroSync && <p className="mt-2 text-red-600">{erroSync}</p>}
+        {sync && sync.ignorados > 0 && (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs font-semibold text-amber-700">Ver clientes sem CNPJ válido{sync.ignorados > sync.nomes_ignorados.length ? ` (mostrando ${sync.nomes_ignorados.length})` : ""}</summary>
+            <p className="mt-1 max-h-40 overflow-y-auto text-xs text-gray-500">{sync.nomes_ignorados.join(" · ")}</p>
+          </details>
+        )}
+      </div>
+
+      {aba === "vinculos" && <AbaVinculos key={versao} onMudou={carregarResumo} />}
+      {aba === "clientes" && <AbaClientes key={versao} />}
       {aba === "atividade" && <AbaAtividade />}
       {aba === "conversas" && <AbaConversas />}
     </>
