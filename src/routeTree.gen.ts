@@ -9,11 +9,19 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PainelRouteImport } from './routes/painel'
 import { Route as DiagnosticoRouteImport } from './routes/diagnostico'
 import { Route as AcessoRouteImport } from './routes/acesso'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PainelIndexRouteImport } from './routes/painel/index'
+import { Route as PortalVistoriasRouteImport } from './routes/portal/vistorias'
+import { Route as PortalServicosRouteImport } from './routes/portal/servicos'
+import { Route as PortalFinanceiroRouteImport } from './routes/portal/financeiro'
+import { Route as PortalDocumentosRouteImport } from './routes/portal/documentos'
+import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
+import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
 import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
 import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
 import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
@@ -30,6 +38,11 @@ import { Route as PainelConfiguracoesRouteImport } from './routes/painel/configu
 import { Route as PainelClientesRouteImport } from './routes/painel/clientes'
 import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PainelRoute = PainelRouteImport.update({
   id: '/painel',
   path: '/painel',
@@ -50,10 +63,45 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PainelIndexRoute = PainelIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => PainelRoute,
+} as any)
+const PortalVistoriasRoute = PortalVistoriasRouteImport.update({
+  id: '/vistorias',
+  path: '/vistorias',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalServicosRoute = PortalServicosRouteImport.update({
+  id: '/servicos',
+  path: '/servicos',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalFinanceiroRoute = PortalFinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalDocumentosRoute = PortalDocumentosRouteImport.update({
+  id: '/documentos',
+  path: '/documentos',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalChamadosRoute = PortalChamadosRouteImport.update({
+  id: '/chamados',
+  path: '/chamados',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAgendamentosRoute = PortalAgendamentosRouteImport.update({
+  id: '/agendamentos',
+  path: '/agendamentos',
+  getParentRoute: () => PortalRoute,
 } as any)
 const PainelScriptVendasRoute = PainelScriptVendasRouteImport.update({
   id: '/script-vendas',
@@ -136,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/acesso': typeof AcessoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
+  '/portal': typeof PortalRouteWithChildren
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
   '/painel/contratos': typeof PainelContratosRoute
@@ -150,7 +199,14 @@ export interface FileRoutesByFullPath {
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/portal/agendamentos': typeof PortalAgendamentosRoute
+  '/portal/chamados': typeof PortalChamadosRoute
+  '/portal/documentos': typeof PortalDocumentosRoute
+  '/portal/financeiro': typeof PortalFinanceiroRoute
+  '/portal/servicos': typeof PortalServicosRoute
+  '/portal/vistorias': typeof PortalVistoriasRoute
   '/painel/': typeof PainelIndexRoute
+  '/portal/': typeof PortalIndexRoute
   '/painel/auth/conta-azul': typeof PainelAuthContaAzulRoute
 }
 export interface FileRoutesByTo {
@@ -171,7 +227,14 @@ export interface FileRoutesByTo {
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/portal/agendamentos': typeof PortalAgendamentosRoute
+  '/portal/chamados': typeof PortalChamadosRoute
+  '/portal/documentos': typeof PortalDocumentosRoute
+  '/portal/financeiro': typeof PortalFinanceiroRoute
+  '/portal/servicos': typeof PortalServicosRoute
+  '/portal/vistorias': typeof PortalVistoriasRoute
   '/painel': typeof PainelIndexRoute
+  '/portal': typeof PortalIndexRoute
   '/painel/auth/conta-azul': typeof PainelAuthContaAzulRoute
 }
 export interface FileRoutesById {
@@ -180,6 +243,7 @@ export interface FileRoutesById {
   '/acesso': typeof AcessoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
+  '/portal': typeof PortalRouteWithChildren
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
   '/painel/contratos': typeof PainelContratosRoute
@@ -194,7 +258,14 @@ export interface FileRoutesById {
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/portal/agendamentos': typeof PortalAgendamentosRoute
+  '/portal/chamados': typeof PortalChamadosRoute
+  '/portal/documentos': typeof PortalDocumentosRoute
+  '/portal/financeiro': typeof PortalFinanceiroRoute
+  '/portal/servicos': typeof PortalServicosRoute
+  '/portal/vistorias': typeof PortalVistoriasRoute
   '/painel/': typeof PainelIndexRoute
+  '/portal/': typeof PortalIndexRoute
   '/painel/auth/conta-azul': typeof PainelAuthContaAzulRoute
 }
 export interface FileRouteTypes {
@@ -204,6 +275,7 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/diagnostico'
     | '/painel'
+    | '/portal'
     | '/painel/clientes'
     | '/painel/configuracoes'
     | '/painel/contratos'
@@ -218,7 +290,14 @@ export interface FileRouteTypes {
     | '/painel/organograma'
     | '/painel/pessoas'
     | '/painel/script-vendas'
+    | '/portal/agendamentos'
+    | '/portal/chamados'
+    | '/portal/documentos'
+    | '/portal/financeiro'
+    | '/portal/servicos'
+    | '/portal/vistorias'
     | '/painel/'
+    | '/portal/'
     | '/painel/auth/conta-azul'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -239,7 +318,14 @@ export interface FileRouteTypes {
     | '/painel/organograma'
     | '/painel/pessoas'
     | '/painel/script-vendas'
+    | '/portal/agendamentos'
+    | '/portal/chamados'
+    | '/portal/documentos'
+    | '/portal/financeiro'
+    | '/portal/servicos'
+    | '/portal/vistorias'
     | '/painel'
+    | '/portal'
     | '/painel/auth/conta-azul'
   id:
     | '__root__'
@@ -247,6 +333,7 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/diagnostico'
     | '/painel'
+    | '/portal'
     | '/painel/clientes'
     | '/painel/configuracoes'
     | '/painel/contratos'
@@ -261,7 +348,14 @@ export interface FileRouteTypes {
     | '/painel/organograma'
     | '/painel/pessoas'
     | '/painel/script-vendas'
+    | '/portal/agendamentos'
+    | '/portal/chamados'
+    | '/portal/documentos'
+    | '/portal/financeiro'
+    | '/portal/servicos'
+    | '/portal/vistorias'
     | '/painel/'
+    | '/portal/'
     | '/painel/auth/conta-azul'
   fileRoutesById: FileRoutesById
 }
@@ -270,10 +364,18 @@ export interface RootRouteChildren {
   AcessoRoute: typeof AcessoRoute
   DiagnosticoRoute: typeof DiagnosticoRoute
   PainelRoute: typeof PainelRouteWithChildren
+  PortalRoute: typeof PortalRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/painel': {
       id: '/painel'
       path: '/painel'
@@ -302,12 +404,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/painel/': {
       id: '/painel/'
       path: '/'
       fullPath: '/painel/'
       preLoaderRoute: typeof PainelIndexRouteImport
       parentRoute: typeof PainelRoute
+    }
+    '/portal/vistorias': {
+      id: '/portal/vistorias'
+      path: '/vistorias'
+      fullPath: '/portal/vistorias'
+      preLoaderRoute: typeof PortalVistoriasRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/servicos': {
+      id: '/portal/servicos'
+      path: '/servicos'
+      fullPath: '/portal/servicos'
+      preLoaderRoute: typeof PortalServicosRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/financeiro': {
+      id: '/portal/financeiro'
+      path: '/financeiro'
+      fullPath: '/portal/financeiro'
+      preLoaderRoute: typeof PortalFinanceiroRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/documentos': {
+      id: '/portal/documentos'
+      path: '/documentos'
+      fullPath: '/portal/documentos'
+      preLoaderRoute: typeof PortalDocumentosRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/chamados': {
+      id: '/portal/chamados'
+      path: '/chamados'
+      fullPath: '/portal/chamados'
+      preLoaderRoute: typeof PortalChamadosRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/agendamentos': {
+      id: '/portal/agendamentos'
+      path: '/agendamentos'
+      fullPath: '/portal/agendamentos'
+      preLoaderRoute: typeof PortalAgendamentosRouteImport
+      parentRoute: typeof PortalRoute
     }
     '/painel/script-vendas': {
       id: '/painel/script-vendas'
@@ -458,11 +609,35 @@ const PainelRouteChildren: PainelRouteChildren = {
 const PainelRouteWithChildren =
   PainelRoute._addFileChildren(PainelRouteChildren)
 
+interface PortalRouteChildren {
+  PortalAgendamentosRoute: typeof PortalAgendamentosRoute
+  PortalChamadosRoute: typeof PortalChamadosRoute
+  PortalDocumentosRoute: typeof PortalDocumentosRoute
+  PortalFinanceiroRoute: typeof PortalFinanceiroRoute
+  PortalServicosRoute: typeof PortalServicosRoute
+  PortalVistoriasRoute: typeof PortalVistoriasRoute
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalAgendamentosRoute: PortalAgendamentosRoute,
+  PortalChamadosRoute: PortalChamadosRoute,
+  PortalDocumentosRoute: PortalDocumentosRoute,
+  PortalFinanceiroRoute: PortalFinanceiroRoute,
+  PortalServicosRoute: PortalServicosRoute,
+  PortalVistoriasRoute: PortalVistoriasRoute,
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcessoRoute: AcessoRoute,
   DiagnosticoRoute: DiagnosticoRoute,
   PainelRoute: PainelRouteWithChildren,
+  PortalRoute: PortalRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
