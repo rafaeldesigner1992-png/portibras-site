@@ -5,6 +5,7 @@
   "id": "/portal",
   "start_url": "/portal",
   "scope": "/portal",
+  "display_override": ["standalone"],
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#050806",
