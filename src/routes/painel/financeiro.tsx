@@ -7,7 +7,7 @@ import {
   Loader2, Car, Building2, AlertTriangle, Trash2, Pencil,
   BarChart3, Target, Gauge, CreditCard, ChevronDown, ChevronUp, Info,
   RefreshCw, ExternalLink, Clock, CheckCircle2, XCircle, AlertCircle,
-  FileText, Repeat
+  FileText, Repeat, MoreVertical, CalendarDays, Copy, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -617,6 +617,12 @@ function FinanceiroPage() {
   const [carregandoCA, setCarregandoCA] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [ultimoSync, setUltimoSync] = useState<string | null>(null);
+  const [menuAcoes, setMenuAcoes] = useState(false);
+  const [modalAgenda, setModalAgenda] = useState(false);
+  const [agendaUrl, setAgendaUrl] = useState<string | null>(null);
+  const [agendaErro, setAgendaErro] = useState<string | null>(null);
+  const [agendaCopiado, setAgendaCopiado] = useState(false);
+  const autoSyncFeito = React.useRef(false);
   const [caConectado, setCaConectado] = useState(false);
   const [filtroMeses, setFiltroMeses] = useState<1 | 2 | 3>(1);
   const [horizonteFuturo, setHorizonteFuturo] = useState<30 | 60 | 90>(30);
@@ -641,6 +647,34 @@ function FinanceiroPage() {
       carregarDadosCA();
     }
   }, [abaAtiva, caConectado]);
+
+  // Puxa do Conta Azul automaticamente ao abrir (no máx. a cada 30 min)
+  useEffect(() => {
+    if (!caConectado || autoSyncFeito.current) return;
+    const idade = ultimoSync ? Date.now() - new Date(ultimoSync).getTime() : Infinity;
+    autoSyncFeito.current = true;
+    if (idade > 30 * 60 * 1000) sincronizarCA();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caConectado, ultimoSync]);
+
+  async function abrirAgenda() {
+    setMenuAcoes(false);
+    setModalAgenda(true);
+    setAgendaErro(null);
+    setAgendaCopiado(false);
+    if (agendaUrl) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("ical-vencimentos", { body: { action: "link" } });
+      if (error || !data?.url) throw new Error(error?.message ?? "sem resposta");
+      setAgendaUrl(data.url as string);
+    } catch (e) {
+      setAgendaErro("Não consegui gerar o link. A função ical-vencimentos já foi publicada no Supabase?");
+    }
+  }
+  async function copiarAgenda() {
+    if (!agendaUrl) return;
+    try { await navigator.clipboard.writeText(agendaUrl); setAgendaCopiado(true); setTimeout(() => setAgendaCopiado(false), 2000); } catch { /* ignora */ }
+  }
 
   async function verificarCA() {
     const { data } = await supabase
@@ -991,7 +1025,58 @@ function FinanceiroPage() {
           <h1 className="text-2xl font-bold text-gray-900">Financeiro</h1>
           <p className="mt-1 text-sm text-gray-500 capitalize">{mes}</p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Celular: um único ícone abre as ações */}
+        <div className="relative md:hidden">
+          <button
+            onClick={() => setMenuAcoes(v => !v)}
+            aria-label="Ações"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700"
+          >
+            <MoreVertical className="h-5 w-5" />
+          </button>
+          {menuAcoes && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setMenuAcoes(false)} />
+              <div className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl" style={{ background: "#0f1712" }}>
+                {abaAtiva === "interno" && (
+                  <button onClick={() => { setMenuAcoes(false); setForm({ descricao: "", tipo: "receita", valor: 0, categoria: "", data: new Date().toISOString().slice(0, 10), pago: false }); setModal(true); }}
+                    className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-semibold text-[#1a6b2f]">
+                    <Plus className="h-4 w-4" /> Novo lançamento
+                  </button>
+                )}
+                {abaAtiva === "compras" && (
+                  <button onClick={() => { setMenuAcoes(false); abrirNovaCompra(); }}
+                    className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-semibold text-orange-600">
+                    <Plus className="h-4 w-4" /> Nova conta a pagar
+                  </button>
+                )}
+                <a href="https://pro.contaazul.com/#/ca/visao-geral" target="_blank" rel="noopener noreferrer" onClick={() => setMenuAcoes(false)}
+                  className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-sm font-medium text-blue-700">
+                  <ExternalLink className="h-4 w-4" /> Abrir Conta Azul
+                </a>
+                <button onClick={abrirAgenda}
+                  className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-gray-700">
+                  <CalendarDays className="h-4 w-4" /> Agenda de vencimentos
+                </button>
+                {caConectado && (
+                  <button onClick={() => { setMenuAcoes(false); sincronizarCA(); }} disabled={sincronizando}
+                    className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-gray-700 disabled:opacity-50">
+                    <RefreshCw className={cn("h-4 w-4", sincronizando && "animate-spin")} /> {sincronizando ? "Sincronizando…" : "Sincronizar agora"}
+                  </button>
+                )}
+                {abaAtiva === "conta-azul" && caConectado && (
+                  <button onClick={() => { setMenuAcoes(false); debugContratos(); }}
+                    className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-orange-600">
+                    🔍 Debug
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Tablet / computador: botões visíveis */}
+        <div className="hidden flex-wrap items-center justify-end gap-2 md:flex">
           <a
             href="https://pro.contaazul.com/#/ca/visao-geral"
             target="_blank"
@@ -1001,6 +1086,13 @@ function FinanceiroPage() {
             <ExternalLink className="h-4 w-4" />
             Abrir Conta Azul
           </a>
+          <button
+            onClick={abrirAgenda}
+            className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Agenda
+          </button>
           {abaAtiva === "conta-azul" && caConectado && (
             <>
               <button
@@ -1039,8 +1131,45 @@ function FinanceiroPage() {
         </div>
       </div>
 
+      {/* Modal: link da agenda de vencimentos */}
+      {modalAgenda && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={e => e.target === e.currentTarget && setModalAgenda(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+              <h3 className="flex items-center gap-2 font-semibold text-gray-900"><CalendarDays className="h-5 w-5 text-blue-600" /> Agenda de vencimentos</h3>
+              <button onClick={() => setModalAgenda(false)} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="space-y-4 px-5 py-5">
+              <p className="text-sm text-gray-600">Os boletos a receber dos clientes do Conta Azul aparecem na sua agenda, no dia do vencimento, com o valor e o nome do cliente. Atualiza sozinha a cada hora.</p>
+              {agendaErro ? (
+                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{agendaErro}</p>
+              ) : !agendaUrl ? (
+                <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Gerando seu link…</div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <code className="min-w-0 flex-1 break-all text-[11px] text-gray-700 select-all">{agendaUrl}</code>
+                    <button onClick={copiarAgenda} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-xs font-semibold text-white">
+                      {agendaCopiado ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{agendaCopiado ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+                    <p className="font-semibold">Google Agenda (computador):</p>
+                    <p>1. Abra <strong>Outras agendas → + → Do URL</strong></p>
+                    <p>2. Cole o link acima e clique em <strong>Adicionar agenda</strong></p>
+                    <p className="pt-1 font-semibold">iPhone (Agenda da Apple):</p>
+                    <p>Ajustes → Agenda → Contas → Adicionar conta → Outra → <strong>Adicionar agenda assinada</strong> e cole o link.</p>
+                  </div>
+                  <p className="text-[11px] text-gray-400">Este link é privado: quem o tiver consegue ver os vencimentos. Não compartilhe.</p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Abas */}
-      <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1 w-fit">
+      <div className="flex max-w-full flex-wrap gap-2">
         {([
           { key: "interno", label: "Lançamentos internos" },
           { key: "vendas", label: "📦 Vendas" },
@@ -1054,10 +1183,10 @@ function FinanceiroPage() {
               if (key === "compras") { carregarComprasPagar(); carregarAquisicoesFin(); }
             }}
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors",
               abaAtiva === key
-                ? "bg-white text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
+                ? "border-[#1a6b2f] bg-[#1a6b2f] text-white"
+                : "border-gray-200 bg-white text-gray-600 hover:text-gray-900"
             )}
           >
             {label}
@@ -2742,6 +2871,158 @@ function Indicador({ label, valor, status, desc }: { label: string; valor: strin
 }
 
 // ─── ContaAzulView ────────────────────────────────────────────────────────────
+// ─── Componentes compactos (celular) ──────────────────────────────────────────
+const MESES_ABREV = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brlCompacto = (v: number) =>
+  v >= 1000 ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}k` : String(Math.round(v));
+
+/** Linha compacta: data à esquerda, nome/descrição no meio, valor e status à direita */
+function LinhaCompacta({ data, titulo, sub, valor, badgeClass, badgeText }: {
+  data: string | null; titulo: string; sub?: string | null; valor: number; badgeClass: string; badgeText: string;
+}) {
+  const d = data ? data.slice(0, 10).split("-") : null;
+  return (
+    <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-2.5 last:border-b-0">
+      <div className="w-10 shrink-0 text-center leading-none">
+        {d ? (<>
+          <p className="text-base font-bold tabular-nums text-gray-900">{d[2]}</p>
+          <p className="mt-0.5 text-[10px] uppercase text-gray-400">{MESES_ABREV[Number(d[1]) - 1]}</p>
+        </>) : <p className="text-gray-300">—</p>}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold leading-tight text-gray-900 [overflow-wrap:anywhere]">{titulo || "—"}</p>
+        {sub && <p className="mt-0.5 text-[11px] leading-tight text-gray-400 [overflow-wrap:anywhere]">{sub}</p>}
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-[13px] font-bold tabular-nums text-gray-900">{brl(valor)}</p>
+        <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold", badgeClass)}>{badgeText}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Pizza: a receber (em dia), recebido, a receber vencidos, a pagar vencidos */
+function FinPizza({ emDia, recebido, vencidos, aPagarVenc }: {
+  emDia: number; recebido: number; vencidos: number; aPagarVenc: number;
+}) {
+  const fatias = [
+    { label: "A receber (em dia)", valor: emDia, cor: "#5ea8ff" },
+    { label: "Recebido", valor: recebido, cor: "#5eea8a" },
+    { label: "A receber vencidos", valor: vencidos, cor: "#ff6b6b" },
+    { label: "A pagar vencidos", valor: aPagarVenc, cor: "#ffb454" },
+  ];
+  const total = fatias.reduce((a, f) => a + f.valor, 0);
+  const R = 38, C = 2 * Math.PI * R;
+  let acc = 0;
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-8">
+        <div className="relative h-44 w-44 shrink-0">
+          <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+            <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="14" />
+            {total > 0 && fatias.map(f => {
+              const len = (f.valor / total) * C;
+              const el = f.valor > 0 ? (
+                <circle key={f.label} cx="50" cy="50" r={R} fill="none" stroke={f.cor} strokeWidth="14"
+                  strokeDasharray={`${Math.max(len - 1, 0)} ${C}`} strokeDashoffset={-acc} />
+              ) : null;
+              acc += len;
+              return el;
+            })}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+            <span className="text-[10px] uppercase tracking-wider text-gray-400">Total a receber</span>
+            <span className="mt-0.5 text-base font-bold tabular-nums leading-tight text-gray-900">{brl(emDia + vencidos)}</span>
+          </div>
+        </div>
+        <div className="w-full min-w-0 flex-1 space-y-2">
+          {fatias.map(f => (
+            <div key={f.label} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5">
+              <span className="flex items-center gap-2 text-[13px] text-gray-600">
+                <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />{f.label}
+              </span>
+              <span className="text-sm font-bold tabular-nums text-gray-900">{brl(f.valor)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Gráfico semanal: recebimentos por dia da semana (recebido x previsto) */
+function GraficoSemanal({ cobrancas, isPago, isCancelado }: {
+  cobrancas: CaCobranca[]; isPago: (s: string | null | undefined) => boolean; isCancelado: (s: string | null | undefined) => boolean;
+}) {
+  const [offset, setOffset] = useState(0);
+  const base = new Date();
+  base.setHours(12, 0, 0, 0);
+  const dow = (base.getDay() + 6) % 7; // segunda = 0
+  const seg = new Date(base.getTime() - dow * 86400000 + offset * 7 * 86400000);
+  const hojeStr = new Date().toISOString().slice(0, 10);
+  const dias = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(seg.getTime() + i * 86400000);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { key, label: ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][i], dia: d.getDate(), mes: d.getMonth() };
+  });
+  const dados = dias.map(d => {
+    let recebido = 0, previsto = 0;
+    cobrancas.forEach(c => {
+      if (isCancelado(c.status)) return;
+      if (isPago(c.status)) {
+        const dt = (c.pago_em ?? c.vencimento)?.slice(0, 10);
+        if (dt === d.key) recebido += c.valor_pago || c.valor;
+      } else if (c.vencimento?.slice(0, 10) === d.key) {
+        previsto += Math.max(c.valor - c.valor_pago, 0);
+      }
+    });
+    return { ...d, recebido, previsto };
+  });
+  const max = Math.max(1, ...dados.map(d => Math.max(d.recebido, d.previsto)));
+  const totRec = dados.reduce((a, d) => a + d.recebido, 0);
+  const totPrev = dados.reduce((a, d) => a + d.previsto, 0);
+  const rotulo = `${dias[0].dia}/${MESES_ABREV[dias[0].mes]} – ${dias[6].dia}/${MESES_ABREV[dias[6].mes]}`;
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+          <BarChart3 className="h-4 w-4 text-blue-500" /> Recebimentos da semana
+        </span>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setOffset(o => o - 1)} aria-label="Semana anterior" className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-600"><ChevronLeft className="h-4 w-4" /></button>
+          <button onClick={() => setOffset(0)} className="min-w-[88px] px-1 text-center text-[11px] font-medium text-gray-500">{rotulo}</button>
+          <button onClick={() => setOffset(o => o + 1)} aria-label="Próxima semana" className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-600"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5">
+        {dados.map(d => (
+          <div key={d.key} className="flex min-w-0 flex-col items-center">
+            <div className="flex h-32 w-full items-end justify-center gap-[3px]">
+              <div className="flex h-full flex-1 flex-col items-center justify-end">
+                {d.previsto > 0 && <span className="mb-0.5 text-[9px] font-semibold tabular-nums text-blue-400">{brlCompacto(d.previsto)}</span>}
+                <div className="w-full rounded-t-md bg-[#5ea8ff]" style={{ height: `${Math.max((d.previsto / max) * 100, d.previsto > 0 ? 4 : 0)}%` }} />
+              </div>
+              <div className="flex h-full flex-1 flex-col items-center justify-end">
+                {d.recebido > 0 && <span className="mb-0.5 text-[9px] font-semibold tabular-nums text-green-400">{brlCompacto(d.recebido)}</span>}
+                <div className="w-full rounded-t-md bg-[#5eea8a]" style={{ height: `${Math.max((d.recebido / max) * 100, d.recebido > 0 ? 4 : 0)}%` }} />
+              </div>
+            </div>
+            <div className={cn("mt-1.5 w-full rounded-lg py-1 text-center leading-none", d.key === hojeStr ? "bg-[#1a6b2f]/15" : "")}>
+              <p className={cn("text-[10px] font-semibold uppercase", d.key === hojeStr ? "text-[#1a6b2f]" : "text-gray-500")}>{d.label}</p>
+              <p className="mt-0.5 text-[10px] tabular-nums text-gray-400">{d.dia}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-gray-500">
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#5ea8ff]" />A receber: <strong className="text-gray-700">{brl(totPrev)}</strong></span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#5eea8a]" />Recebido: <strong className="text-gray-700">{brl(totRec)}</strong></span>
+      </div>
+    </div>
+  );
+}
+
 function ContaAzulView({
   conectado, carregando, vendas, cobrancas, contratos, saldos, contasPagar, crmContratos,
   ultimoSync, filtroMeses, setFiltroMeses, horizonteFuturo, setHorizonteFuturo,
@@ -2769,6 +3050,7 @@ function ContaAzulView({
   const defaultFim = new Date(hoje2.getFullYear(), hoje2.getMonth() + 2, 0).toISOString().slice(0, 10);
   const [periodoInicio, setPeriodoInicio] = useState(defaultInicio);
   const [periodoFim, setPeriodoFim] = useState(defaultFim);
+  const [periodoCustom, setPeriodoCustom] = useState(false);
 
   // Aplica filtro de período nas cobranças e contas a pagar
   const cobrancasFiltradas = cobrancas.filter(c => {
@@ -2892,6 +3174,22 @@ function ContaAzulView({
 
   const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
 
+  const diaMenor = (v: string | null) => { const d = new Date(v ?? ""); d.setHours(0, 0, 0, 0); return d; };
+  const passaCob = (c: CaCobranca) => {
+    if (filtroCobrancas === "recebidos") return isPago(c.status);
+    if (filtroCobrancas === "todos") return true;
+    if (isPago(c.status) || isCancelado(c.status) || !c.vencimento) return false;
+    return filtroCobrancas === "vencidos" ? diaMenor(c.vencimento) < hoje : diaMenor(c.vencimento) >= hoje;
+  };
+  const passaPagar = (c: CaContaPagar) => {
+    if (filtroContasPagar === "pagos") return isPago(c.status);
+    if (filtroContasPagar === "todos") return true;
+    if (isPago(c.status) || isCancelado(c.status) || !c.vencimento) return false;
+    return filtroContasPagar === "vencidos" ? diaMenor(c.vencimento) < hoje : diaMenor(c.vencimento) >= hoje;
+  };
+  const listaCob = cobrancasFiltradas.filter(passaCob);
+  const listaPagar = contasPagarFiltradas.filter(passaPagar);
+
   return (
     <div className="space-y-6">
 
@@ -2916,48 +3214,57 @@ function ContaAzulView({
         </div>
       )}
 
-      {/* ── Seletor de período ── */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
-        <span className="text-xs font-medium text-gray-500">Período:</span>
-        {[
-          { label: "Este mês", inicio: new Date(hoje2.getFullYear(), hoje2.getMonth(), 1).toISOString().slice(0,10), fim: new Date(hoje2.getFullYear(), hoje2.getMonth()+1, 0).toISOString().slice(0,10) },
-          { label: "Próx. 30d", inicio: hoje2.toISOString().slice(0,10), fim: new Date(hoje2.getTime()+30*86400000).toISOString().slice(0,10) },
-          { label: "Próx. 60d", inicio: hoje2.toISOString().slice(0,10), fim: new Date(hoje2.getTime()+60*86400000).toISOString().slice(0,10) },
-          { label: "Próx. 90d", inicio: hoje2.toISOString().slice(0,10), fim: new Date(hoje2.getTime()+90*86400000).toISOString().slice(0,10) },
+      {/* ── Seletor de período (simples) ── */}
+      {(() => {
+        const iso = (d: Date) => d.toISOString().slice(0, 10);
+        const mesIni = (m: number) => iso(new Date(hoje2.getFullYear(), hoje2.getMonth() + m, 1));
+        const mesFim = (m: number) => iso(new Date(hoje2.getFullYear(), hoje2.getMonth() + m + 1, 0));
+        const opcoes = [
+          { label: "Este mês", inicio: mesIni(0), fim: mesFim(0) },
+          { label: "2 meses", inicio: mesIni(0), fim: mesFim(1) },
+          { label: "3 meses", inicio: mesIni(0), fim: mesFim(2) },
           { label: "Tudo", inicio: "2000-01-01", fim: "2099-12-31" },
-        ].map(p => (
-          <button key={p.label} onClick={() => { setPeriodoInicio(p.inicio); setPeriodoFim(p.fim); }}
-            className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition",
-              periodoInicio === p.inicio && periodoFim === p.fim ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            )}>{p.label}</button>
-        ))}
-        <span className="text-xs text-gray-400 ml-1">|</span>
-        <div className="flex items-center gap-1.5">
-          <input type="date" value={periodoInicio} onChange={e => setPeriodoInicio(e.target.value)}
-            className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-400" />
-          <span className="text-xs text-gray-400">até</span>
-          <input type="date" value={periodoFim} onChange={e => setPeriodoFim(e.target.value)}
-            className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-400" />
-        </div>
-      </div>
-
-      {/* ── KPIs linha 2: Recebíveis e pagamentos ── */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Total a receber", valor: fmt(totalAReceber), icon: FileText, cor: "bg-blue-50 text-blue-600" },
-          { label: "Recebido", valor: fmt(totalRecebido), icon: CheckCircle2, cor: "bg-green-50 text-green-600" },
-          { label: `A receber vencidos`, valor: fmt(emAtraso), icon: AlertCircle, cor: emAtraso > 0 ? "bg-red-50 text-red-600" : "bg-gray-50 text-gray-400" },
-          { label: `A pagar vencidos`, valor: fmt(aPagarVencidos), icon: TrendingDown, cor: aPagarVencidos > 0 ? "bg-red-50 text-red-600" : "bg-gray-50 text-gray-400" },
-        ].map(kpi => (
-          <div key={kpi.label} className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-            <div className={cn("mb-2 flex h-9 w-9 items-center justify-center rounded-lg", kpi.cor)}>
-              <kpi.icon className="h-4 w-4" />
+        ];
+        const atual = opcoes.find(o => o.inicio === periodoInicio && o.fim === periodoFim);
+        return (
+          <div className="rounded-2xl border border-gray-100 bg-white p-3 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              {opcoes.map(o => (
+                <button key={o.label} onClick={() => { setPeriodoInicio(o.inicio); setPeriodoFim(o.fim); setPeriodoCustom(false); }}
+                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+                    atual?.label === o.label && !periodoCustom ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600")}>
+                  {o.label}
+                </button>
+              ))}
+              <button onClick={() => setPeriodoCustom(v => !v)}
+                className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+                  periodoCustom || !atual ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600")}>
+                Personalizar
+              </button>
             </div>
-            <p className="text-xs text-gray-500">{kpi.label}</p>
-            <p className="mt-0.5 text-xl font-bold text-gray-900">{kpi.valor}</p>
+            {(periodoCustom || !atual) && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <label className="min-w-0 text-[11px] text-gray-500">De
+                  <input type="date" value={periodoInicio} onChange={e => setPeriodoInicio(e.target.value)}
+                    className="mt-1 block w-full min-w-0 rounded-lg border border-gray-200 px-2.5 py-2 text-sm text-gray-700" />
+                </label>
+                <label className="min-w-0 text-[11px] text-gray-500">Até
+                  <input type="date" value={periodoFim} onChange={e => setPeriodoFim(e.target.value)}
+                    className="mt-1 block w-full min-w-0 rounded-lg border border-gray-200 px-2.5 py-2 text-sm text-gray-700" />
+                </label>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
+        );
+      })()}
+
+      {/* ── Pizza: a receber / recebido / vencidos / a pagar ── */}
+      <FinPizza
+        emDia={Math.max(totalAReceber - emAtraso, 0)}
+        recebido={totalRecebido}
+        vencidos={emAtraso}
+        aPagarVenc={aPagarVencidos}
+      />
 
       {/* ── Boletos / Recebíveis ── */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
@@ -2978,17 +3285,18 @@ function ContaAzulView({
                   filtroCobrancas === f.key ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 )}>{f.label}</button>
             ))}
-            <span className="text-xs text-gray-400 ml-1">|</span>
-            <span className="text-xs text-gray-500">Horizonte:</span>
-            {([30, 60, 90] as const).map(d => (
-              <button key={d} onClick={() => setHorizonteFuturo(d)}
-                className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition",
-                  horizonteFuturo === d ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                )}>{d}d</button>
-            ))}
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {/* Celular: lista compacta */}
+        <div className="md:hidden">
+          {listaCob.length === 0 ? (
+            <p className="px-5 py-8 text-center text-xs text-gray-400">Nenhuma cobrança encontrada</p>
+          ) : listaCob.map(c => (
+            <LinhaCompacta key={c.id} data={c.vencimento} titulo={c.cliente_nome ?? c.descricao} sub={c.cliente_nome ? c.descricao : null}
+              valor={c.valor} badgeClass={statusBadge(c.status)} badgeText={statusLabel(c.status)} />
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-xs font-medium text-gray-500">
@@ -3014,7 +3322,7 @@ function ContaAzulView({
                     if (isPago(c.status) || isCancelado(c.status)) return false;
                     const venc = new Date(c.vencimento ?? "");
                     venc.setHours(0,0,0,0);
-                    return c.vencimento && venc >= hoje && venc <= horizonte;
+                    return c.vencimento && venc >= hoje;
                   }
                   return true; // todos
                 });
@@ -3040,6 +3348,9 @@ function ContaAzulView({
           </table>
         </div>
       </div>
+
+      {/* ── Gráfico semanal de recebimentos ── */}
+      <GraficoSemanal cobrancas={cobrancas} isPago={isPago} isCancelado={isCancelado} />
 
       {/* ── Contas a pagar ── */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
@@ -3067,7 +3378,15 @@ function ContaAzulView({
             ))}
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="md:hidden">
+          {listaPagar.length === 0 ? (
+            <p className="px-5 py-8 text-center text-xs text-gray-400">Nenhuma conta a pagar encontrada</p>
+          ) : listaPagar.map(c => (
+            <LinhaCompacta key={c.id} data={c.vencimento} titulo={c.fornecedor_nome ?? c.descricao} sub={c.fornecedor_nome ? c.descricao : null}
+              valor={c.valor} badgeClass={statusBadge(c.status)} badgeText={statusLabel(c.status)} />
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-xs font-medium text-gray-500">
@@ -3092,7 +3411,7 @@ function ContaAzulView({
                     if (isPago(c.status) || isCancelado(c.status)) return false;
                     const venc = new Date(c.vencimento ?? "");
                     venc.setHours(0,0,0,0);
-                    return c.vencimento && venc >= hoje && venc <= horizonte;
+                    return c.vencimento && venc >= hoje;
                   }
                   return true; // todos
                 });
@@ -3120,7 +3439,7 @@ function ContaAzulView({
 
       {/* ── Vendas / Faturamento ── */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-blue-500" />
             <span className="text-sm font-semibold text-gray-800">Vendas Emitidas</span>
@@ -3140,7 +3459,15 @@ function ContaAzulView({
             ))}
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="md:hidden">
+          {vendas.length === 0 ? (
+            <p className="px-5 py-8 text-center text-xs text-gray-400">Nenhuma venda encontrada</p>
+          ) : vendas.map(v => (
+            <LinhaCompacta key={v.id} data={v.data_emissao} titulo={v.cliente_nome} sub={`Venda ${v.numero ?? v.id.slice(0, 8)}`}
+              valor={v.valor_total} badgeClass={statusBadge(v.status)} badgeText={v.status} />
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-xs font-medium text-gray-500">
