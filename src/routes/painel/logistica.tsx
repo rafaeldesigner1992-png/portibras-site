@@ -9,6 +9,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // ─── Dados da PORTIBRAS ───────────────────────────────────────────────────────
 const PB_RAZAO    = "PORTIBRAS SISTEMAS CONTRA INCENDIO LTDA";
@@ -935,6 +936,9 @@ function LogisticaPage() {
   const [pedidosLog, setPedidosLog] = useState<PedidoLogistico[]>([]);
   const [carregandoPedLog, setCarregandoPedLog] = useState(false);
   const [viewPedidos, setViewPedidos] = useState<"kanban" | "lista">("kanban");
+  // Celular: sem kanban — lista compacta por etapa
+  const ehCelular = useMediaQuery("(max-width: 767px)");
+  const [etapaCel, setEtapaCel] = useState<EtapaLogistica>("tratamento");
   const [sortLista, setSortLista] = useState<"etapa" | "pct_asc" | "pct_desc">("etapa");
   // progresso por pedido: { aquisicao: bool, tarefas: bool }
   const [progressoCards, setProgressoCards] = useState<Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }>>({});
@@ -2867,15 +2871,15 @@ function LogisticaPage() {
         return (
           <>
             {/* ── KPIs ── */}
-            <div className="mb-6 grid grid-cols-3 gap-4">
+            <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-4 md:mb-6">
               {[
-                { label: "Pedidos ativos",  value: totalAtivos,              fmt: (v: number) => String(v),                             cor: "text-gray-900" },
-                { label: "Volume em aberto",value: totalValor,               fmt: (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), cor: "text-[#1a6b2f]" },
-                { label: "Em execução",     value: emExec,                   fmt: (v: number) => String(v),                             cor: "text-violet-700" },
+                { label: "Pedidos ativos", curto: "Ativos", value: totalAtivos,              fmt: (v: number) => String(v),                             cor: "text-gray-900" },
+                { label: "Volume em aberto", curto: "Em aberto", value: totalValor,               fmt: (v: number) => ehCelular ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 }) : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), cor: "text-[#1a6b2f]" },
+                { label: "Em execução", curto: "Execução", value: emExec,                   fmt: (v: number) => String(v),                             cor: "text-violet-700" },
               ].map(kpi => (
-                <div key={kpi.label} className="rounded-2xl border border-gray-100 bg-white px-5 py-4 shadow-sm">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">{kpi.label}</p>
-                  <p className={cn("mt-1.5 text-2xl font-bold tabular-nums", kpi.cor)}>
+                <div key={kpi.label} className="min-w-0 rounded-2xl border border-gray-100 bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4">
+                  <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-gray-400 sm:text-[10px] sm:tracking-widest"><span className="sm:hidden">{kpi.curto}</span><span className="hidden sm:inline">{kpi.label}</span></p>
+                  <p className={cn("mt-1 text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl", kpi.cor)}>
                     {carregandoPedLog ? <span className="inline-block h-6 w-20 animate-pulse rounded bg-gray-100" /> : kpi.fmt(kpi.value)}
                   </p>
                 </div>
@@ -2883,7 +2887,7 @@ function LogisticaPage() {
             </div>
 
             {/* ── Toggle Kanban / Lista ── */}
-            <div className="mb-4 flex items-center justify-end">
+            <div className="mb-4 hidden items-center justify-end md:flex">
               <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 gap-0.5">
                 <button
                   onClick={() => setViewPedidos("kanban")}
@@ -2917,7 +2921,7 @@ function LogisticaPage() {
             </div>
 
             {/* ── Kanban ── */}
-            {viewPedidos === "kanban" && (
+            {!ehCelular && viewPedidos === "kanban" && (
             <div className="flex gap-3 overflow-x-auto pb-4" style={{ minHeight: 420 }}>
               {ETAPAS.map(etapa => {
                 const cards = pedidosLog.filter(p => p.etapa === etapa.key);
@@ -3203,7 +3207,7 @@ function LogisticaPage() {
             )} {/* fim viewPedidos === "kanban" */}
 
             {/* ── Vista Lista ── */}
-            {viewPedidos === "lista" && (
+            {!ehCelular && viewPedidos === "lista" && (
               <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-x-auto">
                 {/* Cabeçalho da tabela */}
                 <div className="grid min-w-[720px] grid-cols-[2fr_1fr_1fr_1fr_80px_auto] gap-4 border-b border-gray-100 px-4 py-2.5 bg-gray-50">
@@ -3373,6 +3377,105 @@ function LogisticaPage() {
                     );
                   })
                 )}
+              </div>
+            )}
+
+            {/* ── Celular: lista compacta por etapa (sem kanban) ── */}
+            {ehCelular && (
+              <div>
+                <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1" style={{ scrollbarWidth: "none" }}>
+                  {ETAPAS.map(et => {
+                    const n = pedidosLog.filter(p => p.etapa === et.key).length;
+                    const ativo = etapaCel === et.key;
+                    return (
+                      <button
+                        key={et.key}
+                        onClick={() => setEtapaCel(et.key)}
+                        className={cn(
+                          "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-semibold transition-colors",
+                          ativo ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 bg-white text-gray-600"
+                        )}
+                      >
+                        <span className={cn("h-2 w-2 rounded-full", ativo ? "bg-white" : et.dot)} />
+                        {et.label}
+                        <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none", ativo ? "bg-white/20 text-white" : et.pill)}>{n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {(() => {
+                  const etInfo = ETAPAS.find(e => e.key === etapaCel)!;
+                  const grupo = pedidosLog
+                    .filter(p => p.etapa === etapaCel)
+                    .sort((a, b) => Number(!!b.is_ticket) - Number(!!a.is_ticket));
+                  const vol = grupo.reduce((sv, p) => sv + (p.valor_venda ?? 0), 0);
+                  const prox = PROX[etapaCel];
+                  return (
+                    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                      <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/70 px-4 py-2.5">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">{etInfo.label}</span>
+                        <span className="text-[11px] tabular-nums text-gray-400">{grupo.length} · {fmt(vol)}</span>
+                      </div>
+                      {carregandoPedLog ? (
+                        <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-gray-300" /></div>
+                      ) : grupo.length === 0 ? (
+                        <div className="py-12 text-center text-sm text-gray-300">Nenhum pedido nesta etapa</div>
+                      ) : grupo.map((p, i) => {
+                        const cliente = p.cliente_empresa || p.cliente_nome || "—";
+                        const tipo = p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
+                        const dias = Math.floor((Date.now() - new Date(p.criado_em).getTime()) / 86_400_000);
+                        const prog = progressoCards[p.id];
+                        const tTotal = prog?.tarefasTotal ?? 0;
+                        const tConc = prog?.tarefasConcluidas ?? 0;
+                        const pct = tTotal > 0 ? Math.round((tConc / tTotal) * 100) : null;
+                        const isTicket = !!p.is_ticket;
+                        const slaVencido = isTicket && !!p.ticket_sla_at && new Date(p.ticket_sla_at).getTime() < Date.now() && p.etapa !== "concluido";
+                        return (
+                          <div
+                            key={p.id}
+                            onClick={() => abrirPedido(p)}
+                            className={cn(
+                              "flex items-center gap-3 px-4 py-3 active:bg-gray-50",
+                              i < grupo.length - 1 && "border-b border-gray-100",
+                              isTicket && "border-l-4 border-l-red-500",
+                              slaVencido && "bg-red-50"
+                            )}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-gray-900">{cliente}</p>
+                              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-gray-400">
+                                {isTicket ? <span className="font-bold text-red-600">Ticket{slaVencido ? " · SLA vencido" : ""}</span> : <span>{tipo}</span>}
+                                <span>·</span>
+                                <span className={dias > 7 ? "text-orange-500" : ""}>{dias === 0 ? "hoje" : `${dias}d`}</span>
+                                {pct !== null && (<><span>·</span><span className={cn("font-semibold", pct === 100 ? "text-green-600" : pct >= 50 ? "text-blue-600" : "text-orange-600")}>{pct}% tarefas</span></>)}
+                              </p>
+                              {pct !== null && (
+                                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-gray-100">
+                                  <div className={cn("h-full rounded-full", pct === 100 ? "bg-green-500" : pct >= 50 ? "bg-blue-500" : "bg-orange-400")} style={{ width: `${pct}%` }} />
+                                </div>
+                              )}
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <p className={cn("text-sm font-bold tabular-nums", p.valor_venda ? "text-[#1a6b2f]" : "text-gray-300")}>{fmt(p.valor_venda)}</p>
+                              {prox && (
+                                <button
+                                  onClick={e => { e.stopPropagation(); moverEtapa(p, prox); }}
+                                  disabled={atualizandoEtapa === p.id}
+                                  aria-label="Avançar etapa"
+                                  className="mt-1 inline-flex items-center gap-0.5 rounded-full bg-[#1a6b2f]/10 px-2.5 py-1 text-[11px] font-semibold text-[#1a6b2f] disabled:opacity-40"
+                                >
+                                  {atualizandoEtapa === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronRight className="h-3 w-3" />}
+                                  Avançar
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
