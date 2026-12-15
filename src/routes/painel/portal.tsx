@@ -29,7 +29,7 @@ type ClienteRow = {
   acessos_30d: number; servicos: number; vistorias_aprovadas: number; vistorias_total: number; contatos: number;
 };
 type AtividadeRow = { criado_em: string; email: string | null; cnpj: string | null; cliente_nome: string | null; acao: string };
-type ConversaRow = { id: string; cnpj: string; cliente_nome: string | null; status: string; card_origem_id: string | null; criado_em: string; atualizado_em: string; aberta_por_email: string | null; ultima_msg: string | null; ultimo_autor: string | null; total: number };
+type ConversaRow = { id: string; assunto?: string; evolucao?: string | null; protocolo?: string | null; cnpj: string; cliente_nome: string | null; status: string; card_origem_id: string | null; criado_em: string; atualizado_em: string; aberta_por_email: string | null; ultima_msg: string | null; ultimo_autor: string | null; total: number };
 
 // ─── Utilidades ──────────────────────────────────────────────────────────────
 const fmtCnpj = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -529,10 +529,10 @@ function AbaAtividade() {
 
 // ─── Conversas (somente leitura por enquanto) ───────────────────────────────
 function AbaConversas({ onMudou }: { onMudou: () => void }) {
-  const buscar = useCallback(() => ponte("inbox"), []);
+  const buscar = useCallback(() => ponte("caixa"), []);
   const { dados, carregando, erro, recarregar } = useLista<ConversaRow>(buscar);
   const [aberta, setAberta] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<"abertas" | "aguardando" | "todas">("abertas");
+  const [filtro, setFiltro] = useState<"abertas" | "aguardando" | "chamados" | "todas">("abertas");
 
   // atualiza a lista sozinha enquanto a aba está aberta
   useEffect(() => {
@@ -540,13 +540,13 @@ function AbaConversas({ onMudou }: { onMudou: () => void }) {
     return () => clearInterval(t);
   }, [recarregar]);
 
-  const lista = dados.filter((c) => filtro === "todas" || (filtro === "aguardando" ? c.status === "aguardando" : c.status !== "encerrada"));
+  const lista = dados.filter((c) => filtro === "todas" || (filtro === "aguardando" ? c.status === "aguardando" : filtro === "chamados" ? !!c.evolucao : c.status !== "encerrada"));
   const aguardando = dados.filter((c) => c.status === "aguardando").length;
 
   return (
     <>
       <Topo carregando={carregando} onRecarregar={() => { void recarregar(); onMudou(); }}>
-        {([["abertas", "Abertas"], ["aguardando", `Aguardando (${aguardando})`], ["todas", "Todas"]] as const).map(([f, rot]) => (
+        {([["abertas", "Abertas"], ["aguardando", `Aguardando (${aguardando})`], ["chamados", `Chamados e solicitações (${dados.filter((c) => c.evolucao).length})`], ["todas", "Todas"]] as const).map(([f, rot]) => (
           <button key={f} onClick={() => setFiltro(f)}
             className={cn("rounded-full px-3 py-1 text-xs font-semibold", filtro === f ? "bg-gray-900 text-white" : "bg-white border border-gray-100 text-gray-600 hover:bg-gray-50")}>{rot}</button>
         ))}
@@ -567,13 +567,15 @@ function AbaConversas({ onMudou }: { onMudou: () => void }) {
                     c.status === "aguardando" ? "bg-amber-100 text-amber-800" : c.status === "em_atendimento" ? "bg-blue-100 text-blue-800" : "bg-gray-200 text-gray-700")}>
                     {c.status === "aguardando" ? "Aguardando" : c.status === "em_atendimento" ? "Em atendimento" : "Encerrada"}
                   </span>
+                  {c.protocolo && <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-800">{c.protocolo}</span>}
+                  {c.assunto && c.assunto !== "Conversa com a equipe" && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">{c.assunto}</span>}
                   {c.card_origem_id && <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-800">com card da logística</span>}
                 </div>
                 {c.ultima_msg && <p className="mt-1 truncate text-sm text-gray-600">{c.ultimo_autor === "equipe" ? "Você: " : c.ultimo_autor === "bot" ? "Bot: " : ""}{c.ultima_msg}</p>}
                 <p className="mt-0.5 text-xs text-gray-400">{c.aberta_por_email ?? "—"} · {c.total} mensagens · atualizada {fmtData(c.atualizado_em)}</p>
               </div>
             </button>
-            {aberta === c.id && <div className="mt-3"><ConversaPainel id={c.id} status={c.status} onMudou={() => { void recarregar(); onMudou(); }} /></div>}
+            {aberta === c.id && <div className="mt-3"><ConversaPainel id={c.id} status={c.status} evolucao={c.evolucao} protocolo={c.protocolo} onMudou={() => { void recarregar(); onMudou(); }} /></div>}
           </div>
         ))}
       </div>

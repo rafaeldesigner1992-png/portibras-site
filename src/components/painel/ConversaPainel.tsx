@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Loader2, Send, RotateCcw } from "lucide-react";
+import { CheckCircle2, Loader2, Send, RotateCcw, LifeBuoy, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ponte } from "@/lib/portalPonte";
 
-type Msg = { id: number; autor: "cliente" | "equipe" | "bot"; texto: string; criado_em: string };
+type Msg = { id: number; autor: "cliente" | "equipe" | "bot"; texto: string; criado_em: string; sistema?: boolean };
 const hora = (d: string) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 // Conversa do chat do portal (cliente x equipe). Usada na aba Conversas e dentro do card da logística.
-export function ConversaPainel({ id, status, onMudou }: { id: string; status: string; onMudou?: () => void }) {
+export function ConversaPainel({ id, status, evolucao, protocolo, onMudou }: { id: string; status: string; evolucao?: string | null; protocolo?: string | null; onMudou?: () => void }) {
+  const [prot, setProt] = useState<string | null>(protocolo ?? null);
+  const [evo, setEvo] = useState<string | null>(evolucao ?? null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [texto, setTexto] = useState("");
@@ -18,7 +20,7 @@ export function ConversaPainel({ id, status, onMudou }: { id: string; status: st
   const ultimo = useRef(0);
 
   const carregar = useCallback(async () => {
-    const { data, error } = await ponte("thread", { id });
+    const { data, error } = await ponte("mensagens", { id });
     if (!error) {
       const l = (data as Msg[]) ?? [];
       setMsgs(l);
@@ -49,6 +51,16 @@ export function ConversaPainel({ id, status, onMudou }: { id: string; status: st
     await carregar(); onMudou?.();
   }
 
+  async function evoluir(tipo: "chamado" | "solicitacao") {
+    const rot = tipo === "chamado" ? "chamado" : "solicitação";
+    if (!window.confirm(`Transformar esta conversa em ${rot}?\n\nO cliente recebe o protocolo na própria conversa e passa a acompanhar em Chamados.`)) return;
+    setErro(null);
+    const { data, error } = await ponte("evoluir", { id, tipo });
+    if (error) { setErro(String((error as { message?: string }).message ?? "Falha")); return; }
+    setProt((data as { protocolo: string }).protocolo); setEvo(tipo); setSt("em_atendimento");
+    await carregar(); onMudou?.();
+  }
+
   async function mudarStatus(novo: "encerrada" | "aguardando") {
     const { error } = await ponte("status_conversa", { id, status: novo });
     if (error) { setErro(String((error as { message?: string }).message ?? "Falha")); return; }
@@ -59,7 +71,9 @@ export function ConversaPainel({ id, status, onMudou }: { id: string; status: st
     <div className="flex flex-col rounded-xl border border-gray-100 bg-gray-50">
       <div className="max-h-[340px] min-h-[120px] space-y-2 overflow-y-auto p-3">
         {carregando && <p className="flex items-center gap-2 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando…</p>}
-        {msgs.map((m) => (
+        {msgs.map((m) => m.sistema ? (
+          <p key={m.id} className="mx-auto max-w-[90%] rounded-full bg-white px-3 py-1 text-center text-[11px] text-gray-500 shadow-sm">{m.texto}</p>
+        ) : (
           <div key={m.id} className={cn("flex", m.autor === "equipe" ? "justify-end" : "justify-start")}>
             <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm",
               m.autor === "equipe" ? "bg-[#1a6b2f] text-white" : m.autor === "bot" ? "border border-dashed border-gray-300 bg-white text-gray-500" : "bg-white text-gray-900 shadow-sm")}>
@@ -82,6 +96,12 @@ export function ConversaPainel({ id, status, onMudou }: { id: string; status: st
           {st !== "encerrada"
             ? <button type="button" onClick={() => mudarStatus("encerrada")} className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><CheckCircle2 className="h-4 w-4" /> Encerrar</button>
             : <button type="button" onClick={() => mudarStatus("aguardando")} className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><RotateCcw className="h-4 w-4" /> Reabrir</button>}
+          {prot
+            ? <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">{evo === "chamado" ? "Chamado" : "Solicitação"} {prot}</span>
+            : <>
+                <button type="button" onClick={() => evoluir("chamado")} className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><LifeBuoy className="h-4 w-4" /> Virar chamado</button>
+                <button type="button" onClick={() => evoluir("solicitacao")} className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><ClipboardList className="h-4 w-4" /> Virar solicitação</button>
+              </>}
           <span className="ml-auto text-xs capitalize text-gray-500">{st.replace("_", " ")}</span>
         </div>
         {erro && <p className="text-xs text-red-600">{erro}</p>}

@@ -1,18 +1,21 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Home, Wrench, ClipboardCheck, CalendarDays, LifeBuoy, FolderOpen, Receipt, MessageCircle, FlaskConical, UserCog,
+  Home, Wrench, ClipboardCheck, CalendarDays, LifeBuoy, FolderOpen, Receipt, MessageCircle, MessagesSquare, FlaskConical, UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePortalDados } from "@/portal/dadosReais";
 import { InstallPrompt } from "./InstallPrompt";
 import { SeletorTema } from "./SeletorTema";
 import { useTema } from "@/portal/tema";
+import { useConversas } from "@/portal/conversas";
+import { Sino } from "./Sino";
 
 export const ITENS = [
   { href: "/portal", label: "Início", icon: Home, exato: true },
   { href: "/portal/servicos", label: "Serviços", icon: Wrench },
   { href: "/portal/vistorias", label: "Vistorias", icon: ClipboardCheck },
   { href: "/portal/agendamentos", label: "Agenda", icon: CalendarDays },
+  { href: "/portal/conversas", label: "Conversas", icon: MessagesSquare },
   { href: "/portal/chamados", label: "Chamados", icon: LifeBuoy },
   { href: "/portal/documentos", label: "Documentos", icon: FolderOpen },
   { href: "/portal/financeiro", label: "Financeiro", icon: Receipt },
@@ -22,6 +25,7 @@ export const ITENS = [
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { escuro } = useTema();
   const dados = usePortalDados();
+  const { naoLidas } = useConversas();
   const pathname = useRouterState().location.pathname.replace(/\/$/, "") || "/";
   const ativo = (href: string, exato?: boolean) => (exato ? pathname === href : pathname.startsWith(href));
 
@@ -49,12 +53,15 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               )}
             >
               <Icon className="h-[18px] w-[18px]" /> {label}
+              {href === "/portal/conversas" && naoLidas > 0 && (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1a6b2f] px-1.5 text-[11px] font-bold text-white">{naoLidas}</span>
+              )}
             </Link>
           ))}
         </nav>
         <div className="space-y-3 border-t border-gray-100 p-3">
           <div className="flex justify-center"><SeletorTema compacto /></div>
-          <Link to="/portal/chamados"
+          <Link to="/portal/conversas" search={{ c: "falar" }}
              className="flex items-center justify-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#218a3a]">
             <MessageCircle className="h-4 w-4" /> Falar com a Portibras
           </Link>
@@ -77,10 +84,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <p className="truncate text-xs text-gray-500">CNPJ {dados.cliente.cnpj}</p>
             </div>
           </div>
-          <div className="flex flex-shrink-0 items-center gap-2 md:hidden">
-            <SeletorTema compacto />
-            <Link to="/portal/chamados" aria-label="Falar com a Portibras"
-               className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f] text-white">
+          <div className="flex flex-shrink-0 items-center gap-2">
+            <div className="md:hidden"><SeletorTema compacto /></div>
+            <Sino />
+            <Link to="/portal/conversas" search={{ c: "falar" }} aria-label="Falar com a Portibras"
+               className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f] text-white md:hidden">
               <MessageCircle className="h-4 w-4" />
             </Link>
           </div>
@@ -100,7 +108,13 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               ativo(href, "exato" in r ? r.exato : false) ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500",
             )}
           >
-            <Icon className="h-5 w-5" /> {label}
+            <span className="relative">
+              <Icon className="h-5 w-5" />
+              {href === "/portal/conversas" && naoLidas > 0 && (
+                <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{naoLidas > 9 ? "9+" : naoLidas}</span>
+              )}
+            </span>
+            {label}
           </Link>
         ))}
       </nav>

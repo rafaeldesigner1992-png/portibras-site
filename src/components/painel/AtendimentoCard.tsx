@@ -5,7 +5,7 @@ import { ponte } from "@/lib/portalPonte";
 import { ConversaPainel } from "./ConversaPainel";
 import { cn } from "@/lib/utils";
 
-type Conv = { id: string; status: string; card_origem_id: string | null; atualizado_em: string; ultima_msg: string | null; total: number };
+type Conv = { id: string; evolucao?: string | null; protocolo?: string | null; assunto?: string; status: string; card_origem_id: string | null; atualizado_em: string; ultima_msg: string | null; total: number };
 const fmt = (d: string) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 // Aba "Atendimento" do card da logística: conversas do chat do portal do cliente deste card.
@@ -22,7 +22,7 @@ export function AtendimentoCard({ pedidoId, cliente }: { pedidoId: string; clien
     const cnpjs = Array.from(new Set(((cl as { cnpj: string | null }[]) ?? []).map((c) => (c.cnpj ?? "").replace(/\D/g, "")).filter((c) => c.length === 14)));
     if (cnpjs.length === 0) { setEstado("sem_cnpj"); return; }
     if (cnpjs.length > 1) { setEstado("duplicado"); return; }
-    const { data, error } = await ponte("inbox", { cnpj: cnpjs[0] });
+    const { data, error } = await ponte("caixa", { cnpj: cnpjs[0] });
     if (error) { setMsgErro(String((error as { message?: string }).message ?? "")); setEstado("erro"); return; }
     setConvs((data as Conv[]) ?? []);
     setEstado("ok");
@@ -60,7 +60,7 @@ export function AtendimentoCard({ pedidoId, cliente }: { pedidoId: string; clien
               {c.card_origem_id === pedidoId ? <><Link2 className="h-3.5 w-3.5" /> Neste card</> : c.card_origem_id ? <><Link2Off className="h-3.5 w-3.5" /> Em outro card</> : <><Link2 className="h-3.5 w-3.5" /> Vincular</>}
             </button>
           </div>
-          {aberta === c.id && <div className="mt-3"><ConversaPainel id={c.id} status={c.status} onMudou={carregar} /></div>}
+          {aberta === c.id && <div className="mt-3"><ConversaPainel id={c.id} status={c.status} evolucao={c.evolucao} protocolo={c.protocolo} onMudou={carregar} /></div>}
         </div>
       ))}
     </div>

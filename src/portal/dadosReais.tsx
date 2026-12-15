@@ -42,18 +42,14 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
 
   const carregar = useCallback(async () => {
     if (!portal || !cnpj) return;
-    const [cli, srv, vis, doc, cob, cv, msg] = await Promise.all([
+    const [cli, srv, vis, doc, cob, cv] = await Promise.all([
       portal.from("clientes_portal").select("nome,cnpj").eq("cnpj", cnpj).limit(1),
       portal.from("servicos_portal").select("*").eq("cnpj", cnpj).order("data_servico", { ascending: false }),
       portal.from("vistorias_portal").select("*").eq("cnpj", cnpj).eq("aprovado", true).order("data_vistoria", { ascending: false }),
       portal.from("documentos_portal").select("*").eq("cnpj", cnpj).order("data_doc", { ascending: false }),
       portal.from("cobrancas_portal").select("*").eq("cnpj", cnpj).order("vencimento", { ascending: false }),
-      portal.from("conversas").select("id,status,criado_em").eq("cnpj", cnpj).order("criado_em", { ascending: false }),
-      portal.from("mensagens").select("conversa_id,texto,criado_em").order("criado_em", { ascending: true }).limit(500),
+      portal.from("conversas").select("id,status,criado_em,evolucao,protocolo,assunto").eq("cnpj", cnpj).not("evolucao", "is", null).order("criado_em", { ascending: false }),
     ]);
-    const primeira = new Map<string, string>();
-    ((msg.data as any[]) ?? []).forEach((m) => { if (!primeira.has(m.conversa_id)) primeira.set(m.conversa_id, m.texto); });
-
     setEstado((s) => ({
       ...s, demo: false, carregando: false, cnpj,
       cliente: { nome: (cli.data as any)?.[0]?.nome ?? "Seu condomínio", cnpj: fmtCnpj(cnpj) },
@@ -69,7 +65,7 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
       })),
       agendamentos: [],
       chamados: ((cv.data as any[]) ?? []).map((r) => ({
-        id: r.id, abertoEm: dataBR(r.criado_em), assunto: primeira.get(r.id) ?? "Chamado",
+        id: r.id, abertoEm: dataBR(r.criado_em), assunto: `${r.protocolo ?? ""} ${r.assunto ?? "Chamado"}`.trim(),
         status: r.status === "encerrada" ? "Resolvido" as const : r.status === "em_atendimento" ? "Em atendimento" as const : "Aberto" as const,
       })),
       documentos: ((doc.data as any[]) ?? []).map((r) => ({ id: r.id, nome: r.nome, categoria: r.categoria, data: dataBR(r.data_doc) })),

@@ -23,6 +23,7 @@ import { Route as PortalFinanceiroRouteImport } from './routes/portal/financeiro
 import { Route as PortalEntrarRouteImport } from './routes/portal/entrar'
 import { Route as PortalDocumentosRouteImport } from './routes/portal/documentos'
 import { Route as PortalDadosRouteImport } from './routes/portal/dados'
+import { Route as PortalConversasRouteImport } from './routes/portal/conversas'
 import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
 import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
 import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
@@ -109,6 +110,11 @@ const PortalDocumentosRoute = PortalDocumentosRouteImport.update({
 const PortalDadosRoute = PortalDadosRouteImport.update({
   id: '/dados',
   path: '/dados',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalConversasRoute = PortalConversasRouteImport.update({
+  id: '/conversas',
+  path: '/conversas',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalChamadosRoute = PortalChamadosRouteImport.update({
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
+  '/portal/conversas': typeof PortalConversasRoute
   '/portal/dados': typeof PortalDadosRoute
   '/portal/documentos': typeof PortalDocumentosRoute
   '/portal/entrar': typeof PortalEntrarRoute
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
+  '/portal/conversas': typeof PortalConversasRoute
   '/portal/dados': typeof PortalDadosRoute
   '/portal/documentos': typeof PortalDocumentosRoute
   '/portal/entrar': typeof PortalEntrarRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
+  '/portal/conversas': typeof PortalConversasRoute
   '/portal/dados': typeof PortalDadosRoute
   '/portal/documentos': typeof PortalDocumentosRoute
   '/portal/entrar': typeof PortalEntrarRoute
@@ -319,6 +328,7 @@ export interface FileRouteTypes {
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
+    | '/portal/conversas'
     | '/portal/dados'
     | '/portal/documentos'
     | '/portal/entrar'
@@ -350,6 +360,7 @@ export interface FileRouteTypes {
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
+    | '/portal/conversas'
     | '/portal/dados'
     | '/portal/documentos'
     | '/portal/entrar'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
+    | '/portal/conversas'
     | '/portal/dados'
     | '/portal/documentos'
     | '/portal/entrar'
@@ -501,6 +513,13 @@ declare module '@tanstack/react-router' {
       path: '/dados'
       fullPath: '/portal/dados'
       preLoaderRoute: typeof PortalDadosRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/conversas': {
+      id: '/portal/conversas'
+      path: '/conversas'
+      fullPath: '/portal/conversas'
+      preLoaderRoute: typeof PortalConversasRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/chamados': {
@@ -669,6 +688,7 @@ const PainelRouteWithChildren =
 interface PortalRouteChildren {
   PortalAgendamentosRoute: typeof PortalAgendamentosRoute
   PortalChamadosRoute: typeof PortalChamadosRoute
+  PortalConversasRoute: typeof PortalConversasRoute
   PortalDadosRoute: typeof PortalDadosRoute
   PortalDocumentosRoute: typeof PortalDocumentosRoute
   PortalEntrarRoute: typeof PortalEntrarRoute
@@ -682,6 +702,7 @@ interface PortalRouteChildren {
 const PortalRouteChildren: PortalRouteChildren = {
   PortalAgendamentosRoute: PortalAgendamentosRoute,
   PortalChamadosRoute: PortalChamadosRoute,
+  PortalConversasRoute: PortalConversasRoute,
   PortalDadosRoute: PortalDadosRoute,
   PortalDocumentosRoute: PortalDocumentosRoute,
   PortalEntrarRoute: PortalEntrarRoute,

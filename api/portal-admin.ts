@@ -145,6 +145,22 @@ export default async function handler(req: Req, res: Res) {
         const ok = (await sql`select public.ponte_decidir_alteracao(${id}::uuid, ${body.aprovar}::boolean, ${por}) as r`)[0]?.r;
         return ok ? res.status(200).json({ ok: true }) : res.status(409).json({ erro: "Pedido não está mais pendente" });
       }
+      case "caixa": {
+        const c = texto(body.cnpj, 30).replace(/\D/g, "");
+        return res.status(200).json({ dados: await sql`select * from public.ponte_caixa(${c || null}::text)` });
+      }
+      case "mensagens": {
+        const id = texto(body.id, 40);
+        if (!UUID.test(id)) return res.status(400).json({ erro: "dados inválidos" });
+        return res.status(200).json({ dados: await sql`select * from public.ponte_mensagens(${id}::uuid)` });
+      }
+      case "evoluir": {
+        const id = texto(body.id, 40);
+        const tipo = texto(body.tipo, 20);
+        if (!UUID.test(id) || !["chamado", "solicitacao"].includes(tipo)) return res.status(400).json({ erro: "dados inválidos" });
+        const prot = (await sql`select public.ponte_evoluir(${id}::uuid, ${tipo}, ${por}) as p`)[0]?.p;
+        return prot ? res.status(200).json({ dados: { protocolo: prot } }) : res.status(404).json({ erro: "conversa não encontrada" });
+      }
       case "inbox": {
         const c = texto(body.cnpj, 30).replace(/\D/g, "");
         return res.status(200).json({ dados: await sql`select * from public.ponte_inbox(${c || null}::text)` });

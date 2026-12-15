@@ -28,7 +28,7 @@ function Agendamentos() {
     if (!dados.demo) {
       // O pedido chega à equipe como um chamado, no mesmo atendimento do portal.
       const texto = `Solicitação de ${tipo.toLowerCase()} para ${d}/${m}/${a}. ${obs || "Sem observações."}`;
-      const { error } = await portal!.rpc("abrir_conversa", { p_cnpj: dados.cnpj, p_texto: texto });
+      const { error } = await portal!.rpc("iniciar_conversa", { p_cnpj: dados.cnpj, p_assunto: "Pedido de visita", p_texto: texto });
       if (error) { setErro("Não foi possível enviar o pedido agora. Tente novamente em instantes."); return; }
       await dados.recarregar();
     }
