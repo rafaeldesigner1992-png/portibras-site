@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { UserRound } from "lucide-react";
 import logo from "@/assets/portibras-logo.png";
 
 export function Navbar() {
@@ -22,6 +23,13 @@ export function Navbar() {
             Contato
           </Link>
         </nav>
+        <Link
+          to="/portal"
+          className="inline-flex items-center gap-2 rounded-full bg-[#1a6b2f] px-4 py-2 text-sm font-semibold text-white shadow-lg ring-1 ring-white/25 transition hover:bg-[#218a3a]"
+        >
+          <UserRound className="h-4 w-4" aria-hidden />
+          Área do Cliente
+        </Link>
       </div>
     </header>
   );
