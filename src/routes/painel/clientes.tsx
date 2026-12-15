@@ -1,13 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   Building2, Plus, Search, Phone, Mail, MapPin, Users,
   ChevronRight, X, Check, Pencil, Trash2, AlertCircle,
   FileText, Wrench, ChevronDown, ChevronUp, History, Loader2,
-  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle,
+  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, GitMerge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { detectarDuplicados, ModalDuplicados, type InfoDuplicado, type ClienteDup } from "@/components/painel/DuplicadosClientes";
 
 export const Route = createFileRoute("/painel/clientes")({
   component: ClientesPage,
@@ -314,8 +315,10 @@ function FormCliente({
 
 // ── Card de Cliente (linha na lista) ──────────────────────────────────────────
 
-function ClienteRow({ cliente, onEdit, onDelete, onClick }: {
+function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver }: {
   cliente: Cliente;
+  duplicado?: InfoDuplicado;
+  onResolver?: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onClick: () => void;
@@ -336,8 +339,19 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick }: {
           {cliente.tipo_edificio && ` · ${cliente.tipo_edificio}`}
         </p>
         <span className={cn("mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium sm:hidden", st.cor)}>{st.label}</span>
+        {duplicado && (
+          <p className="mt-1 text-[11px] font-semibold text-amber-700">
+            ⚠ Duplicado ({duplicado.motivos.map(m => m === "nome" ? "nome" : "CNPJ").join(" e ")}) · {duplicado.membros.length} cadastros
+          </p>
+        )}
       </div>
       <div className="flex flex-shrink-0 items-center gap-2">
+        {duplicado && onResolver && (
+          <button onClick={e => { e.stopPropagation(); onResolver(); }}
+            className="flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100">
+            <GitMerge className="h-3.5 w-3.5" /> Resolver
+          </button>
+        )}
         {cliente.sindico && (
           <span className="hidden text-xs text-gray-400 sm:block"><Users className="inline h-3 w-3 mr-1" />{cliente.sindico}</span>
         )}
@@ -920,6 +934,7 @@ function ClientesPage() {
   const [clienteSelecionado, setClienteSelecionado] = useState<Cliente | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [modalImportacao, setModalImportacao] = useState(false);
+  const [resolvendo, setResolvendo] = useState<InfoDuplicado | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -988,11 +1003,17 @@ function ClientesPage() {
     }
   };
 
+  const duplicados = useMemo(() => detectarDuplicados(clientes as unknown as ClienteDup[]), [clientes]);
+  const gruposDup = useMemo(() => new Set([...duplicados.values()].map(i => i.grupo)).size, [duplicados]);
+
   const filtrados = clientes.filter(c => {
-    const ok = filtroStatus === "todos" || c.status === filtroStatus;
+    const ok = filtroStatus === "todos"
+      || (filtroStatus === "duplicados" ? duplicados.has(c.id) : c.status === filtroStatus);
     const buscarEm = [c.nome, c.bairro, c.cidade, c.sindico, c.cnpj].join(" ").toLowerCase();
     return ok && buscarEm.includes(busca.toLowerCase());
-  });
+  }).sort((a, b) => filtroStatus === "duplicados"
+    ? (duplicados.get(a.id)!.grupo).localeCompare(duplicados.get(b.id)!.grupo) || a.nome.localeCompare(b.nome)
+    : 0);
 
   const abrirNovo = () => { setEditando(null); setModalAberto(true); };
   const abrirEditar = (c: Cliente) => { setEditando(c); setModalAberto(true); };
@@ -1006,7 +1027,7 @@ function ClientesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-4 sm:gap-4 sm:px-6">
           <div>
             <h1 className="text-lg font-bold text-gray-900">Banco de Clientes</h1>
-            <p className="text-xs text-gray-500">{clientes.length} cliente{clientes.length !== 1 ? "s" : ""} cadastrado{clientes.length !== 1 ? "s" : ""}</p>
+            <p className="text-xs text-gray-500">{clientes.length} cliente{clientes.length !== 1 ? "s" : ""} cadastrado{clientes.length !== 1 ? "s" : ""}{gruposDup > 0 && <span className="font-semibold text-amber-700"> · {gruposDup} grupo{gruposDup !== 1 ? "s" : ""} de duplicados</span>}</p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1046,6 +1067,12 @@ function ClientesPage() {
               {s === "todos" ? "Todos" : STATUS_CLIENTE[s]?.label || s}
             </button>
           ))}
+          <button onClick={() => setFiltroStatus("duplicados")}
+            className={cn("flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+              filtroStatus === "duplicados" ? "bg-amber-500 text-white"
+                : duplicados.size > 0 ? "bg-amber-100 text-amber-800 hover:bg-amber-200" : "bg-gray-100 text-gray-600 hover:bg-gray-200")}>
+            <AlertTriangle className="h-3 w-3" /> Duplicados{duplicados.size > 0 ? ` (${duplicados.size})` : ""}
+          </button>
           </div>
         </div>
 
@@ -1065,8 +1092,8 @@ function ClientesPage() {
           ) : filtrados.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-gray-400">
               <Building2 className="h-12 w-12 mb-3 opacity-30" />
-              <p className="text-sm font-medium">Nenhum cliente encontrado</p>
-              <p className="text-xs mt-1">Clique em "Novo Cliente" para cadastrar</p>
+              <p className="text-sm font-medium">{filtroStatus === "duplicados" ? "Nenhum duplicado encontrado 🎉" : "Nenhum cliente encontrado"}</p>
+              <p className="text-xs mt-1">{filtroStatus === "duplicados" ? "Comparamos nome (sem acentos, LTDA, S.A.) e CNPJ." : 'Clique em "Novo Cliente" para cadastrar'}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -1076,6 +1103,8 @@ function ClientesPage() {
                   cliente={c}
                   onEdit={() => abrirEditar(c)}
                   onDelete={() => excluir(c.id)}
+                  duplicado={duplicados.get(c.id)}
+                  onResolver={() => setResolvendo(duplicados.get(c.id)!)}
                   onClick={() => setClienteSelecionado(clienteSelecionado?.id === c.id ? null : c)}
                 />
               ))}
@@ -1132,6 +1161,15 @@ function ClientesPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {resolvendo && (
+        <ModalDuplicados
+          info={resolvendo}
+          todos={clientes as unknown as ClienteDup[]}
+          onFechar={() => setResolvendo(null)}
+          onMudou={() => { void carregar(); }}
+        />
       )}
 
       {/* Modal importação CSV */}
