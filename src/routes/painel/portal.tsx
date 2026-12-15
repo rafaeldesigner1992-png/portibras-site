@@ -9,6 +9,7 @@ import { ConversaPainel } from "@/components/painel/ConversaPainel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel/portal")({
+  validateSearch: (s: Record<string, unknown>): { aba?: string } => ({ aba: typeof s.aba === "string" ? s.aba : undefined }),
   component: PortalGestaoPage,
 });
 
@@ -106,7 +107,9 @@ function Aviso({ icone, titulo, children }: { icone: React.ReactNode; titulo: st
 
 // ─── Gestão ──────────────────────────────────────────────────────────────────
 function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
-  const [aba, setAba] = useState<Aba>("vinculos");
+  const { aba: abaUrl } = Route.useSearch();
+  const [aba, setAba] = useState<Aba>(abaUrl === "conversas" ? "conversas" : "vinculos");
+  useEffect(() => { if (abaUrl === "conversas") setAba("conversas"); }, [abaUrl]);
   const [resumo, setResumo] = useState<Resumo | null>(resumoInicial);
   const [versao, setVersao] = useState(0);
   const [sync, setSync] = useState<{ total_base: number; clientes: number; contatos: number; ignorados: number; nomes_ignorados: string[] } | null>(null);

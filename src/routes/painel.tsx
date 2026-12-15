@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
 import { MobileNav } from "@/components/painel/MobileNav";
+import { TopoPainel } from "@/components/painel/TopoPainel";
 
 export const Route = createFileRoute("/painel")({
   component: PainelLayout,
@@ -70,9 +71,12 @@ function PainelLayout() {
         <PainelSidebar />
       </div>
       {/* painel-main: base das regras responsivas em styles.css */}
-      <main ref={mainRef} className="painel-main min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
-        <Outlet />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopoPainel />
+        <main ref={mainRef} className="painel-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+          <Outlet />
+        </main>
+      </div>
       {/* Barra flutuante — apenas no celular */}
       <MobileNav />
     </div>

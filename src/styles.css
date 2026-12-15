@@ -205,11 +205,11 @@
 
 /* Páginas que ocupam a altura toda: usam a altura visível real (iOS) e,
    no celular, descontam a barra flutuante de baixo. */
-.painel-main .h-screen { height: calc(100dvh - env(safe-area-inset-top, 0px)); }
-.painel-main .min-h-screen { min-height: 100dvh; }
+.painel-main .h-screen { height: calc(100dvh - 2.5rem - env(safe-area-inset-top, 0px)); }
+.painel-main .min-h-screen { min-height: calc(100dvh - 2.5rem); }
 @media (max-width: 767px) {
-  .painel-main .h-screen { height: calc(100dvh - 6.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
-  .painel-main .min-h-screen { min-height: calc(100dvh - 6.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .painel-main .h-screen { height: calc(100dvh - 8.75rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .painel-main .min-h-screen { min-height: calc(100dvh - 8.75rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Janelas (modais) usam a altura visível real, sem estourar sob a barra do Safari */
