@@ -238,7 +238,7 @@ export function PainelSidebar() {
     <>
       <aside
         className={cn(
-          "relative flex h-[100dvh] flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
+          "relative flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
           recolhido ? "w-[68px]" : "w-64"
         )}
       >

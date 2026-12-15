@@ -32,7 +32,7 @@ function PainelLayout() {
   if (!usuario) return null;
 
   return (
-    <div className="flex h-[100dvh] overflow-hidden bg-gray-50">
+    <div className="flex h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-hidden bg-gray-50">
       {/* Sidebar — tablet (só ícones) e computador */}
       <div className="hidden md:flex">
         <PainelSidebar />

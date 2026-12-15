@@ -161,7 +161,11 @@
     border-color: var(--color-border);
   }
 
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
   body {
+    /* App instalado (PWA) no iPhone/iPad: não deixa o conteúdo ficar sob a barra de status */
+    padding-top: env(safe-area-inset-top, 0px);
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-display);
@@ -201,11 +205,11 @@
 
 /* Páginas que ocupam a altura toda: usam a altura visível real (iOS) e,
    no celular, descontam a barra flutuante de baixo. */
-.painel-main .h-screen { height: 100dvh; }
+.painel-main .h-screen { height: calc(100dvh - env(safe-area-inset-top, 0px)); }
 .painel-main .min-h-screen { min-height: 100dvh; }
 @media (max-width: 767px) {
-  .painel-main .h-screen { height: calc(100dvh - 6.25rem - env(safe-area-inset-bottom, 0px)); }
-  .painel-main .min-h-screen { min-height: calc(100dvh - 6.25rem - env(safe-area-inset-bottom, 0px)); }
+  .painel-main .h-screen { height: calc(100dvh - 6.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .painel-main .min-h-screen { min-height: calc(100dvh - 6.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Janelas (modais) usam a altura visível real, sem estourar sob a barra do Safari */
@@ -251,4 +255,13 @@
 @keyframes painel-sheet-up {
   from { transform: translateY(24px); opacity: 0.6; }
   to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* Toque (todas as telas, inclusive login): campos com 16px impedem o zoom automático do iOS ao focar */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

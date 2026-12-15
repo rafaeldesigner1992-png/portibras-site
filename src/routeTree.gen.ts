@@ -9,123 +9,125 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AcessoRouteImport } from './routes/acesso'
-import { Route as DiagnosticoRouteImport } from './routes/diagnostico'
 import { Route as PainelRouteImport } from './routes/painel'
+import { Route as DiagnosticoRouteImport } from './routes/diagnostico'
+import { Route as AcessoRouteImport } from './routes/acesso'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PainelIndexRouteImport } from './routes/painel/index'
+import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
 import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
+import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
+import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
+import { Route as PainelMobileRouteImport } from './routes/painel/mobile'
+import { Route as PainelMetasRouteImport } from './routes/painel/metas'
+import { Route as PainelMarketingRouteImport } from './routes/painel/marketing'
+import { Route as PainelLogisticaRouteImport } from './routes/painel/logistica'
+import { Route as PainelHunterRouteImport } from './routes/painel/hunter'
+import { Route as PainelFinanceiroRouteImport } from './routes/painel/financeiro'
 import { Route as PainelCrmRouteImport } from './routes/painel/crm'
 import { Route as PainelContratosRouteImport } from './routes/painel/contratos'
-import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
-import { Route as PainelLogisticaRouteImport } from './routes/painel/logistica'
-import { Route as PainelFinanceiroRouteImport } from './routes/painel/financeiro'
+import { Route as PainelConfiguracoesRouteImport } from './routes/painel/configuracoes'
 import { Route as PainelClientesRouteImport } from './routes/painel/clientes'
-import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
-import { Route as PainelHunterRouteImport } from './routes/painel/hunter'
-import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
-import { Route as PainelMarketingRouteImport } from './routes/painel/marketing'
-import { Route as PainelMetasRouteImport } from './routes/painel/metas'
-
-const AcessoRoute = AcessoRouteImport.update({
-  id: '/acesso',
-  path: '/acesso',
-  getParentRoute: () => rootRouteImport,
-} as any)
-
-const DiagnosticoRoute = DiagnosticoRouteImport.update({
-  id: '/diagnostico',
-  path: '/diagnostico',
-  getParentRoute: () => rootRouteImport,
-} as any)
+import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
 const PainelRoute = PainelRouteImport.update({
   id: '/painel',
   path: '/painel',
   getParentRoute: () => rootRouteImport,
 } as any)
-
+const DiagnosticoRoute = DiagnosticoRouteImport.update({
+  id: '/diagnostico',
+  path: '/diagnostico',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcessoRoute = AcessoRouteImport.update({
+  id: '/acesso',
+  path: '/acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const PainelIndexRoute = PainelIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => PainelRoute,
 } as any)
-
-const PainelPessoasRoute = PainelPessoasRouteImport.update({
-  id: '/pessoas',
-  path: '/pessoas',
-  getParentRoute: () => PainelRoute,
-} as any)
-
-const PainelCrmRoute = PainelCrmRouteImport.update({
-  id: '/crm',
-  path: '/crm',
-  getParentRoute: () => PainelRoute,
-} as any)
-
-const PainelContratosRoute = PainelContratosRouteImport.update({
-  id: '/contratos',
-  path: '/contratos',
-  getParentRoute: () => PainelRoute,
-} as any)
-
-const PainelOrcamentosRoute = PainelOrcamentosRouteImport.update({
-  id: '/orcamentos',
-  path: '/orcamentos',
-  getParentRoute: () => PainelRoute,
-} as any)
-
-const PainelLogisticaRoute = PainelLogisticaRouteImport.update({
-  id: '/logistica',
-  path: '/logistica',
-  getParentRoute: () => PainelRoute,
-} as any)
-
-const PainelFinanceiroRoute = PainelFinanceiroRouteImport.update({
-  id: '/financeiro',
-  path: '/financeiro',
-  getParentRoute: () => PainelRoute,
-} as any)
-
-const PainelClientesRoute = PainelClientesRouteImport.update({
-  id: '/clientes',
-  path: '/clientes',
-  getParentRoute: () => PainelRoute,
-} as any)
-
 const PainelScriptVendasRoute = PainelScriptVendasRouteImport.update({
   id: '/script-vendas',
   path: '/script-vendas',
   getParentRoute: () => PainelRoute,
 } as any)
-
-const PainelHunterRoute = PainelHunterRouteImport.update({
-  id: '/hunter',
-  path: '/hunter',
+const PainelPessoasRoute = PainelPessoasRouteImport.update({
+  id: '/pessoas',
+  path: '/pessoas',
   getParentRoute: () => PainelRoute,
 } as any)
-
 const PainelOrganogramaRoute = PainelOrganogramaRouteImport.update({
   id: '/organograma',
   path: '/organograma',
   getParentRoute: () => PainelRoute,
 } as any)
-
+const PainelOrcamentosRoute = PainelOrcamentosRouteImport.update({
+  id: '/orcamentos',
+  path: '/orcamentos',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelMobileRoute = PainelMobileRouteImport.update({
+  id: '/mobile',
+  path: '/mobile',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelMetasRoute = PainelMetasRouteImport.update({
+  id: '/metas',
+  path: '/metas',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelMarketingRoute = PainelMarketingRouteImport.update({
   id: '/marketing',
   path: '/marketing',
   getParentRoute: () => PainelRoute,
 } as any)
-
-const PainelMetasRoute = PainelMetasRouteImport.update({
-  id: '/metas',
-  path: '/metas',
+const PainelLogisticaRoute = PainelLogisticaRouteImport.update({
+  id: '/logistica',
+  path: '/logistica',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelHunterRoute = PainelHunterRouteImport.update({
+  id: '/hunter',
+  path: '/hunter',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelFinanceiroRoute = PainelFinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelCrmRoute = PainelCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelContratosRoute = PainelContratosRouteImport.update({
+  id: '/contratos',
+  path: '/contratos',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelConfiguracoesRoute = PainelConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelClientesRoute = PainelClientesRouteImport.update({
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelAuthContaAzulRoute = PainelAuthContaAzulRouteImport.update({
+  id: '/auth/conta-azul',
+  path: '/auth/conta-azul',
   getParentRoute: () => PainelRoute,
 } as any)
 
@@ -134,37 +136,43 @@ export interface FileRoutesByFullPath {
   '/acesso': typeof AcessoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
-  '/painel/': typeof PainelIndexRoute
-  '/painel/pessoas': typeof PainelPessoasRoute
-  '/painel/crm': typeof PainelCrmRoute
-  '/painel/contratos': typeof PainelContratosRoute
-  '/painel/orcamentos': typeof PainelOrcamentosRoute
-  '/painel/logistica': typeof PainelLogisticaRoute
-  '/painel/financeiro': typeof PainelFinanceiroRoute
   '/painel/clientes': typeof PainelClientesRoute
-  '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/configuracoes': typeof PainelConfiguracoesRoute
+  '/painel/contratos': typeof PainelContratosRoute
+  '/painel/crm': typeof PainelCrmRoute
+  '/painel/financeiro': typeof PainelFinanceiroRoute
   '/painel/hunter': typeof PainelHunterRoute
-  '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/marketing': typeof PainelMarketingRoute
+  '/painel/metas': typeof PainelMetasRoute
+  '/painel/mobile': typeof PainelMobileRoute
+  '/painel/orcamentos': typeof PainelOrcamentosRoute
+  '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/': typeof PainelIndexRoute
+  '/painel/auth/conta-azul': typeof PainelAuthContaAzulRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
   '/diagnostico': typeof DiagnosticoRoute
-  '/painel': typeof PainelRouteWithChildren
-  '/painel/': typeof PainelIndexRoute
-  '/painel/pessoas': typeof PainelPessoasRoute
-  '/painel/crm': typeof PainelCrmRoute
-  '/painel/contratos': typeof PainelContratosRoute
-  '/painel/orcamentos': typeof PainelOrcamentosRoute
-  '/painel/logistica': typeof PainelLogisticaRoute
-  '/painel/financeiro': typeof PainelFinanceiroRoute
   '/painel/clientes': typeof PainelClientesRoute
-  '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/configuracoes': typeof PainelConfiguracoesRoute
+  '/painel/contratos': typeof PainelContratosRoute
+  '/painel/crm': typeof PainelCrmRoute
+  '/painel/financeiro': typeof PainelFinanceiroRoute
   '/painel/hunter': typeof PainelHunterRoute
-  '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
+  '/painel/mobile': typeof PainelMobileRoute
+  '/painel/orcamentos': typeof PainelOrcamentosRoute
+  '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel': typeof PainelIndexRoute
+  '/painel/auth/conta-azul': typeof PainelAuthContaAzulRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,19 +180,22 @@ export interface FileRoutesById {
   '/acesso': typeof AcessoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
-  '/painel/': typeof PainelIndexRoute
-  '/painel/pessoas': typeof PainelPessoasRoute
-  '/painel/crm': typeof PainelCrmRoute
-  '/painel/contratos': typeof PainelContratosRoute
-  '/painel/orcamentos': typeof PainelOrcamentosRoute
-  '/painel/logistica': typeof PainelLogisticaRoute
-  '/painel/financeiro': typeof PainelFinanceiroRoute
   '/painel/clientes': typeof PainelClientesRoute
-  '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/configuracoes': typeof PainelConfiguracoesRoute
+  '/painel/contratos': typeof PainelContratosRoute
+  '/painel/crm': typeof PainelCrmRoute
+  '/painel/financeiro': typeof PainelFinanceiroRoute
   '/painel/hunter': typeof PainelHunterRoute
-  '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
+  '/painel/mobile': typeof PainelMobileRoute
+  '/painel/orcamentos': typeof PainelOrcamentosRoute
+  '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/': typeof PainelIndexRoute
+  '/painel/auth/conta-azul': typeof PainelAuthContaAzulRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -193,57 +204,65 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/diagnostico'
     | '/painel'
-    | '/painel/'
-    | '/painel/pessoas'
-    | '/painel/crm'
-    | '/painel/contratos'
-    | '/painel/orcamentos'
-    | '/painel/logistica'
-    | '/painel/financeiro'
     | '/painel/clientes'
-    | '/painel/script-vendas'
+    | '/painel/configuracoes'
+    | '/painel/contratos'
+    | '/painel/crm'
+    | '/painel/financeiro'
     | '/painel/hunter'
-    | '/painel/organograma'
+    | '/painel/logistica'
     | '/painel/marketing'
     | '/painel/metas'
+    | '/painel/mobile'
+    | '/painel/orcamentos'
+    | '/painel/organograma'
+    | '/painel/pessoas'
+    | '/painel/script-vendas'
+    | '/painel/'
+    | '/painel/auth/conta-azul'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/acesso'
     | '/diagnostico'
-    | '/painel'
-    | '/painel/'
-    | '/painel/pessoas'
-    | '/painel/crm'
-    | '/painel/contratos'
-    | '/painel/orcamentos'
-    | '/painel/logistica'
-    | '/painel/financeiro'
     | '/painel/clientes'
-    | '/painel/script-vendas'
+    | '/painel/configuracoes'
+    | '/painel/contratos'
+    | '/painel/crm'
+    | '/painel/financeiro'
     | '/painel/hunter'
-    | '/painel/organograma'
+    | '/painel/logistica'
     | '/painel/marketing'
     | '/painel/metas'
+    | '/painel/mobile'
+    | '/painel/orcamentos'
+    | '/painel/organograma'
+    | '/painel/pessoas'
+    | '/painel/script-vendas'
+    | '/painel'
+    | '/painel/auth/conta-azul'
   id:
     | '__root__'
     | '/'
     | '/acesso'
     | '/diagnostico'
     | '/painel'
-    | '/painel/'
-    | '/painel/pessoas'
-    | '/painel/crm'
-    | '/painel/contratos'
-    | '/painel/orcamentos'
-    | '/painel/logistica'
-    | '/painel/financeiro'
     | '/painel/clientes'
-    | '/painel/script-vendas'
+    | '/painel/configuracoes'
+    | '/painel/contratos'
+    | '/painel/crm'
+    | '/painel/financeiro'
     | '/painel/hunter'
-    | '/painel/organograma'
+    | '/painel/logistica'
     | '/painel/marketing'
     | '/painel/metas'
+    | '/painel/mobile'
+    | '/painel/orcamentos'
+    | '/painel/organograma'
+    | '/painel/pessoas'
+    | '/painel/script-vendas'
+    | '/painel/'
+    | '/painel/auth/conta-azul'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -255,18 +274,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/acesso': {
-      id: '/acesso'
-      path: '/acesso'
-      fullPath: '/acesso'
-      preLoaderRoute: typeof AcessoRouteImport
+    '/painel': {
+      id: '/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof PainelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/diagnostico': {
@@ -276,11 +288,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DiagnosticoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/painel': {
-      id: '/painel'
-      path: '/painel'
-      fullPath: '/painel'
-      preLoaderRoute: typeof PainelRouteImport
+    '/acesso': {
+      id: '/acesso'
+      path: '/acesso'
+      fullPath: '/acesso'
+      preLoaderRoute: typeof AcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/painel/': {
@@ -288,128 +307,156 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/painel/'
       preLoaderRoute: typeof PainelIndexRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/pessoas': {
-      id: '/painel/pessoas'
-      path: '/pessoas'
-      fullPath: '/painel/pessoas'
-      preLoaderRoute: typeof PainelPessoasRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/crm': {
-      id: '/painel/crm'
-      path: '/crm'
-      fullPath: '/painel/crm'
-      preLoaderRoute: typeof PainelCrmRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/contratos': {
-      id: '/painel/contratos'
-      path: '/contratos'
-      fullPath: '/painel/contratos'
-      preLoaderRoute: typeof PainelContratosRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/orcamentos': {
-      id: '/painel/orcamentos'
-      path: '/orcamentos'
-      fullPath: '/painel/orcamentos'
-      preLoaderRoute: typeof PainelOrcamentosRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/logistica': {
-      id: '/painel/logistica'
-      path: '/logistica'
-      fullPath: '/painel/logistica'
-      preLoaderRoute: typeof PainelLogisticaRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/financeiro': {
-      id: '/painel/financeiro'
-      path: '/financeiro'
-      fullPath: '/painel/financeiro'
-      preLoaderRoute: typeof PainelFinanceiroRouteImport
-      parentRoute: typeof PainelRouteImport
-    }
-    '/painel/clientes': {
-      id: '/painel/clientes'
-      path: '/clientes'
-      fullPath: '/painel/clientes'
-      preLoaderRoute: typeof PainelClientesRouteImport
-      parentRoute: typeof PainelRouteImport
+      parentRoute: typeof PainelRoute
     }
     '/painel/script-vendas': {
       id: '/painel/script-vendas'
       path: '/script-vendas'
       fullPath: '/painel/script-vendas'
       preLoaderRoute: typeof PainelScriptVendasRouteImport
-      parentRoute: typeof PainelRouteImport
+      parentRoute: typeof PainelRoute
     }
-    '/painel/hunter': {
-      id: '/painel/hunter'
-      path: '/hunter'
-      fullPath: '/painel/hunter'
-      preLoaderRoute: typeof PainelHunterRouteImport
-      parentRoute: typeof PainelRouteImport
+    '/painel/pessoas': {
+      id: '/painel/pessoas'
+      path: '/pessoas'
+      fullPath: '/painel/pessoas'
+      preLoaderRoute: typeof PainelPessoasRouteImport
+      parentRoute: typeof PainelRoute
     }
     '/painel/organograma': {
       id: '/painel/organograma'
       path: '/organograma'
       fullPath: '/painel/organograma'
       preLoaderRoute: typeof PainelOrganogramaRouteImport
-      parentRoute: typeof PainelRouteImport
+      parentRoute: typeof PainelRoute
     }
-    '/painel/marketing': {
-      id: '/painel/marketing'
-      path: '/marketing'
-      fullPath: '/painel/marketing'
-      preLoaderRoute: typeof PainelMarketingRouteImport
-      parentRoute: typeof PainelRouteImport
+    '/painel/orcamentos': {
+      id: '/painel/orcamentos'
+      path: '/orcamentos'
+      fullPath: '/painel/orcamentos'
+      preLoaderRoute: typeof PainelOrcamentosRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/mobile': {
+      id: '/painel/mobile'
+      path: '/mobile'
+      fullPath: '/painel/mobile'
+      preLoaderRoute: typeof PainelMobileRouteImport
+      parentRoute: typeof PainelRoute
     }
     '/painel/metas': {
       id: '/painel/metas'
       path: '/metas'
       fullPath: '/painel/metas'
       preLoaderRoute: typeof PainelMetasRouteImport
-      parentRoute: typeof PainelRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/marketing': {
+      id: '/painel/marketing'
+      path: '/marketing'
+      fullPath: '/painel/marketing'
+      preLoaderRoute: typeof PainelMarketingRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/logistica': {
+      id: '/painel/logistica'
+      path: '/logistica'
+      fullPath: '/painel/logistica'
+      preLoaderRoute: typeof PainelLogisticaRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/hunter': {
+      id: '/painel/hunter'
+      path: '/hunter'
+      fullPath: '/painel/hunter'
+      preLoaderRoute: typeof PainelHunterRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/financeiro': {
+      id: '/painel/financeiro'
+      path: '/financeiro'
+      fullPath: '/painel/financeiro'
+      preLoaderRoute: typeof PainelFinanceiroRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/crm': {
+      id: '/painel/crm'
+      path: '/crm'
+      fullPath: '/painel/crm'
+      preLoaderRoute: typeof PainelCrmRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/contratos': {
+      id: '/painel/contratos'
+      path: '/contratos'
+      fullPath: '/painel/contratos'
+      preLoaderRoute: typeof PainelContratosRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/configuracoes': {
+      id: '/painel/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/painel/configuracoes'
+      preLoaderRoute: typeof PainelConfiguracoesRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/clientes': {
+      id: '/painel/clientes'
+      path: '/clientes'
+      fullPath: '/painel/clientes'
+      preLoaderRoute: typeof PainelClientesRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/auth/conta-azul': {
+      id: '/painel/auth/conta-azul'
+      path: '/auth/conta-azul'
+      fullPath: '/painel/auth/conta-azul'
+      preLoaderRoute: typeof PainelAuthContaAzulRouteImport
+      parentRoute: typeof PainelRoute
     }
   }
 }
 
 interface PainelRouteChildren {
-  PainelIndexRoute: typeof PainelIndexRoute
-  PainelPessoasRoute: typeof PainelPessoasRoute
-  PainelCrmRoute: typeof PainelCrmRoute
-  PainelContratosRoute: typeof PainelContratosRoute
-  PainelOrcamentosRoute: typeof PainelOrcamentosRoute
-  PainelLogisticaRoute: typeof PainelLogisticaRoute
-  PainelFinanceiroRoute: typeof PainelFinanceiroRoute
   PainelClientesRoute: typeof PainelClientesRoute
-  PainelScriptVendasRoute: typeof PainelScriptVendasRoute
+  PainelConfiguracoesRoute: typeof PainelConfiguracoesRoute
+  PainelContratosRoute: typeof PainelContratosRoute
+  PainelCrmRoute: typeof PainelCrmRoute
+  PainelFinanceiroRoute: typeof PainelFinanceiroRoute
   PainelHunterRoute: typeof PainelHunterRoute
-  PainelOrganogramaRoute: typeof PainelOrganogramaRoute
+  PainelLogisticaRoute: typeof PainelLogisticaRoute
   PainelMarketingRoute: typeof PainelMarketingRoute
   PainelMetasRoute: typeof PainelMetasRoute
+  PainelMobileRoute: typeof PainelMobileRoute
+  PainelOrcamentosRoute: typeof PainelOrcamentosRoute
+  PainelOrganogramaRoute: typeof PainelOrganogramaRoute
+  PainelPessoasRoute: typeof PainelPessoasRoute
+  PainelScriptVendasRoute: typeof PainelScriptVendasRoute
+  PainelIndexRoute: typeof PainelIndexRoute
+  PainelAuthContaAzulRoute: typeof PainelAuthContaAzulRoute
 }
 
-const painelRouteChildren: PainelRouteChildren = {
-  PainelIndexRoute: PainelIndexRoute,
-  PainelPessoasRoute: PainelPessoasRoute,
-  PainelCrmRoute: PainelCrmRoute,
-  PainelContratosRoute: PainelContratosRoute,
-  PainelOrcamentosRoute: PainelOrcamentosRoute,
-  PainelLogisticaRoute: PainelLogisticaRoute,
-  PainelFinanceiroRoute: PainelFinanceiroRoute,
+const PainelRouteChildren: PainelRouteChildren = {
   PainelClientesRoute: PainelClientesRoute,
-  PainelScriptVendasRoute: PainelScriptVendasRoute,
+  PainelConfiguracoesRoute: PainelConfiguracoesRoute,
+  PainelContratosRoute: PainelContratosRoute,
+  PainelCrmRoute: PainelCrmRoute,
+  PainelFinanceiroRoute: PainelFinanceiroRoute,
   PainelHunterRoute: PainelHunterRoute,
-  PainelOrganogramaRoute: PainelOrganogramaRoute,
+  PainelLogisticaRoute: PainelLogisticaRoute,
   PainelMarketingRoute: PainelMarketingRoute,
   PainelMetasRoute: PainelMetasRoute,
+  PainelMobileRoute: PainelMobileRoute,
+  PainelOrcamentosRoute: PainelOrcamentosRoute,
+  PainelOrganogramaRoute: PainelOrganogramaRoute,
+  PainelPessoasRoute: PainelPessoasRoute,
+  PainelScriptVendasRoute: PainelScriptVendasRoute,
+  PainelIndexRoute: PainelIndexRoute,
+  PainelAuthContaAzulRoute: PainelAuthContaAzulRoute,
 }
 
-const PainelRouteWithChildren = PainelRoute._addFileChildren(painelRouteChildren)
+const PainelRouteWithChildren =
+  PainelRoute._addFileChildren(PainelRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -417,7 +464,6 @@ const rootRouteChildren: RootRouteChildren = {
   DiagnosticoRoute: DiagnosticoRoute,
   PainelRoute: PainelRouteWithChildren,
 }
-
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
