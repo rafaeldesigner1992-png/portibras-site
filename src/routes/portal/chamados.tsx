@@ -35,14 +35,14 @@ function Chamados() {
           </div>
           <div>
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-200 px-3 py-3 text-sm text-gray-600 hover:bg-gray-100">
-              <Camera className="h-4 w-4 text-[#5eea8a]" />
+              <Camera className="h-4 w-4 text-[#1a6b2f] dark:text-[#5eea8a]" />
               {arquivo ?? "Anexar foto ou vídeo (opcional)"}
               <input type="file" accept="image/*,video/*" className="hidden" onChange={e => setArquivo(e.target.files?.[0]?.name ?? null)} />
             </label>
           </div>
           <div className="flex items-center gap-3">
             <button className={botaoPrimario}><Send className="h-4 w-4" /> Abrir chamado</button>
-            {ok && <span className="flex items-center gap-1 text-sm text-[#5eea8a]"><Check className="h-4 w-4" /> Chamado registrado (demonstração).</span>}
+            {ok && <span className="flex items-center gap-1 text-sm text-[#1a6b2f] dark:text-[#5eea8a]"><Check className="h-4 w-4" /> Chamado registrado (demonstração).</span>}
           </div>
         </form>
       </Cartao>

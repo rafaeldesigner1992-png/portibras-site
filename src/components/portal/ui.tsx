@@ -17,11 +17,11 @@ export function Cartao({ className, children }: { className?: string; children: 
 }
 
 const TONS: Record<string, string> = {
-  verde: "bg-[#1a6b2f]/25 text-[#5eea8a]",
-  amarelo: "bg-amber-400/15 text-amber-300",
-  vermelho: "bg-red-500/15 text-red-300",
-  azul: "bg-sky-400/15 text-sky-300",
-  neutro: "bg-white/10 text-gray-600",
+  verde: "bg-[#1a6b2f]/15 text-[#1a6b2f] dark:bg-[#1a6b2f]/25 dark:text-[#5eea8a]",
+  amarelo: "bg-amber-500/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300",
+  vermelho: "bg-red-500/15 text-red-700 dark:text-red-300",
+  azul: "bg-sky-500/15 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300",
+  neutro: "bg-gray-500/15 text-gray-600",
 };
 
 export function Selo({ tom = "neutro", children }: { tom?: keyof typeof TONS; children: React.ReactNode }) {

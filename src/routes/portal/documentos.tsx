@@ -17,7 +17,7 @@ function Documentos() {
           <Cartao key={d.id}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <FileText className="h-5 w-5 flex-shrink-0 text-[#5eea8a]" />
+                <FileText className="h-5 w-5 flex-shrink-0 text-[#1a6b2f] dark:text-[#5eea8a]" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-gray-900">{d.nome}</p>
                   <p className="mt-0.5 text-xs text-gray-500">{d.data}</p>

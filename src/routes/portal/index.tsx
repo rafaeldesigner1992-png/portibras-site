@@ -29,7 +29,7 @@ function Inicio() {
             <Cartao className="h-full transition hover:border-[#1a6b2f]">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{titulo}</p>
-                <Icone className="h-5 w-5 text-[#5eea8a]" />
+                <Icone className="h-5 w-5 text-[#1a6b2f] dark:text-[#5eea8a]" />
               </div>
               <p className="mt-2 text-2xl font-bold text-gray-900">{destaque}</p>
               <p className="mt-1 text-sm text-gray-500">{detalhe}</p>
@@ -44,7 +44,7 @@ function Inicio() {
           <Selo tom="verde">Atendimento Portibras</Selo>
         </div>
         <p className="mt-2 text-sm text-gray-500">Porta que não fecha, dúvida sobre um laudo ou pedido de visita: abra um chamado e acompanhe a resposta.</p>
-        <Link to="/portal/chamados" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#5eea8a]">
+        <Link to="/portal/chamados" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#1a6b2f] dark:text-[#5eea8a]">
           Abrir um chamado <ArrowRight className="h-4 w-4" />
         </Link>
       </Cartao>

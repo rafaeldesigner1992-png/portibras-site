@@ -42,7 +42,7 @@ function Agendamentos() {
       </div>
 
       <Cartao>
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900"><CalendarPlus className="h-4 w-4 text-[#5eea8a]" /> Solicitar uma visita</h2>
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900"><CalendarPlus className="h-4 w-4 text-[#1a6b2f] dark:text-[#5eea8a]" /> Solicitar uma visita</h2>
         <form onSubmit={solicitar} className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label-field">Tipo</label>
@@ -60,7 +60,7 @@ function Agendamentos() {
           </div>
           <div className="sm:col-span-2 flex items-center gap-3">
             <button className={botaoPrimario}>Enviar pedido</button>
-            {enviado && <span className="flex items-center gap-1 text-sm text-[#5eea8a]"><Check className="h-4 w-4" /> Pedido registrado (demonstração).</span>}
+            {enviado && <span className="flex items-center gap-1 text-sm text-[#1a6b2f] dark:text-[#5eea8a]"><Check className="h-4 w-4" /> Pedido registrado (demonstração).</span>}
           </div>
         </form>
       </Cartao>

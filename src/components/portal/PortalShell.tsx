@@ -5,6 +5,8 @@ import {
 import { cn } from "@/lib/utils";
 import { CLIENTE_DEMO, WHATSAPP_PORTIBRAS } from "@/portal/dados";
 import { InstallPrompt } from "./InstallPrompt";
+import { SeletorTema } from "./SeletorTema";
+import { useTema } from "@/portal/tema";
 
 export const ITENS = [
   { href: "/portal", label: "Início", icon: Home, exato: true },
@@ -17,16 +19,17 @@ export const ITENS = [
 ] as const;
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
+  const { escuro } = useTema();
   const pathname = useRouterState().location.pathname.replace(/\/$/, "") || "/";
   const ativo = (href: string, exato?: boolean) => (exato ? pathname === href : pathname.startsWith(href));
   const zap = `https://wa.me/${WHATSAPP_PORTIBRAS}?text=${encodeURIComponent("Olá! Preciso de ajuda pelo Portal do Cliente.")}`;
 
   return (
-    <div className="painel-dark flex min-h-[100dvh] bg-gray-50">
+    <div className={cn("flex min-h-[100dvh] bg-gray-50", escuro ? "painel-dark dark" : "bg-[#f6f8f6] text-gray-900")}>
       {/* Menu lateral — computador e tablet */}
       <aside className="hidden w-60 flex-shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
         <div className="flex items-center gap-3 border-b border-gray-100 p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1a6b2f] text-lg font-black text-white">P</div>
+          <img src="/icons/portal-icon-192.png" alt="Portibras" className="h-10 w-10 rounded-xl" />
           <div>
             <p className="text-sm font-bold text-gray-900">PORTIBRAS</p>
             <p className="text-xs text-gray-500">Portal do Cliente</p>
@@ -40,7 +43,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
                 ativo(href, "exato" in r ? r.exato : false)
-                  ? "bg-[#1a6b2f]/25 text-[#5eea8a]"
+                  ? "bg-[#1a6b2f]/25 text-[#1a6b2f] dark:text-[#5eea8a]"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
               )}
             >
@@ -48,7 +51,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className="border-t border-gray-100 p-3">
+        <div className="space-y-3 border-t border-gray-100 p-3">
+          <div className="flex justify-center"><SeletorTema compacto /></div>
           <a href={zap} target="_blank" rel="noreferrer"
              className="flex items-center justify-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#218a3a]">
             <MessageCircle className="h-4 w-4" /> Falar com a Portibras
@@ -58,7 +62,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Faixa de demonstração */}
-        <div className="flex items-center justify-center gap-2 bg-amber-400/15 px-4 py-1.5 text-center text-xs font-medium text-amber-300">
+        <div className="flex items-center justify-center gap-2 bg-amber-400/20 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
           <FlaskConical className="h-3.5 w-3.5 flex-shrink-0" />
           Demonstração do layout com dados fictícios. Seu acesso real será liberado em breve.
         </div>
@@ -66,30 +70,33 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         {/* Topo */}
         <header className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#1a6b2f] font-black text-white md:hidden">P</div>
+            <img src="/icons/portal-icon-192.png" alt="Portibras" className="h-9 w-9 flex-shrink-0 rounded-lg md:hidden" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-gray-900">{CLIENTE_DEMO.nome}</p>
               <p className="truncate text-xs text-gray-500">CNPJ {CLIENTE_DEMO.cnpj}</p>
             </div>
           </div>
-          <a href={zap} target="_blank" rel="noreferrer" aria-label="Falar com a Portibras"
-             className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#1a6b2f] text-white md:hidden">
-            <MessageCircle className="h-4 w-4" />
-          </a>
+          <div className="flex flex-shrink-0 items-center gap-2 md:hidden">
+            <SeletorTema compacto />
+            <a href={zap} target="_blank" rel="noreferrer" aria-label="Falar com a Portibras"
+               className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f] text-white">
+              <MessageCircle className="h-4 w-4" />
+            </a>
+          </div>
         </header>
 
         <main className="flex-1 pb-24 md:pb-0">{children}</main>
       </div>
 
       {/* Barra inferior — celular */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-gray-200 bg-[#0a110c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-gray-200 bg-white/95 dark:bg-[#0a110c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {ITENS.map(({ href, label, icon: Icon, ...r }) => (
           <Link
             key={href}
             to={href}
             className={cn(
               "flex min-w-[4.5rem] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium",
-              ativo(href, "exato" in r ? r.exato : false) ? "text-[#5eea8a]" : "text-gray-500",
+              ativo(href, "exato" in r ? r.exato : false) ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500",
             )}
           >
             <Icon className="h-5 w-5" /> {label}
