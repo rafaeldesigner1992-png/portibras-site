@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, FileText } from "lucide-react";
-import { Pagina, Cartao, Selo, botaoSecundario } from "@/components/portal/ui";
-import { DOCUMENTOS_DEMO } from "@/portal/dados";
+import { Pagina, Cartao, Selo, Vazio, botaoSecundario } from "@/components/portal/ui";
+import { usePortalDados } from "@/portal/dadosReais";
 
 export const Route = createFileRoute("/portal/documentos")({
   component: Documentos,
@@ -10,10 +10,12 @@ export const Route = createFileRoute("/portal/documentos")({
 const TOM = { Garantia: "verde", Contrato: "azul", Certificado: "amarelo", Laudo: "neutro" } as const;
 
 function Documentos() {
+  const { documentos } = usePortalDados();
   return (
     <Pagina titulo="Certificados e documentação" subtitulo="Garantias, contratos e laudos do seu condomínio, sempre disponíveis para baixar.">
+      {documentos.length === 0 && <Vazio texto="Nenhum documento disponível ainda." />}
       <div className="space-y-3">
-        {DOCUMENTOS_DEMO.map(d => (
+        {documentos.map(d => (
           <Cartao key={d.id}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">

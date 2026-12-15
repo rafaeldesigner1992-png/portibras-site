@@ -3,7 +3,8 @@ import {
   Home, Wrench, ClipboardCheck, CalendarDays, LifeBuoy, FolderOpen, Receipt, MessageCircle, FlaskConical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CLIENTE_DEMO, WHATSAPP_PORTIBRAS } from "@/portal/dados";
+import { WHATSAPP_PORTIBRAS } from "@/portal/dados";
+import { usePortalDados } from "@/portal/dadosReais";
 import { InstallPrompt } from "./InstallPrompt";
 import { SeletorTema } from "./SeletorTema";
 import { useTema } from "@/portal/tema";
@@ -20,6 +21,7 @@ export const ITENS = [
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { escuro } = useTema();
+  const dados = usePortalDados();
   const pathname = useRouterState().location.pathname.replace(/\/$/, "") || "/";
   const ativo = (href: string, exato?: boolean) => (exato ? pathname === href : pathname.startsWith(href));
   const zap = `https://wa.me/${WHATSAPP_PORTIBRAS}?text=${encodeURIComponent("Olá! Preciso de ajuda pelo Portal do Cliente.")}`;
@@ -62,18 +64,18 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Faixa de demonstração */}
-        <div className="flex items-center justify-center gap-2 bg-amber-400/20 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+        {dados.demo && <div className="flex items-center justify-center gap-2 bg-amber-400/20 px-4 py-1.5 text-center text-xs font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
           <FlaskConical className="h-3.5 w-3.5 flex-shrink-0" />
           Demonstração do layout com dados fictícios. Seu acesso real será liberado em breve.
-        </div>
+        </div>}
 
         {/* Topo */}
         <header className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <img src="/icons/portal-icon-192.png" alt="Portibras" className="h-9 w-9 flex-shrink-0 rounded-lg md:hidden" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-gray-900">{CLIENTE_DEMO.nome}</p>
-              <p className="truncate text-xs text-gray-500">CNPJ {CLIENTE_DEMO.cnpj}</p>
+              <p className="truncate text-sm font-semibold text-gray-900">{dados.cliente.nome}</p>
+              <p className="truncate text-xs text-gray-500">CNPJ {dados.cliente.cnpj}</p>
             </div>
           </div>
           <div className="flex flex-shrink-0 items-center gap-2 md:hidden">

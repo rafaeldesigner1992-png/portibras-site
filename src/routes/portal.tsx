@@ -5,6 +5,7 @@ import { TemaProvider, useTema } from "@/portal/tema";
 import { AuthPortalProvider, useAuthPortal } from "@/portal/auth";
 import { cn } from "@/lib/utils";
 import { portal } from "@/lib/portalClient";
+import { DadosProvider } from "@/portal/dadosReais";
 
 export const Route = createFileRoute("/portal")({
   component: PortalLayout,
@@ -38,7 +39,9 @@ function PortalLayout() {
   return (
     <TemaProvider>
       <AuthPortalProvider>
-        <Porteiro />
+        <DadosProvider>
+          <Porteiro />
+        </DadosProvider>
       </AuthPortalProvider>
     </TemaProvider>
   );

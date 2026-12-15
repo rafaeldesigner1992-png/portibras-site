@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Camera, Check, Send } from "lucide-react";
-import { Pagina, Cartao, Selo, botaoPrimario } from "@/components/portal/ui";
-import { CHAMADOS_DEMO, type Chamado } from "@/portal/dados";
+import { Pagina, Cartao, Selo, Vazio, botaoPrimario } from "@/components/portal/ui";
+import { usePortalDados } from "@/portal/dadosReais";
+import { portal } from "@/lib/portalClient";
 
 export const Route = createFileRoute("/portal/chamados")({
   component: Chamados,
@@ -11,16 +12,30 @@ export const Route = createFileRoute("/portal/chamados")({
 const TOM = { "Aberto": "amarelo", "Em atendimento": "azul", "Resolvido": "verde" } as const;
 
 function Chamados() {
-  const [lista, setLista] = useState<Chamado[]>(CHAMADOS_DEMO);
+  const dados = usePortalDados();
+  const [local, setLocal] = useState<typeof dados.chamados>([]);
+  const lista = dados.demo ? [...local, ...dados.chamados] : dados.chamados;
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
   const [assunto, setAssunto] = useState("");
   const [arquivo, setArquivo] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
 
-  function abrir(e: React.FormEvent) {
+  async function abrir(e: React.FormEvent) {
     e.preventDefault();
     if (!assunto.trim()) return;
-    const hoje = new Date().toLocaleDateString("pt-BR");
-    setLista(l => [{ id: `n${l.length}`, abertoEm: hoje, assunto: assunto.trim(), status: "Aberto" }, ...l]);
+    setErro(null);
+    if (dados.demo) {
+      const hoje = new Date().toLocaleDateString("pt-BR");
+      setLocal(l => [{ id: `n${l.length}`, abertoEm: hoje, assunto: assunto.trim(), status: "Aberto" }, ...l]);
+    } else {
+      if (!portal || !dados.cnpj) return;
+      setEnviando(true);
+      const { error } = await portal.rpc("abrir_conversa", { p_cnpj: dados.cnpj, p_texto: assunto.trim() });
+      setEnviando(false);
+      if (error) { setErro("Não foi possível abrir o chamado agora. Tente novamente em instantes."); return; }
+      await dados.recarregar();
+    }
     setAssunto(""); setArquivo(null); setOk(true);
     setTimeout(() => setOk(false), 4000);
   }
@@ -33,20 +48,22 @@ function Chamados() {
             <label className="label-field">O que está acontecendo?</label>
             <textarea rows={3} required value={assunto} onChange={e => setAssunto(e.target.value)} className="input-field" placeholder="Ex.: a porta do 5º andar não fecha sozinha." />
           </div>
-          <div>
+          {dados.demo && <div>
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-200 px-3 py-3 text-sm text-gray-600 hover:bg-gray-100">
               <Camera className="h-4 w-4 text-[#1a6b2f] dark:text-[#5eea8a]" />
               {arquivo ?? "Anexar foto ou vídeo (opcional)"}
               <input type="file" accept="image/*,video/*" className="hidden" onChange={e => setArquivo(e.target.files?.[0]?.name ?? null)} />
             </label>
-          </div>
+          </div>}
           <div className="flex items-center gap-3">
-            <button className={botaoPrimario}><Send className="h-4 w-4" /> Abrir chamado</button>
-            {ok && <span className="flex items-center gap-1 text-sm text-[#1a6b2f] dark:text-[#5eea8a]"><Check className="h-4 w-4" /> Chamado registrado (demonstração).</span>}
+            <button disabled={enviando} className={botaoPrimario}><Send className="h-4 w-4" /> {enviando ? "Enviando..." : "Abrir chamado"}</button>
+            {ok && <span className="flex items-center gap-1 text-sm text-[#1a6b2f] dark:text-[#5eea8a]"><Check className="h-4 w-4" /> Chamado registrado{dados.demo ? " (demonstração)" : ". Nossa equipe foi avisada"}.</span>}
+            {erro && <span className="text-sm text-red-500">{erro}</span>}
           </div>
         </form>
       </Cartao>
 
+      {lista.length === 0 && <Vazio texto="Você ainda não abriu nenhum chamado." />}
       <div className="space-y-3">
         {lista.map(c => (
           <Cartao key={c.id}>

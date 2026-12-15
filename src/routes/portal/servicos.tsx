@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronDown, Download, PlayCircle, ShieldCheck } from "lucide-react";
-import { Pagina, Cartao, Selo, botaoSecundario } from "@/components/portal/ui";
-import { SERVICOS_DEMO } from "@/portal/dados";
+import { Pagina, Cartao, Selo, Vazio, botaoSecundario } from "@/components/portal/ui";
+import { usePortalDados } from "@/portal/dadosReais";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/portal/servicos")({
@@ -10,12 +10,14 @@ export const Route = createFileRoute("/portal/servicos")({
 });
 
 function Servicos() {
-  const [aberto, setAberto] = useState<string | null>(SERVICOS_DEMO[0]?.id ?? null);
+  const { servicos } = usePortalDados();
+  const [aberto, setAberto] = useState<string | null>(null);
 
   return (
     <Pagina titulo="Histórico de serviços" subtitulo="Cada serviço executado, com o laudo (DTE), fotos e, quando houver, o vídeo da porta.">
+      {servicos.length === 0 && <Vazio texto="Nenhum serviço registrado ainda. Assim que a Portibras concluir um serviço, o laudo aparece aqui." />}
       <div className="space-y-3">
-        {SERVICOS_DEMO.map(s => {
+        {servicos.map(s => {
           const sel = aberto === s.id;
           return (
             <Cartao key={s.id} className="p-0 md:p-0">

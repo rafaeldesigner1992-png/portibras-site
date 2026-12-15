@@ -1,31 +1,45 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarPlus, Check } from "lucide-react";
-import { Pagina, Cartao, Selo, botaoPrimario } from "@/components/portal/ui";
-import { AGENDAMENTOS_DEMO, type Agendamento } from "@/portal/dados";
+import { Pagina, Cartao, Selo, Vazio, botaoPrimario } from "@/components/portal/ui";
+import { type Agendamento } from "@/portal/dados";
+import { usePortalDados } from "@/portal/dadosReais";
+import { portal } from "@/lib/portalClient";
 
 export const Route = createFileRoute("/portal/agendamentos")({
   component: Agendamentos,
 });
 
 function Agendamentos() {
-  const [lista, setLista] = useState<Agendamento[]>(AGENDAMENTOS_DEMO);
+  const dados = usePortalDados();
+  const [local, setLocal] = useState<Agendamento[]>([]);
+  const lista = [...dados.agendamentos, ...local];
+  const [erro, setErro] = useState<string | null>(null);
   const [tipo, setTipo] = useState<Agendamento["tipo"]>("Serviço");
   const [data, setData] = useState("");
   const [obs, setObs] = useState("");
   const [enviado, setEnviado] = useState(false);
 
-  function solicitar(e: React.FormEvent) {
+  async function solicitar(e: React.FormEvent) {
     e.preventDefault();
     if (!data) return;
     const [a, m, d] = data.split("-");
-    setLista(l => [...l, { id: `n${l.length}`, data: `${d}/${m}/${a}`, hora: "a combinar", tipo, status: "Solicitado", obs: obs || "Sem observações." }]);
+    setErro(null);
+    if (!dados.demo) {
+      // O pedido chega à equipe como um chamado, no mesmo atendimento do portal.
+      const texto = `Solicitação de ${tipo.toLowerCase()} para ${d}/${m}/${a}. ${obs || "Sem observações."}`;
+      const { error } = await portal!.rpc("abrir_conversa", { p_cnpj: dados.cnpj, p_texto: texto });
+      if (error) { setErro("Não foi possível enviar o pedido agora. Tente novamente em instantes."); return; }
+      await dados.recarregar();
+    }
+    setLocal(l => [...l, { id: `n${l.length}`, data: `${d}/${m}/${a}`, hora: "a combinar", tipo, status: "Solicitado", obs: obs || "Sem observações." }]);
     setData(""); setObs(""); setEnviado(true);
     setTimeout(() => setEnviado(false), 4000);
   }
 
   return (
     <Pagina titulo="Agendamentos" subtitulo="Veja as próximas visitas e peça uma nova data. A Portibras confirma o horário com você.">
+      {lista.length === 0 && <Vazio texto="Nenhuma visita agendada. Use o formulário abaixo para pedir uma data." />}
       <div className="space-y-3">
         {lista.map(a => (
           <Cartao key={a.id}>
@@ -60,7 +74,8 @@ function Agendamentos() {
           </div>
           <div className="sm:col-span-2 flex items-center gap-3">
             <button className={botaoPrimario}>Enviar pedido</button>
-            {enviado && <span className="flex items-center gap-1 text-sm text-[#1a6b2f] dark:text-[#5eea8a]"><Check className="h-4 w-4" /> Pedido registrado (demonstração).</span>}
+            {enviado && <span className="flex items-center gap-1 text-sm text-[#1a6b2f] dark:text-[#5eea8a]"><Check className="h-4 w-4" /> Pedido registrado{dados.demo ? " (demonstração)" : ". A Portibras vai confirmar o horário"}.</span>}
+            {erro && <span className="text-sm text-red-500">{erro}</span>}
           </div>
         </form>
       </Cartao>

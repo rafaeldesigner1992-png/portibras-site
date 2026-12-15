@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { Pagina, Cartao, Selo, botaoSecundario } from "@/components/portal/ui";
-import { COBRANCAS_DEMO, brl } from "@/portal/dados";
+import { Pagina, Cartao, Selo, Vazio, botaoSecundario } from "@/components/portal/ui";
+import { brl } from "@/portal/dados";
+import { usePortalDados } from "@/portal/dadosReais";
 
 export const Route = createFileRoute("/portal/financeiro")({
   component: Financeiro,
@@ -10,15 +11,17 @@ export const Route = createFileRoute("/portal/financeiro")({
 const TOM = { "Pago": "verde", "Em aberto": "amarelo", "Vencido": "vermelho" } as const;
 
 function Financeiro() {
-  const aberto = COBRANCAS_DEMO.filter(c => c.status !== "Pago").reduce((s, c) => s + c.valor, 0);
+  const { cobrancas } = usePortalDados();
+  const aberto = cobrancas.filter(c => c.status !== "Pago").reduce((s, c) => s + c.valor, 0);
   return (
     <Pagina titulo="Notas fiscais e boletos" subtitulo="Acompanhe o que está pago e o que vence, e baixe os documentos.">
       <Cartao>
         <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total em aberto</p>
         <p className="mt-1 text-2xl font-bold text-gray-900">{brl(aberto)}</p>
       </Cartao>
+      {cobrancas.length === 0 && <Vazio texto="Nenhuma nota fiscal ou boleto por aqui ainda." />}
       <div className="space-y-3">
-        {COBRANCAS_DEMO.map(c => (
+        {cobrancas.map(c => (
           <Cartao key={c.id}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">

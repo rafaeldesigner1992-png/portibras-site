@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, Info } from "lucide-react";
 import { Pagina, Cartao, Selo, Vazio, botaoSecundario } from "@/components/portal/ui";
-import { VISTORIAS_DEMO } from "@/portal/dados";
+import { usePortalDados } from "@/portal/dadosReais";
 
 export const Route = createFileRoute("/portal/vistorias")({
   component: Vistorias,
 });
 
 function Vistorias() {
-  const visiveis = VISTORIAS_DEMO.filter(v => v.status === "Aprovado");
+  const visiveis = usePortalDados().vistorias.filter(v => v.status === "Aprovado");
   return (
     <Pagina titulo="Vistorias técnicas" subtitulo="Laudos (DTS) conforme a NBR 11.742, liberados depois da revisão da nossa equipe.">
       {visiveis.length === 0 ? (

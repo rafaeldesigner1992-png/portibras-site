@@ -1,23 +1,25 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarDays, LifeBuoy, Receipt, ShieldCheck, Wrench, ArrowRight } from "lucide-react";
 import { Pagina, Cartao, Selo } from "@/components/portal/ui";
-import { AGENDAMENTOS_DEMO, CHAMADOS_DEMO, COBRANCAS_DEMO, SERVICOS_DEMO, brl } from "@/portal/dados";
+import { brl } from "@/portal/dados";
+import { usePortalDados } from "@/portal/dadosReais";
 
 export const Route = createFileRoute("/portal/")({
   component: Inicio,
 });
 
 function Inicio() {
-  const proximo = AGENDAMENTOS_DEMO[0];
-  const abertos = CHAMADOS_DEMO.filter(c => c.status !== "Resolvido").length;
-  const boleto = COBRANCAS_DEMO.find(c => c.status !== "Pago");
-  const ultimo = SERVICOS_DEMO[0];
+  const { agendamentos, chamados, cobrancas, servicos } = usePortalDados();
+  const proximo = agendamentos[0];
+  const abertos = chamados.filter(c => c.status !== "Resolvido").length;
+  const boleto = cobrancas.find(c => c.status !== "Pago");
+  const ultimo = servicos[0];
 
   const cards = [
-    { titulo: "Próxima visita", icone: CalendarDays, destaque: `${proximo.data} · ${proximo.hora}`, detalhe: `${proximo.tipo} — ${proximo.status}`, href: "/portal/agendamentos" },
+    { titulo: "Próxima visita", icone: CalendarDays, destaque: proximo ? `${proximo.data} · ${proximo.hora}` : "—", detalhe: proximo ? `${proximo.tipo} — ${proximo.status}` : "Nenhuma visita agendada", href: "/portal/agendamentos" },
     { titulo: "Chamados abertos", icone: LifeBuoy, destaque: String(abertos), detalhe: abertos ? "Em andamento com nossa equipe" : "Nenhum chamado em aberto", href: "/portal/chamados" },
-    { titulo: "Último serviço", icone: Wrench, destaque: ultimo.data, detalhe: `${ultimo.portas} portas atendidas`, href: "/portal/servicos" },
-    { titulo: "Garantia até", icone: ShieldCheck, destaque: ultimo.garantiaAte, detalhe: "Serviço de " + ultimo.data, href: "/portal/documentos" },
+    { titulo: "Último serviço", icone: Wrench, destaque: ultimo ? ultimo.data : "—", detalhe: ultimo ? `${ultimo.portas} portas atendidas` : "Nenhum serviço registrado ainda", href: "/portal/servicos" },
+    { titulo: "Garantia até", icone: ShieldCheck, destaque: ultimo?.garantiaAte || "—", detalhe: ultimo ? "Serviço de " + ultimo.data : "Aparece após o primeiro serviço", href: "/portal/documentos" },
     ...(boleto ? [{ titulo: "Boleto em aberto", icone: Receipt, destaque: brl(boleto.valor), detalhe: `Vence em ${boleto.venc}`, href: "/portal/financeiro" }] : []),
   ];
 

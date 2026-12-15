@@ -17,11 +17,15 @@
   ],
   "rewrites": [
     {
+      "source": "/neon-auth/:path*",
+      "destination": "https://ep-misty-band-b60nrcsj.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth/:path*"
+    },
+    {
       "source": "/calculadora",
       "destination": "/calculadora/index.html"
     },
     {
-      "source": "/((?!calculadora|api/).*)",
+      "source": "/((?!calculadora|api/|neon-auth/).*)",
       "destination": "/index.html"
     }
   ]
