@@ -1031,7 +1031,7 @@ function FinanceiroPage() {
       </div>
 
       {/* Abas */}
-      <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-50 p-1 w-fit [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1 w-fit">
         {([
           { key: "interno", label: "Lançamentos internos" },
           { key: "vendas", label: "📦 Vendas" },

@@ -508,7 +508,7 @@ function ContratosPage() {
         return (
           <div className="mb-8 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white overflow-hidden shadow-sm">
             {/* Header Conta Azul */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-blue-100">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 border-b border-blue-100">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm">CA</div>
                 <div>

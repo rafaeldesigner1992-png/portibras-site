@@ -2793,7 +2793,7 @@ function LogisticaPage() {
       {/* Abas */}
       {/* ── Navegação por abas ── */}
       <div className="mb-6">
-        <div className="flex gap-1 overflow-x-auto border-b border-gray-200 scrollbar-none pb-px">
+        <div className="flex flex-wrap gap-1 border-b border-gray-200 pb-px md:flex-nowrap md:overflow-x-auto scrollbar-none">
           {([
             { key: "pedidos",      label: "Pedidos",      icon: FileCheck },
             { key: "compras",      label: "Compras",      icon: ShoppingBag },
@@ -3383,7 +3383,7 @@ function LogisticaPage() {
             {/* ── Celular: lista compacta por etapa (sem kanban) ── */}
             {ehCelular && (
               <div>
-                <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1" style={{ scrollbarWidth: "none" }}>
+                <div className="mb-3 flex flex-wrap gap-2">
                   {ETAPAS.map(et => {
                     const n = pedidosLog.filter(p => p.etapa === et.key).length;
                     const ativo = etapaCel === et.key;

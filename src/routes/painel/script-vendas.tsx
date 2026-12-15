@@ -17,6 +17,8 @@ function ScriptVendas() {
       try {
         if (iframe.contentDocument?.body) {
           iframe.contentDocument.body.style.overflow = "hidden";
+          // Combina com o tema escuro do painel
+          iframe.contentDocument.documentElement.setAttribute("data-theme", "dark");
         }
       } catch {
         // cross-origin: ignora

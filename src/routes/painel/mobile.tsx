@@ -383,7 +383,7 @@ function MobilePage() {
                   destaque
                 />
                 <KPICard
-                  titulo="Faturamento 30d"
+                  titulo="Fatur. 30d"
                   valor={fmt$(indicadores?.faturamento30d ?? 0)}
                   icon={DollarSign}
                   cor="bg-indigo-500"

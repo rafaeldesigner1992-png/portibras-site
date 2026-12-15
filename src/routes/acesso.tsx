@@ -35,7 +35,7 @@ function AcessoPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+    <div className="painel-dark flex min-h-[100dvh] items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-sm">
         {/* Logo / Header */}
         <div className="mb-8 text-center">

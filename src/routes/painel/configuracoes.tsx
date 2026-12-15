@@ -176,14 +176,14 @@ function ListaEditavel({
       </ul>
 
       {/* Adicionar novo */}
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4">
         <input
           type="text"
           value={novo}
           onChange={(e) => setNovo(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && adicionar()}
           placeholder={placeholder}
-          className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]/30 focus:border-[#1a6b2f]"
+          className="min-w-0 flex-1 basis-40 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]/30 focus:border-[#1a6b2f]"
         />
         <button
           onClick={adicionar}
@@ -677,7 +677,7 @@ function ConfiguracoesPage() {
         </div>
       </div>
 
-      <div className="flex gap-0 md:gap-6 p-0 md:p-6">
+      <div className="flex flex-col gap-0 md:flex-row md:gap-6 p-0 md:p-6">
         {/* Sidebar de seções */}
         <nav className="hidden md:block w-52 flex-shrink-0">
           <ul className="space-y-1">
@@ -707,7 +707,7 @@ function ConfiguracoesPage() {
 
         {/* Mobile: tabs no topo */}
         <div className="md:hidden w-full overflow-x-auto">
-          <div className="flex border-b border-gray-200 bg-white px-4 gap-1">
+          <div className="flex flex-wrap border-b border-gray-200 bg-white px-4 gap-1">
             {SECOES.map((s) => {
               const Icon = s.icon;
               const ativo = secaoAtiva === s.id;

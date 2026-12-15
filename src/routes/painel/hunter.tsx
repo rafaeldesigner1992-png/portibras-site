@@ -154,7 +154,7 @@ function ApifyUsageBadge() {
         critico ? "bg-red-500" : atencao ? "bg-amber-400" : "bg-green-500"
       )} />
       <span className="font-medium">
-        ${usadoUsd.toFixed(2)} / ${limiteUsd.toFixed(2)}
+        ${(usadoUsd ?? 0).toFixed(2)} / ${(limiteUsd ?? 0).toFixed(2)}
       </span>
       <span className="opacity-60">Apify</span>
       {fimCiclo && <span className="opacity-50">· renova {fimCiclo}</span>}
@@ -380,11 +380,11 @@ export default function HunterPage() {
   return (
     <div className="flex flex-col h-full bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-8 py-5 flex items-center gap-3">
+      <div className="bg-white border-b border-gray-200 px-4 py-4 md:px-8 md:py-5 flex flex-wrap items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f]/10">
           <Target className="h-5 w-5 text-[#1a6b2f]" />
         </div>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <h1 className="text-xl font-bold text-gray-900">Hunter</h1>
           <p className="text-sm text-gray-500">Prospecção inteligente via Google Maps</p>
         </div>
