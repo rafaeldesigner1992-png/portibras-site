@@ -21,7 +21,7 @@
       "destination": "/calculadora/index.html"
     },
     {
-      "source": "/((?!calculadora).*)",
+      "source": "/((?!calculadora|api/).*)",
       "destination": "/index.html"
     }
   ]

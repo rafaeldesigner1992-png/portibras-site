@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  BadgeCheck, Building2, CheckCircle2, Clock, Globe, Loader2, LogIn, MessageSquare,
+  BadgeCheck, Building2, CheckCircle2, Clock, Globe, Loader2, MessageSquare,
   RefreshCw, ShieldAlert, ShieldCheck, Users, XCircle, Activity, Plus, Mail,
 } from "lucide-react";
-import { portal, portalConfigurado } from "@/lib/portalClient";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel/portal")({
@@ -28,7 +28,7 @@ type ClienteRow = {
   acessos_30d: number; servicos: number; vistorias_aprovadas: number; vistorias_total: number; contatos: number;
 };
 type AtividadeRow = { criado_em: string; email: string | null; cnpj: string | null; cliente_nome: string | null; acao: string };
-type ConversaRow = { id: string; cnpj: string; status: string; card_origem_id: string | null; criado_em: string; atualizado_em: string };
+type ConversaRow = { id: string; cnpj: string; cliente_nome: string | null; status: string; card_origem_id: string | null; criado_em: string; atualizado_em: string };
 
 // ─── Utilidades ──────────────────────────────────────────────────────────────
 const fmtCnpj = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -43,29 +43,43 @@ const STATUS_COR: Record<string, string> = {
   revogado: "bg-gray-200 text-gray-700",
 };
 
+// ─── Ponte com o banco do portal ────────────────────────────────────────────
+// O painel continua com o login que já funciona (Supabase). Cada ação vai para /api/portal-admin,
+// que confere esse login no servidor (perfil admin) e só então fala com o banco do portal.
+type RespostaPonte = { data: unknown; error: unknown; status: number };
+async function ponte(acao: string, extra: Record<string, unknown> = {}): Promise<RespostaPonte> {
+  try {
+    const { data: s } = await supabase.auth.getSession();
+    const token = s.session?.access_token;
+    if (!token) return { data: null, error: { message: "Sessão expirada. Entre novamente no sistema." }, status: 401 };
+    const r = await fetch("/api/portal-admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ acao, ...extra }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { dados?: unknown; erro?: string };
+    if (!r.ok) return { data: null, error: { message: j.erro ?? "Falha ao falar com o portal" }, status: r.status };
+    return { data: j.dados ?? null, error: null, status: r.status };
+  } catch {
+    return { data: null, error: { message: "Sem conexão com o servidor" }, status: 0 };
+  }
+}
+
 // ─── Página ──────────────────────────────────────────────────────────────────
-type Estado = "carregando" | "sem_banco" | "sem_login" | "sem_permissao" | "ok";
+type Estado = "carregando" | "sem_ponte" | "sem_permissao" | "erro" | "ok";
 type Aba = "vinculos" | "clientes" | "atividade" | "conversas";
 
 function PortalGestaoPage() {
   const [estado, setEstado] = useState<Estado>("carregando");
-  const [email, setEmail] = useState("");
+  const [resumoInicial, setResumoInicial] = useState<Resumo | null>(null);
 
   const verificar = useCallback(async () => {
-    if (!portalConfigurado || !portal) { setEstado("sem_banco"); return; }
-    try {
-      const { data } = await Promise.race([
-        portal.auth.getSession(),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000)),
-      ]);
-      const u = data?.user;
-      if (!u?.id) { setEstado("sem_login"); return; }
-      setEmail(u.email ?? "");
-      const { data: eq } = await portal.rpc("eh_equipe");
-      setEstado(eq === true ? "ok" : "sem_permissao");
-    } catch {
-      setEstado("sem_login");
-    }
+    setEstado("carregando");
+    const r = await ponte("resumo");
+    if (!r.error) { setResumoInicial(r.data as Resumo); setEstado("ok"); return; }
+    if (r.status === 503) setEstado("sem_ponte");
+    else if (r.status === 401 || r.status === 403) setEstado("sem_permissao");
+    else setEstado("erro");
   }, []);
 
   useEffect(() => { void verificar(); }, [verificar]);
@@ -81,21 +95,23 @@ function PortalGestaoPage() {
       </header>
 
       {estado === "carregando" && <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Conectando ao portal…</p>}
-      {estado === "sem_banco" && (
-        <Aviso icone={<ShieldAlert className="h-5 w-5" />} titulo="Banco do portal não configurado">
-          As variáveis <code>VITE_PORTAL_AUTH_URL</code> e <code>VITE_PORTAL_DATA_API_URL</code> não estão neste ambiente.
+      {estado === "sem_ponte" && (
+        <Aviso icone={<ShieldAlert className="h-5 w-5" />} titulo="Conexão segura com o portal ainda não ativada">
+          Falta cadastrar a variável <code>PORTAL_BRIDGE_DATABASE_URL</code> na Vercel (somente servidor) e publicar de novo.
         </Aviso>
       )}
-      {estado === "sem_login" && <EntrarEquipe />}
       {estado === "sem_permissao" && (
-        <Aviso icone={<ShieldAlert className="h-5 w-5" />} titulo="Esta conta ainda não é da equipe do portal">
-          Você entrou como <b>{email}</b>, mas esse e-mail não está cadastrado como equipe. Peça o cadastro e atualize a página.
-          <button onClick={() => portal?.auth.signOut().then(verificar)} className="mt-3 block text-sm font-semibold text-[#1a6b2f] underline">
-            Entrar com outra conta
-          </button>
+        <Aviso icone={<ShieldAlert className="h-5 w-5" />} titulo="Acesso restrito a administradores">
+          Sua conta no sistema não tem perfil de administrador (ou a sessão expirou). Saia e entre novamente.
         </Aviso>
       )}
-      {estado === "ok" && <Gestao email={email} onSair={() => portal?.auth.signOut().then(verificar)} />}
+      {estado === "erro" && (
+        <Aviso icone={<ShieldAlert className="h-5 w-5" />} titulo="Não foi possível falar com o portal">
+          Tente novamente em instantes.
+          <button onClick={verificar} className="mt-3 block text-sm font-semibold text-[#1a6b2f] underline">Tentar de novo</button>
+        </Aviso>
+      )}
+      {estado === "ok" && <Gestao resumoInicial={resumoInicial} />}
     </div>
   );
 }
@@ -109,59 +125,15 @@ function Aviso({ icone, titulo, children }: { icone: React.ReactNode; titulo: st
   );
 }
 
-// ─── Login da equipe no portal (conta separada do painel, de propósito) ─────
-function EntrarEquipe() {
-  const [mail, setMail] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const callbackURL = typeof window !== "undefined" ? `${window.location.origin}/painel/portal` : "/painel/portal";
-
-  async function google() {
-    setMsg(null);
-    const { error } = await portal!.auth.signIn.social({ provider: "google", callbackURL });
-    if (error) setMsg(msgErro(error));
-  }
-  async function link(e: React.FormEvent) {
-    e.preventDefault();
-    setEnviando(true); setMsg(null);
-    const { error } = await portal!.auth.signIn.magicLink({ email: mail.trim(), callbackURL });
-    setEnviando(false);
-    setMsg(error ? msgErro(error) : "Enviamos um link de acesso para o seu e-mail.");
-  }
-
-  return (
-    <div className="mx-auto max-w-md rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-      <div className="mb-1 flex items-center gap-2 font-bold text-gray-900"><LogIn className="h-5 w-5" /> Entrar como equipe</div>
-      <p className="mb-4 text-sm text-gray-500">
-        O portal tem login próprio, separado do painel, para manter os dados dos clientes isolados. Entre uma vez com o e-mail da equipe.
-      </p>
-      <button onClick={google} className="mb-3 w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50">
-        Entrar com Google
-      </button>
-      <form onSubmit={link} className="space-y-2">
-        <input
-          type="email" required value={mail} onChange={(e) => setMail(e.target.value)} placeholder="seu@email.com"
-          className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#1a6b2f]"
-        />
-        <button disabled={enviando} className="w-full rounded-xl bg-[#1a6b2f] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-60">
-          {enviando ? "Enviando…" : "Receber link por e-mail"}
-        </button>
-      </form>
-      {msg && <p className="mt-3 text-sm text-gray-600">{msg}</p>}
-    </div>
-  );
-}
-
 // ─── Gestão ──────────────────────────────────────────────────────────────────
-function Gestao({ email, onSair }: { email: string; onSair: () => void }) {
+function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
   const [aba, setAba] = useState<Aba>("vinculos");
-  const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [resumo, setResumo] = useState<Resumo | null>(resumoInicial);
 
   const carregarResumo = useCallback(async () => {
-    const { data } = await portal!.rpc("equipe_resumo");
+    const { data } = await ponte("resumo");
     if (data) setResumo(data as Resumo);
   }, []);
-  useEffect(() => { void carregarResumo(); }, [carregarResumo]);
 
   const abas: { id: Aba; label: string; icon: typeof Users; badge?: number }[] = [
     { id: "vinculos", label: "Vínculos", icon: ShieldCheck, badge: resumo?.vinculos_pendentes },
@@ -190,10 +162,6 @@ function Gestao({ email, onSair }: { email: string; onSair: () => void }) {
             {!!a.badge && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{a.badge}</span>}
           </button>
         ))}
-        <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
-          {email}
-          <button onClick={onSair} className="font-semibold text-gray-600 underline">sair do portal</button>
-        </span>
       </div>
 
       {aba === "vinculos" && <AbaVinculos onMudou={carregarResumo} />}
@@ -245,7 +213,7 @@ function Topo({ carregando, onRecarregar, children }: { carregando: boolean; onR
 // ─── Vínculos ────────────────────────────────────────────────────────────────
 function AbaVinculos({ onMudou }: { onMudou: () => void }) {
   const [filtro, setFiltro] = useState<"pendente" | "aprovado" | "recusado" | "todos">("pendente");
-  const buscar = useCallback(() => portal!.rpc("equipe_listar_vinculos"), []);
+  const buscar = useCallback(() => ponte("vinculos"), []);
   const { dados, carregando, erro, recarregar } = useLista<VinculoRow>(buscar);
   const [agindo, setAgindo] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -259,7 +227,7 @@ function AbaVinculos({ onMudou }: { onMudou: () => void }) {
     const acao = aprovar ? "aprovar" : "recusar";
     if (!window.confirm(`${aprovar ? "Aprovar" : "Recusar"} o acesso de ${v.email_login} ao CNPJ ${fmtCnpj(v.cnpj)}?`)) return;
     setAgindo(v.id); setAviso(null);
-    const { error } = await portal!.rpc("decidir_vinculo", { p_id: v.id, p_aprovar: aprovar });
+    const { error } = await ponte("decidir", { id: v.id, aprovar });
     setAgindo(null);
     if (error) setAviso(`Não foi possível ${acao}: ${msgErro(error)}`);
     await recarregar(); onMudou();
@@ -267,7 +235,7 @@ function AbaVinculos({ onMudou }: { onMudou: () => void }) {
   async function revogar(v: VinculoRow) {
     if (!window.confirm(`Revogar o acesso de ${v.email_login} ao CNPJ ${fmtCnpj(v.cnpj)}? Ele perde o acesso na hora.`)) return;
     setAgindo(v.id); setAviso(null);
-    const { error } = await portal!.rpc("equipe_revogar_vinculo", { p_id: v.id });
+    const { error } = await ponte("revogar", { id: v.id });
     setAgindo(null);
     if (error) setAviso(`Não foi possível revogar: ${msgErro(error)}`);
     await recarregar(); onMudou();
@@ -358,7 +326,7 @@ function Sinal({ ok, sim, nao }: { ok: boolean; sim: string; nao: string }) {
 
 // ─── Clientes ────────────────────────────────────────────────────────────────
 function AbaClientes() {
-  const buscar = useCallback(() => portal!.rpc("equipe_clientes"), []);
+  const buscar = useCallback(() => ponte("clientes"), []);
   const { dados, carregando, erro, recarregar } = useLista<ClienteRow>(buscar);
   const [cnpj, setCnpj] = useState("");
   const [nome, setNome] = useState("");
@@ -370,7 +338,7 @@ function AbaClientes() {
     e.preventDefault();
     setSalvando(true); setMsg(null);
     const lista = emails.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
-    const { error } = await portal!.rpc("equipe_salvar_cliente", { p_cnpj: cnpj, p_nome: nome, p_emails: lista });
+    const { error } = await ponte("salvar_cliente", { cnpj, nome, emails: lista });
     setSalvando(false);
     if (error) { setMsg(msgErro(error)); return; }
     setCnpj(""); setNome(""); setEmails(""); setMsg("Cliente salvo.");
@@ -423,7 +391,7 @@ function AbaClientes() {
 
 // ─── Atividade ───────────────────────────────────────────────────────────────
 function AbaAtividade() {
-  const buscar = useCallback(() => portal!.rpc("equipe_atividade", { p_limite: 150 }), []);
+  const buscar = useCallback(() => ponte("atividade"), []);
   const { dados, carregando, erro, recarregar } = useLista<AtividadeRow>(buscar);
   return (
     <>
@@ -453,10 +421,7 @@ function AbaAtividade() {
 
 // ─── Conversas (somente leitura por enquanto) ───────────────────────────────
 function AbaConversas() {
-  const buscar = useCallback(
-    () => portal!.from("conversas").select("id,cnpj,status,card_origem_id,criado_em,atualizado_em").order("atualizado_em", { ascending: false }).limit(100),
-    [],
-  );
+  const buscar = useCallback(() => ponte("conversas"), []);
   const { dados, carregando, erro, recarregar } = useLista<ConversaRow>(buscar);
   return (
     <>
@@ -465,12 +430,12 @@ function AbaConversas() {
       <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
         <table className="w-full min-w-[560px] text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-gray-500">
-            <tr><th className="p-3">CNPJ</th><th className="p-3">Status</th><th className="p-3">Card da logística</th><th className="p-3">Atualizada</th></tr>
+            <tr><th className="p-3">Cliente</th><th className="p-3">Status</th><th className="p-3">Card da logística</th><th className="p-3">Atualizada</th></tr>
           </thead>
           <tbody>
             {dados.map((c) => (
               <tr key={c.id} className="border-t border-gray-50">
-                <td className="p-3 font-mono text-gray-700">{fmtCnpj(c.cnpj)}</td>
+                <td className="p-3"><span className="font-semibold text-gray-900">{c.cliente_nome ?? "—"}</span> <span className="font-mono text-xs text-gray-500">{fmtCnpj(c.cnpj)}</span></td>
                 <td className="p-3 capitalize">{c.status.replace("_", " ")}</td>
                 <td className="p-3">{c.card_origem_id ?? "—"}</td>
                 <td className="p-3 text-gray-600">{fmtData(c.atualizado_em)}</td>
