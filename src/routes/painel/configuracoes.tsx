@@ -22,7 +22,9 @@ import {
   Clock,
   ExternalLink,
   Loader2,
+  Bell,
 } from "lucide-react";
+import { SeletorSom } from "@/components/SeletorSom";
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -62,6 +64,7 @@ const SECOES = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "crm", label: "CRM", icon: Users },
   { id: "financeiro", label: "Financeiro", icon: DollarSign },
+  { id: "notificacoes", label: "Notificações", icon: Bell },
 ] as const;
 
 type SecaoId = (typeof SECOES)[number]["id"];
@@ -634,11 +637,24 @@ function SecaoFinanceiro() {
   );
 }
 
+function NotificacoesSecao() {
+  return (
+    <div className="max-w-xl space-y-3">
+      <div>
+        <h3 className="text-sm font-semibold text-gray-900">Som de mensagem recebida</h3>
+        <p className="mt-0.5 text-xs text-gray-500">Toca quando um cliente escreve no portal ou responde a uma conversa aberta. A escolha vale para este aparelho; toque no play para ouvir.</p>
+      </div>
+      <SeletorSom alvo="equipe" />
+    </div>
+  );
+}
+
 const CONTEUDO: Record<SecaoId, React.FC> = {
   logistica: SecaoLogistica,
   dashboard: SecaoDashboard,
   crm: SecaoCRM,
   financeiro: SecaoFinanceiro,
+  notificacoes: NotificacoesSecao,
 };
 
 // ─── Página principal ─────────────────────────────────────────────────────────

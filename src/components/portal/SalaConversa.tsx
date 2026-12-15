@@ -5,6 +5,7 @@ import { avisarEquipe } from "@/portal/alerta";
 import { usePortalDados } from "@/portal/dadosReais";
 import { diaDe, equipeOnline, horaSP, rotuloDia, useConversas, type ConversaResumo } from "@/portal/conversas";
 import { cn } from "@/lib/utils";
+import { tocarAlerta } from "@/lib/somAlerta";
 
 export type Sala = { chave: string; id: string | null; assunto: string };
 type Msg = { id: number; autor: "cliente" | "equipe" | "bot"; texto: string; criado_em: string; sistema?: boolean };
@@ -40,6 +41,7 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
   const fim = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const marcada = useRef(0);
+  const vistaAte = useRef(0);
   const ultimoVisto = useRef(0);
 
   const assunto = resumo?.assunto ?? sala.assunto;
@@ -54,6 +56,9 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
     if (!portal || !id) return;
     const { data } = await portal.from("mensagens").select("id,autor,texto,criado_em,sistema").eq("conversa_id", id).order("id", { ascending: true });
     const l = (data as Msg[]) ?? [];
+    const nova = l.some((x) => x.id > vistaAte.current && x.autor === "equipe");
+    if (vistaAte.current > 0 && nova) tocarAlerta("portal");
+    vistaAte.current = l.reduce((m, x) => (x.id > m ? x.id : m), 0);
     setMsgs(l);
     setCarregando(false);
     const maxEquipe = l.reduce((m, x) => (x.autor === "equipe" && x.id > m ? x.id : m), 0);

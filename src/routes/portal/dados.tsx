@@ -1,3 +1,4 @@
+import { SeletorSom } from "@/components/SeletorSom";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Send } from "lucide-react";
@@ -86,6 +87,12 @@ function MeusDados() {
             {msg && <span className={`flex items-center gap-1 text-sm ${msg.ok ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-red-500"}`}>{msg.ok && <Check className="h-4 w-4" />}{msg.texto}</span>}
           </div>
         </form>
+      </Cartao>
+
+      <Cartao>
+        <h2 className="text-sm font-semibold text-gray-900">Som das mensagens</h2>
+        <p className="mb-3 mt-0.5 text-xs text-gray-500">Toca quando a equipe da Portibras responde. Vale para este aparelho; toque no play para ouvir.</p>
+        <SeletorSom alvo="portal" />
       </Cartao>
 
       <div>

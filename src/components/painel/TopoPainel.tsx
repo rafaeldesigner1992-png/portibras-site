@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Bell, MessageCircle } from "lucide-react";
 import { enviarAvisosPendentes, ponte } from "@/lib/portalPonte";
 import { cn } from "@/lib/utils";
+import { tocarAlerta } from "@/lib/somAlerta";
 
 type Conversa = { id: string; cliente_nome: string | null; cnpj: string; assunto?: string; status: string; protocolo?: string | null; ultima_msg: string | null; ultimo_autor: string | null; atualizado_em: string };
 
@@ -27,7 +28,7 @@ export function TopoPainel() {
     if (error) { if (status === 403 || status === 503) setPermitido(false); return; }
     const l = ((data as Conversa[]) ?? []).filter((c) => c.status === "aguardando");
     setLista(l);
-    if (antes.current !== null && l.length > antes.current) { setNovo(true); setTimeout(() => setNovo(false), 6000); }
+    if (antes.current !== null && l.length > antes.current) { setNovo(true); tocarAlerta("equipe"); setTimeout(() => setNovo(false), 6000); }
     antes.current = l.length;
     if (l.length > 0) enviarAvisosPendentes();
   }, []);

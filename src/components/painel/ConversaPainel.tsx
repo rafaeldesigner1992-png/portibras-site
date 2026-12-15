@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Send, RotateCcw, LifeBuoy, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tocarAlerta } from "@/lib/somAlerta";
 import { ponte } from "@/lib/portalPonte";
 
 type Msg = { id: number; autor: "cliente" | "equipe" | "bot"; texto: string; criado_em: string; sistema?: boolean };
@@ -19,10 +20,15 @@ export function ConversaPainel({ id, status, evolucao, protocolo, onMudou }: { i
   const fim = useRef<HTMLDivElement>(null);
   const ultimo = useRef(0);
 
+  const ultimaVista = useRef(0);
   const carregar = useCallback(async () => {
     const { data, error } = await ponte("mensagens", { id });
     if (!error) {
       const l = (data as Msg[]) ?? [];
+      const maior = l.reduce((m, x) => (x.id > m ? x.id : m), 0);
+      const novaDoCliente = l.some((x) => x.id > ultimaVista.current && x.autor === "cliente");
+      if (ultimaVista.current > 0 && novaDoCliente) tocarAlerta("equipe");
+      ultimaVista.current = maior;
       setMsgs(l);
       if (l.length && l[l.length - 1].id !== ultimo.current) {
         ultimo.current = l[l.length - 1].id;

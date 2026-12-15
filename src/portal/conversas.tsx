@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { MessageCircle, X } from "lucide-react";
 import { portal } from "@/lib/portalClient";
 import { useAuthPortal } from "@/portal/auth";
+import { tocarAlerta } from "@/lib/somAlerta";
 
 // Conversas do cliente com a equipe + avisos do sino.
 // "Não lida" = mensagem da equipe (ou aviso do sistema) mais nova que a última leitura do cliente nessa conversa.
@@ -57,6 +58,7 @@ export function ConversasProvider({ children }: { children: React.ReactNode }) {
       for (const c of l) {
         const antes = anterior.current.get(c.id) ?? 0;
         if (c.nao_lidas > antes && c.id !== salaAberta.current) {
+          tocarAlerta("portal");
           setAviso({ id: c.id, titulo: c.protocolo ? `${c.assunto} · ${c.protocolo}` : c.assunto, texto: c.ultimo_texto ?? "" });
           break;
         }
