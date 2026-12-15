@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { portalConfigurado, supabasePortal } from "@/lib/supabasePortal";
+import { portalConfigurado, portal } from "@/lib/portalClient";
+
+export type Sessao = { user: { id: string; email: string } };
 
 export type Vinculo = { id: string; cnpj: string; status: "pendente" | "aprovado" | "recusado" | "revogado" };
 
 type Ctx = {
   configurado: boolean;
   carregando: boolean;
-  session: Session | null;
+  session: Sessao | null;
   vinculos: Vinculo[];
   aprovados: Vinculo[];
   recarregar: () => Promise<void>;
@@ -20,30 +21,40 @@ type Ctx = {
 const AuthCtx = createContext<Ctx | null>(null);
 
 export function AuthPortalProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Sessao | null>(null);
   const [carregando, setCarregando] = useState(portalConfigurado);
   const [vinculos, setVinculos] = useState<Vinculo[]>([]);
 
   const carregarVinculos = useCallback(async () => {
-    if (!supabasePortal) return;
-    const { data } = await supabasePortal.from("vinculos").select("id,cnpj,status");
+    if (!portal) return;
+    const { data } = await portal.from("vinculos").select("id,cnpj,status");
     setVinculos((data as Vinculo[]) ?? []);
   }, []);
 
-  useEffect(() => {
-    if (!supabasePortal) return;
-    supabasePortal.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (data.session) carregarVinculos().finally(() => setCarregando(false));
-      else setCarregando(false);
-    });
-    const { data: sub } = supabasePortal.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      if (s) setTimeout(carregarVinculos, 0);
-      else setVinculos([]);
-    });
-    return () => sub.subscription.unsubscribe();
+  const lerSessao = useCallback(async () => {
+    if (!portal) return;
+    try {
+      // não deixa a tela presa se a rede falhar
+      const { data } = await Promise.race([
+        portal.auth.getSession(),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000)),
+      ]);
+      const u = data?.user;
+      if (u?.id) {
+        setSession({ user: { id: u.id, email: u.email ?? "" } });
+        await carregarVinculos();
+      } else {
+        setSession(null);
+        setVinculos([]);
+      }
+    } catch {
+      setSession(null);
+    } finally {
+      setCarregando(false);
+    }
   }, [carregarVinculos]);
+
+  useEffect(() => { lerSessao(); }, [lerSessao]);
 
   const destino = () => `${window.location.origin}/portal`;
 
@@ -55,20 +66,24 @@ export function AuthPortalProvider({ children }: { children: React.ReactNode }) 
     aprovados: vinculos.filter(v => v.status === "aprovado"),
     recarregar: carregarVinculos,
     async entrarGoogle() {
-      const { error } = await supabasePortal!.auth.signInWithOAuth({ provider: "google", options: { redirectTo: destino() } });
+      const { error } = await portal!.auth.signIn.social({ provider: "google", callbackURL: destino() });
       return error ? "Não foi possível entrar com o Google. Tente novamente." : null;
     },
     async entrarEmail(email) {
-      const { error } = await supabasePortal!.auth.signInWithOtp({
+      const { error } = await portal!.auth.signIn.magicLink({
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: destino(), shouldCreateUser: true },
+        callbackURL: destino(),
       });
       return error ? "Não foi possível enviar o link. Confira o e-mail e tente de novo." : null;
     },
-    async sair() { await supabasePortal?.auth.signOut(); },
+    async sair() {
+      await portal?.auth.signOut();
+      setSession(null);
+      setVinculos([]);
+    },
     async solicitarVinculo(cnpj, telefone) {
-      const { data, error } = await supabasePortal!.rpc("solicitar_vinculo", { p_cnpj: cnpj, p_telefone: telefone ?? null });
-      if (error) return { erro: error.message.includes("muitas tentativas") ? "Muitas tentativas. Aguarde 1 hora e tente de novo." : "Não foi possível enviar o pedido." };
+      const { data, error } = await portal!.rpc("solicitar_vinculo", { p_cnpj: cnpj, p_telefone: telefone ?? null });
+      if (error) return { erro: String(error.message).includes("muitas tentativas") ? "Muitas tentativas. Aguarde 1 hora e tente de novo." : "Não foi possível enviar o pedido." };
       if (data === "invalido") return { erro: "CNPJ inválido. Confira os números." };
       await carregarVinculos();
       return { status: String(data) };

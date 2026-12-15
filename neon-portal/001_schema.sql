@@ -1,12 +1,10 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- PORTAL DO CLIENTE PORTIBRAS — banco SEPARADO do sistema interno
--- Rode inteiro no SQL Editor do projeto NOVO ("portibras-portal").
--- Nunca rode neste arquivo no projeto interno.
+-- PORTAL DO CLIENTE PORTIBRAS — banco SEPARADO do sistema interno (Neon)
+-- Projeto Neon "portibras-portal" (São Paulo), com Neon Auth + Data API.
+-- Nunca rode este arquivo no banco interno.
 -- Princípio: o cliente NUNCA escreve direto nas tabelas, e só lê linhas
 -- dos CNPJs com vínculo APROVADO. Tudo com RLS ligado e negado por padrão.
 -- ═══════════════════════════════════════════════════════════════════════
-
-create extension if not exists pgcrypto;
 
 -- ── Utilidades ─────────────────────────────────────────────────────────
 create or replace function public.so_digitos(t text) returns text
@@ -29,7 +27,7 @@ end $$;
 -- ── Tabelas ────────────────────────────────────────────────────────────
 -- Equipe Portibras com poder de aprovar vínculos e responder chat
 create table public.equipe_portal (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  user_id uuid primary key references neon_auth."user"(id) on delete cascade,
   nome text, criado_em timestamptz not null default now()
 );
 
@@ -53,7 +51,7 @@ create table public.contatos_cliente (
 -- Vínculos usuário ↔ CNPJ
 create table public.vinculos (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null references neon_auth."user"(id) on delete cascade,
   cnpj text not null check (cnpj ~ '^\d{14}$'),
   status text not null default 'pendente' check (status in ('pendente','aprovado','recusado','revogado')),
   metodo text check (metodo in ('automatico_email','manual')),
@@ -61,7 +59,7 @@ create table public.vinculos (
   telefone_informado text,
   criado_em timestamptz not null default now(),
   decidido_em timestamptz,
-  decidido_por uuid references auth.users(id),
+  decidido_por uuid references neon_auth."user"(id),
   unique (user_id, cnpj)
 );
 create index on public.vinculos (cnpj, status);
@@ -108,10 +106,10 @@ create table public.cobrancas_portal (
 create table public.conversas (
   id uuid primary key default gen_random_uuid(),
   cnpj text not null references public.clientes_portal(cnpj) on delete cascade,
-  aberta_por uuid not null references auth.users(id),
+  aberta_por uuid not null references neon_auth."user"(id),
   status text not null default 'aguardando' check (status in ('aguardando','em_atendimento','encerrada')),
   card_origem_id text,                -- id do card da logística, quando existir
-  assumida_por uuid references auth.users(id),
+  assumida_por uuid references neon_auth."user"(id),
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
@@ -120,7 +118,7 @@ create table public.mensagens (
   id bigserial primary key,
   conversa_id uuid not null references public.conversas(id) on delete cascade,
   autor text not null check (autor in ('cliente','equipe','bot')),
-  user_id uuid references auth.users(id),
+  user_id uuid references neon_auth."user"(id),
   texto text not null check (char_length(texto) between 1 and 4000),
   anexo_path text,
   criado_em timestamptz not null default now()
@@ -151,7 +149,7 @@ returns text language plpgsql security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid();
   v_cnpj text := public.so_digitos(p_cnpj);
-  v_email text := lower(coalesce(auth.jwt() ->> 'email',''));
+  v_email text;
   v_tel text := nullif(public.so_digitos(p_telefone),'');
   v_status text := 'pendente'; v_metodo text := 'manual';
   v_confirmado boolean;
@@ -169,7 +167,8 @@ begin
   if not public.cnpj_valido(v_cnpj) then return 'invalido'; end if;
 
   -- E-mail só vale se estiver CONFIRMADO (Google ou link por e-mail)
-  select (email_confirmed_at is not null) into v_confirmado from auth.users where id = v_uid;
+  select lower(email), "emailVerified" into v_email, v_confirmado from neon_auth."user" where id = v_uid;
+  v_email := coalesce(v_email,'');
 
   -- Libera sozinho SOMENTE se o e-mail verificado do login já é contato desse CNPJ
   if coalesce(v_confirmado,false) and v_email <> '' and exists (
@@ -278,9 +277,9 @@ create policy le_mensagens on public.mensagens for select to authenticated
 -- (sem policy de insert/update/delete: tudo escrito só pelas funções acima)
 
 -- ── Permissões: anônimo não toca em nada; usuário logado só executa o necessário
-revoke all on all tables    in schema public from anon, authenticated;
-revoke all on all functions in schema public from public, anon, authenticated;
-revoke all on all sequences in schema public from anon, authenticated;
+revoke all on all tables    in schema public from anonymous, authenticated;
+revoke all on all functions in schema public from public, anonymous, authenticated;
+revoke all on all sequences in schema public from anonymous, authenticated;
 
 grant select on public.clientes_portal, public.vinculos, public.servicos_portal,
   public.vistorias_portal, public.documentos_portal, public.cobrancas_portal,
@@ -293,6 +292,4 @@ grant execute on function public.solicitar_vinculo(text, text),
   to authenticated;
 grant execute on function public.eh_equipe(), public.tem_acesso(text) to authenticated;  -- usadas pelas policies; só revelam o próprio estado
 
--- Realtime do chat (mensagens novas aparecem sem recarregar)
-alter publication supabase_realtime add table public.mensagens;
-alter publication supabase_realtime add table public.conversas;
+-- Chat: o site consulta mensagens novas a cada poucos segundos (sem Realtime por ora).
