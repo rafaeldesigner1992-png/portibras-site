@@ -114,7 +114,7 @@ export function ConversasProvider({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => { const id = aviso.id; setAviso(null); nav({ to: "/portal/conversas", search: { c: id } }); }}
-            className="flex w-full items-start gap-3 rounded-2xl border border-white/10 bg-[#101612]/90 p-3.5 text-left text-white shadow-2xl backdrop-blur-xl"
+            className="flex w-full items-start gap-3 glass-dark relative rounded-2xl p-3.5 text-left text-white"
           >
             <span className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#1a6b2f]"><MessageCircle className="h-4 w-4" /></span>
             <span className="min-w-0 flex-1">

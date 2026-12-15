@@ -51,7 +51,7 @@ export function Sino() {
       {aberto && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setAberto(false)} />
-          <div className="pt-pop fixed inset-x-3 top-[4.25rem] z-50 overflow-hidden rounded-3xl border border-white/10 bg-[#101612]/95 text-white shadow-2xl backdrop-blur-xl md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[24rem]">
+          <div className="pt-pop fixed inset-x-3 top-[4.25rem] z-50 glass-dark overflow-hidden rounded-3xl text-white md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[24rem]">
             <div className="flex items-center justify-between px-5 pb-2 pt-4">
               <p className="text-base font-bold">Avisos</p>
               {pend.length > 0 && (

@@ -13,7 +13,7 @@ export function Pagina({ titulo, subtitulo, children }: { titulo: string; subtit
 }
 
 export function Cartao({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-2xl border border-gray-200 bg-white p-4 md:p-5", className)}>{children}</div>;
+  return <div className={cn("glass relative rounded-3xl p-4 md:p-5", className)}>{children}</div>;
 }
 
 const TONS: Record<string, string> = {

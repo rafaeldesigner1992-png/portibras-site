@@ -147,7 +147,7 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Cabeçalho da sala */}
-      <header className="flex items-center gap-3 border-b border-gray-200 bg-white px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3">
+      <header className="flex items-center gap-3 border-b border-white/30 bg-white/40 px-3 py-3 backdrop-blur-2xl dark:border-white/10 dark:bg-white/5 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3">
         <button type="button" onClick={onVoltar} aria-label="Voltar às conversas" className="rounded-full p-2 text-gray-600 hover:bg-gray-100 md:hidden">
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -174,7 +174,7 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
       )}
 
       {/* Mensagens */}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-[#eef3ee] px-3 py-4 dark:bg-black/25 md:px-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-6">
         {carregando && <p className="flex items-center justify-center gap-2 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando…</p>}
 
         {nova && (
@@ -218,7 +218,7 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
                 <div className={cn("max-w-[85%] px-3.5 py-2 text-sm shadow-sm",
                   b.m.autor === "cliente"
                     ? "rounded-2xl rounded-br-md bg-gradient-to-br from-[#1f7a36] to-[#1a6b2f] text-white"
-                    : "rounded-2xl rounded-bl-md bg-white text-gray-900 ring-1 ring-black/5 dark:bg-white/10 dark:ring-white/10")}>
+                    : "rounded-2xl rounded-bl-md glass relative text-gray-900")}>
                   {b.m.autor === "equipe" && <p className="mb-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a6b2f] dark:text-[#5eea8a]">Equipe Portibras</p>}
                   <p className="whitespace-pre-wrap break-words">{b.m.texto}</p>
                   <p className={cn("mt-1 text-right text-[10px]", b.m.autor === "cliente" ? "text-white/70" : "text-gray-400")}>{horaSP(b.m.criado_em)}</p>
@@ -240,7 +240,7 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
       )}
 
       {/* Campo de mensagem */}
-      <div className="border-t border-gray-200 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
+      <div className="border-t border-white/30 bg-white/40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-2xl dark:border-white/10 dark:bg-white/5">
         {encerrada && <p className="mb-2 text-center text-[11px] text-gray-500">Este atendimento foi encerrado. Se escrever, ele é reaberto.</p>}
         {erro && <p className="mb-2 text-center text-xs text-red-500">{erro}</p>}
         <div className="mx-auto flex max-w-2xl items-end gap-2">
@@ -252,7 +252,7 @@ export function SalaConversa({ sala, resumo, onVoltar, onCriada }: {
             rows={1}
             maxLength={4000}
             placeholder="Escreva sua mensagem"
-            className="max-h-36 min-h-[44px] flex-1 resize-none rounded-3xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1a6b2f] dark:bg-white/5"
+            className="max-h-36 min-h-[44px] flex-1 resize-none glass rounded-3xl px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#1a6b2f]"
           />
           <button
             type="button"

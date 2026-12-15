@@ -34,9 +34,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const noServicos = ["/portal/servicos", "/portal/vistorias", "/portal/chamados"].some((h) => ativo(h));
 
   return (
-    <div className={cn("flex min-h-[100dvh] bg-gray-50", escuro ? "painel-dark dark" : "bg-[#f6f8f6] text-gray-900")}>
+    <div className={cn("relative isolate flex min-h-[100dvh] bg-gray-50", escuro ? "painel-dark dark" : "bg-[#f6f8f6] text-gray-900")}>
+      <div aria-hidden className="pt-ambient" />
       {/* Menu lateral — computador e tablet */}
-      <aside className="hidden w-60 flex-shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
+      <aside className="glass hidden w-60 flex-shrink-0 flex-col md:flex">
         <div className="flex items-center gap-3 border-b border-gray-100 p-5">
           <img src="/icons/portal-icon-192.png" alt="Portibras" className="h-10 w-10 rounded-xl" />
           <div>
@@ -80,7 +81,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </div>}
 
         {/* Topo */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-gray-200 bg-[#f6f8f6] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:bg-[#050806] md:px-8 md:pt-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/30 bg-[#f6f8f6]/55 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-2xl backdrop-saturate-200 dark:border-white/10 dark:bg-[#050806]/45 md:px-8 md:pt-3">
           <div className="flex min-w-0 items-center gap-3">
             <Link to="/portal" className="flex-shrink-0 md:hidden"><img src="/icons/portal-icon-192.png" alt="Início" className="h-9 w-9 rounded-lg" /></Link>
             <div className="min-w-0">
@@ -100,7 +101,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       {mais && (
         <>
           <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden" onClick={() => setMais(false)} />
-          <div className="pt-pop fixed inset-x-3 bottom-[6.5rem] z-50 rounded-3xl border border-white/10 bg-[#101612]/95 p-4 text-white shadow-2xl backdrop-blur-xl md:hidden">
+          <div className="pt-pop fixed inset-x-3 bottom-[6.5rem] z-50 glass-dark rounded-3xl p-4 text-white md:hidden">
             <div className="grid grid-cols-3 gap-2">
               {ITENS.filter((i) => i.href !== "/portal/conversas").map(({ href, label, icon: Icon, ...r }) => (
                 <Link key={href} to={href} className={cn("flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs font-medium transition",
@@ -117,8 +118,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </>
       )}
       {/* Faixa sólida: nada do conteúdo aparece atrás ou em volta da barra */}
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-[#f6f8f6] px-4 pt-2 dark:bg-[#050806] md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
-        <nav className="relative mx-auto flex h-16 max-w-xs items-center justify-between rounded-full border border-gray-200 bg-white px-7 shadow-xl dark:border-white/10 dark:bg-[#101612]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-[#f6f8f6] via-[#f6f8f6]/85 to-transparent px-4 pt-10 dark:from-[#050806] dark:via-[#050806]/85 md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <nav className="glass glass-nav pointer-events-auto relative mx-auto flex h-16 max-w-xs items-center justify-between rounded-full px-7">
           <Link to="/portal/servicos" className={cn("flex flex-col items-center gap-0.5 text-[10px] font-semibold", noServicos ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
             <Wrench className="h-[22px] w-[22px]" /> Serviços
           </Link>

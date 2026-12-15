@@ -59,7 +59,7 @@ function Conversas() {
 
   return (
     <div className="md:p-6">
-      <div className="relative md:grid md:h-[calc(100dvh-9rem)] md:min-h-[480px] md:grid-cols-[22rem_minmax(0,1fr)] md:overflow-hidden md:rounded-2xl md:border md:border-gray-200 md:bg-white md:shadow-sm">
+      <div className="relative md:grid md:h-[calc(100dvh-9rem)] md:min-h-[480px] md:grid-cols-[22rem_minmax(0,1fr)] md:overflow-hidden md:rounded-3xl glass-md">
         {/* Lista de conversas */}
         <section className="flex min-h-0 flex-col md:border-r md:border-gray-200">
           <div className="px-4 pb-3 pt-4 md:px-5">
@@ -123,7 +123,7 @@ function Conversas() {
             {menu && (
               <>
                 <div className="fixed inset-0" onClick={() => setMenu(false)} />
-                <div className="pt-pop absolute bottom-full right-0 mb-3 w-64 overflow-hidden rounded-3xl border border-white/10 bg-[#101612]/90 p-2 text-white shadow-2xl backdrop-blur-xl">
+                <div className="pt-pop absolute bottom-full right-0 mb-3 w-64 glass-dark overflow-hidden rounded-3xl p-2 text-white">
                   {NOVAS.map(({ assunto, rotulo, icone: Icone }) => (
                     <button key={assunto} type="button" onClick={() => abrirNova(assunto)}
                       className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-medium transition hover:bg-white/10">
@@ -135,7 +135,7 @@ function Conversas() {
               </>
             )}
             <button type="button" onClick={() => setMenu((v) => !v)} aria-label={menu ? "Fechar menu" : "Nova conversa"} aria-expanded={menu}
-              className="relative flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-[#101612]/90 text-white shadow-xl backdrop-blur-xl transition active:scale-95">
+              className="relative flex h-14 w-14 items-center justify-center glass-dark rounded-full text-white transition active:scale-95">
               {menu ? <X className="h-6 w-6" /> : <Plus className="h-6 w-6" />}
             </button>
           </div>

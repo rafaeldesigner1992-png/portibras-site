@@ -94,6 +94,18 @@
       ]
     }
     </script>
+      <script>
+      // Rede de segurança: se o aplicativo não aparecer (arquivo antigo em cache, rede ruim), recarrega uma vez e depois avisa.
+      (function () {
+        function falhou() {
+          var r = document.getElementById("root");
+          if (!r || r.childElementCount > 0) return;
+          try { if (!sessionStorage.getItem("recarregou")) { sessionStorage.setItem("recarregou", "1"); location.reload(); return; } } catch (e) {}
+          r.innerHTML = '<div style="font-family:system-ui;padding:32px;text-align:center;color:#222"><p style="font-size:18px;font-weight:700">Não foi possível carregar</p><p style="font-size:14px;opacity:.7">Verifique a conexão e tente de novo.</p><button onclick="location.reload()" style="margin-top:16px;padding:12px 24px;border:0;border-radius:99px;background:#1a6b2f;color:#fff;font-weight:600">Recarregar</button></div>';
+        }
+        window.addEventListener("load", function () { setTimeout(falhou, 8000); });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

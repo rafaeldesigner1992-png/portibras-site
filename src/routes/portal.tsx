@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { portal } from "@/lib/portalClient";
 import { DadosProvider } from "@/portal/dadosReais";
 import { ConversasProvider } from "@/portal/conversas";
+import { ErroTela } from "@/components/portal/ErroTela";
 
 export const Route = createFileRoute("/portal")({
   component: PortalLayout,
@@ -38,6 +39,7 @@ function PortalLayout() {
   }, []);
 
   return (
+    <ErroTela>
     <TemaProvider>
       <AuthPortalProvider>
         <DadosProvider>
@@ -47,6 +49,7 @@ function PortalLayout() {
         </DadosProvider>
       </AuthPortalProvider>
     </TemaProvider>
+    </ErroTela>
   );
 }
 

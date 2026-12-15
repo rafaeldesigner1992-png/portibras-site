@@ -45,7 +45,7 @@
       "destination": "/portal.html"
     },
     {
-      "source": "/((?!calculadora|api/|neon-auth/).*)",
+      "source": "/((?!calculadora|api/|neon-auth/|assets/).*)",
       "destination": "/index.html"
     }
   ]

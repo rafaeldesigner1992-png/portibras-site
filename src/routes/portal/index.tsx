@@ -11,7 +11,7 @@ export const Route = createFileRoute("/portal/")({
   component: Inicio,
 });
 
-const GRADIENTE = "bg-gradient-to-br from-[#8af5b0] to-[#22b05f] text-[#04210f]";
+const GRADIENTE = "glass-spec relative bg-gradient-to-br from-[#8af5b0]/95 to-[#22b05f]/95 text-[#04210f]";
 
 function Inicio() {
   const { agendamentos, chamados, cobrancas, servicos } = usePortalDados();
@@ -53,7 +53,7 @@ function Inicio() {
       </div>
 
       {/* Destaque: próxima visita + números do condomínio */}
-      <Link to="/portal/agendamentos" className={cn("block rounded-3xl p-5 shadow-lg shadow-[#1a6b2f]/20 transition active:scale-[.99]", GRADIENTE)}>
+      <Link to="/portal/agendamentos" className={cn("block rounded-[28px] p-5 transition active:scale-[.99]", GRADIENTE)}>
         <div className="flex items-start gap-3">
           <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-white/35"><CalendarDays className="h-6 w-6" /></span>
           <div className="min-w-0 flex-1">
@@ -75,7 +75,7 @@ function Inicio() {
       {/* Atalhos */}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
         {atalhos.map(({ href, rotulo, icone: Icone }) => (
-          <Link key={href} to={href} className="flex flex-shrink-0 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition hover:border-[#1a6b2f]">
+          <Link key={href} to={href} className="glass relative flex flex-shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-gray-700 transition active:scale-95">
             <Icone className="h-3.5 w-3.5 text-[#1a6b2f] dark:text-[#5eea8a]" /> {rotulo}
           </Link>
         ))}
@@ -85,8 +85,8 @@ function Inicio() {
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         {tiles.map(({ href, icone: Icone, titulo, valor, detalhe, destaque }) => (
           <Link key={titulo} to={href}
-            className={cn("flex min-h-[6.75rem] flex-col justify-between gap-2.5 rounded-2xl p-3.5 transition active:scale-[.98]",
-              destaque ? cn(GRADIENTE, "shadow-lg shadow-[#1a6b2f]/20") : "border border-gray-200 bg-white hover:border-[#1a6b2f]")}>
+            className={cn("relative flex min-h-[6.75rem] flex-col justify-between gap-2.5 rounded-3xl p-3.5 transition active:scale-[.98]",
+              destaque ? cn(GRADIENTE, "shadow-lg shadow-[#1a6b2f]/20") : "glass")}>
             <Icone className={cn("h-5 w-5", destaque ? "" : "text-[#1a6b2f] dark:text-[#5eea8a]")} />
             <div>
               <p className={cn("text-xs font-medium", destaque ? "opacity-70" : "text-gray-500")}>{titulo}</p>
@@ -98,7 +98,7 @@ function Inicio() {
       </div>
 
       {/* Convite à conversa */}
-      <Link to="/portal/conversas" search={{ c: "falar" }} className="flex items-center gap-4 rounded-3xl border border-gray-200 bg-white p-4 transition hover:border-[#1a6b2f]">
+      <Link to="/portal/conversas" search={{ c: "falar" }} className="glass relative flex items-center gap-4 rounded-3xl p-4 transition active:scale-[.99]">
         <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-[#1a6b2f]/15"><MessageCircle className="h-6 w-6 text-[#1a6b2f] dark:text-[#5eea8a]" /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-sm font-bold text-gray-900">Precisa de algo? <Sparkles className="h-3.5 w-3.5 text-[#1a6b2f] dark:text-[#5eea8a]" /></span>
