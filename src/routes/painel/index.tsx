@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  Users, UserCheck, UserX, TrendingUp, Briefcase, Wrench, DollarSign,
+  Users, TrendingUp, Briefcase, Wrench, DollarSign,
   Package, ShoppingCart, Loader2, AlertCircle, RefreshCw, Building2,
   ClipboardList, Activity, Target, Clock, ArrowRight,
 } from "lucide-react";
@@ -18,7 +18,9 @@ interface DashboardData {
   // Clientes (calculados a partir de ca_vendas)
   totalClientes: number;
   clientesAtivos: number;      // fechamento < 6 meses
-  clientesInativos: number;    // fechamento >= 6 meses
+  clientesInativos: number;    // sem atividade nos últimos 6 meses
+  clientesReativadosPorAtividade: number; // ativos por atividade recente, apesar do cadastro dizer inativo
+  fechados6m: number;          // leads fechados nos últimos 6 meses
   // CRM — Leads por etapa
   leadsPorEtapa: Record<string, number>;
   leadsAbertos: number;
@@ -92,7 +94,7 @@ function DonutChart({
           fill={s.color} stroke="white" strokeWidth="1.5"
         />
       ))}
-      <circle cx={cx} cy={cy} r={26} fill="white" />
+      <circle cx={cx} cy={cy} r={26} fill="#0d1511" />
       {centerLabel && (
         <>
           <text x={cx} y={cy - 2} textAnchor="middle" fontSize="13" fontWeight="700" fill="#111827">{centerLabel}</text>
@@ -100,6 +102,63 @@ function DonutChart({
         </>
       )}
     </svg>
+  );
+}
+
+
+// ─── Clientes: gráfico de pizza (Total / Ativos / Inativos) ───────────
+function ClientesPizza({ loading, total, ativos, inativos, porAtividade, fechados6m }: {
+  loading: boolean; total: number; ativos: number; inativos: number; porAtividade: number; fechados6m: number;
+}) {
+  const R = 38, C = 2 * Math.PI * R;
+  const pctAtivos = total > 0 ? ativos / total : 0;
+  const pctInativos = total > 0 ? inativos / total : 0;
+  const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+        {/* Pizza */}
+        <div className="relative h-44 w-44 shrink-0">
+          {loading ? (
+            <div className="h-full w-full animate-pulse rounded-full bg-gray-100" />
+          ) : (
+            <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+              <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="14" />
+              {total > 0 && (
+                <>
+                  <circle cx="50" cy="50" r={R} fill="none" stroke="#5eea8a" strokeWidth="14"
+                    strokeDasharray={`${Math.max(pctAtivos * C - 1, 0)} ${C}`} strokeLinecap="butt" />
+                  <circle cx="50" cy="50" r={R} fill="none" stroke="#ff6b6b" strokeWidth="14"
+                    strokeDasharray={`${Math.max(pctInativos * C - 1, 0)} ${C}`}
+                    strokeDashoffset={-pctAtivos * C} strokeLinecap="butt" />
+                </>
+              )}
+            </svg>
+          )}
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-3xl font-bold tabular-nums text-gray-900">{loading ? "—" : total}</span>
+            <span className="text-[11px] uppercase tracking-wider text-gray-400">clientes</span>
+          </div>
+        </div>
+
+        {/* Legenda */}
+        <div className="w-full min-w-0 flex-1 space-y-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+            <span className="flex items-center gap-2 text-sm text-gray-600"><span className="h-3 w-3 rounded-full bg-[#5eea8a]" />Ativos</span>
+            <span className="text-right"><strong className="text-lg tabular-nums text-gray-900">{loading ? "—" : ativos}</strong> <span className="text-xs text-gray-400">{loading ? "" : fmtPct(pctAtivos)}</span></span>
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+            <span className="flex items-center gap-2 text-sm text-gray-600"><span className="h-3 w-3 rounded-full bg-[#ff6b6b]" />Inativos</span>
+            <span className="text-right"><strong className="text-lg tabular-nums text-gray-900">{loading ? "—" : inativos}</strong> <span className="text-xs text-gray-400">{loading ? "" : fmtPct(pctInativos)}</span></span>
+          </div>
+          <p className="text-xs leading-relaxed text-gray-400">
+            Ativo = com venda, pedido na Logística, atendimento ou lead fechado nos últimos 6 meses.
+            {!loading && porAtividade > 0 && <> {porAtividade} {porAtividade === 1 ? "cliente aparece" : "clientes aparecem"} como ativo{porAtividade === 1 ? "" : "s"} por atividade recente, mesmo com o cadastro marcado como inativo.</>}
+            {!loading && <> Fechados no CRM nos últimos 6 meses: <strong className="text-gray-500">{fechados6m}</strong>.</>}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -197,10 +256,14 @@ function DashboardPage() {
         caContratosRes,
         metaContratosRes,
         caDespesasRes,
+        pedidosAtivosRes,
+        atendimentosRecentesRes,
+        leadsFechados6mRes,
+        caVendas6mRes,
       ] = await Promise.all([
         // Clientes: status e data_ultima_vistoria
         // O cron fn_atualizar_status_clientes() mantém o campo status atualizado diariamente
-        supabase.from("clientes").select("id, status, nome, data_ultima_vistoria"),
+        supabase.from("clientes").select("id, status, nome, data_ultima_vistoria, ca_cliente_id"),
 
         // Leads do CRM — apenas abertos (não fechados/perdidos)
         supabase.from("crm_leads")
@@ -254,6 +317,28 @@ function DashboardPage() {
           .select("valor, tipo, vencimento")
           .in("tipo", ["despesa", "saida", "expense"])
           .gte("vencimento", mesAtual),
+
+        // Pedidos na Logística (em andamento ou concluídos nos últimos 6 meses) → cliente em atendimento
+        supabase.from("logistica_pedidos")
+          .select("cliente_nome, cliente_empresa, etapa, atualizado_em")
+          .neq("etapa", "cancelado"),
+
+        // Atendimentos (agenda) dos últimos 6 meses em diante
+        supabase.from("atendimentos")
+          .select("cliente_id, cliente_nome, status, data_agendada")
+          .neq("status", "Cancelado")
+          .gte("data_agendada", seisAno),
+
+        // Leads fechados nos últimos 6 meses
+        supabase.from("crm_leads")
+          .select("cliente_id, empresa, nome, data_fechamento")
+          .eq("etapa", "fechado")
+          .gte("data_fechamento", seisAno),
+
+        // Vendas do Conta Azul nos últimos 6 meses
+        supabase.from("ca_vendas")
+          .select("cliente_nome, ca_cliente_id")
+          .gte("data_emissao", seisAno),
       ]);
 
       // ── Clientes: o campo status é atualizado automaticamente pelo cron diário
@@ -262,8 +347,45 @@ function DashboardPage() {
       // Exclui prospects da contagem (são leads, não clientes ativos)
       const clientesSemProspects = clientesTotais.filter(c => c.status !== "prospect");
       const totalClientes = clientesSemProspects.length;
-      const clientesAtivos = clientesSemProspects.filter(c => c.status === "ativo").length;
-      const clientesInativos = clientesSemProspects.filter(c => c.status === "inativo").length;
+      // Um cliente é ATIVO se qualquer uma destas for verdadeira (últimos 6 meses):
+      //  • status "ativo" no cadastro (cron do Conta Azul)
+      //  • venda no Conta Azul • pedido em andamento/concluído na Logística
+      //  • atendimento na agenda • lead fechado no CRM
+      const norm = (t?: string | null) =>
+        (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+      const limite6m = Date.now() - 180 * 86400000;
+      const nomesEmAtividade = new Set<string>();
+      const idsEmAtividade = new Set<string>();
+      const caIdsEmAtividade = new Set<string>();
+      (caVendas6mRes.data ?? []).forEach(v => {
+        if (v.cliente_nome) nomesEmAtividade.add(norm(v.cliente_nome));
+        if (v.ca_cliente_id) caIdsEmAtividade.add(v.ca_cliente_id);
+      });
+      (pedidosAtivosRes.data ?? []).forEach(p => {
+        const recente = p.etapa !== "concluido" || (p.atualizado_em && new Date(p.atualizado_em).getTime() >= limite6m);
+        if (!recente) return;
+        if (p.cliente_empresa) nomesEmAtividade.add(norm(p.cliente_empresa));
+        if (p.cliente_nome) nomesEmAtividade.add(norm(p.cliente_nome));
+      });
+      (atendimentosRecentesRes.data ?? []).forEach(a => {
+        if (a.cliente_id) idsEmAtividade.add(a.cliente_id);
+        if (a.cliente_nome) nomesEmAtividade.add(norm(a.cliente_nome));
+      });
+      (leadsFechados6mRes.data ?? []).forEach(l => {
+        if (l.cliente_id) idsEmAtividade.add(l.cliente_id);
+        if (l.empresa) nomesEmAtividade.add(norm(l.empresa));
+        if (l.nome) nomesEmAtividade.add(norm(l.nome));
+      });
+      const comAtividade = (c: { id: string; nome?: string | null; ca_cliente_id?: string | null }) =>
+        idsEmAtividade.has(c.id) ||
+        nomesEmAtividade.has(norm(c.nome)) ||
+        (!!c.ca_cliente_id && caIdsEmAtividade.has(c.ca_cliente_id));
+      const ativosLista = clientesSemProspects.filter(c => c.status === "ativo" || comAtividade(c));
+      const clientesAtivos = ativosLista.length;
+      const clientesInativos = totalClientes - clientesAtivos;
+      // Quantos só aparecem como ativos por causa da atividade recente (cadastro dizia inativo)
+      const clientesReativadosPorAtividade = clientesSemProspects.filter(c => c.status !== "ativo" && comAtividade(c)).length;
+      const fechados6m = (leadsFechados6mRes.data ?? []).length;
 
       // ── CRM — leads por etapa (somente abertos)
       const leads = leadsRes.data ?? [];
@@ -324,6 +446,8 @@ function DashboardPage() {
         totalClientes,
         clientesAtivos,
         clientesInativos,
+        clientesReativadosPorAtividade,
+        fechados6m,
         leadsPorEtapa,
         leadsAbertos,
         totalLeads: leadsAbertos,
@@ -406,34 +530,14 @@ function DashboardPage() {
             Ver todos <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <KPICard
-            className="col-span-2 sm:col-span-1"
-            titulo="Total"
-            valor={dados?.totalClientes ?? "—"}
-            subtitulo="Clientes cadastrados"
-            icon={Users}
-            cor="bg-blue-50 text-blue-600"
-            loading={loading}
-          />
-          <KPICard
-            titulo="Ativos"
-            valor={dados?.clientesAtivos ?? "—"}
-            subtitulo="Fechamento < 6 meses"
-            icon={UserCheck}
-            cor="bg-green-50 text-green-600"
-            loading={loading}
-            destaque
-          />
-          <KPICard
-            titulo="Inativos"
-            valor={dados?.clientesInativos ?? "—"}
-            subtitulo="Sem fechamento + de 6 meses"
-            icon={UserX}
-            cor="bg-red-50 text-red-600"
-            loading={loading}
-          />
-        </div>
+        <ClientesPizza
+          loading={loading}
+          total={dados?.totalClientes ?? 0}
+          ativos={dados?.clientesAtivos ?? 0}
+          inativos={dados?.clientesInativos ?? 0}
+          porAtividade={dados?.clientesReativadosPorAtividade ?? 0}
+          fechados6m={dados?.fechados6m ?? 0}
+        />
       </section>
 
       {/* ── Seção: CRM ── */}
