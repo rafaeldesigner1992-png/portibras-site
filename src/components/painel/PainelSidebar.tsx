@@ -21,7 +21,6 @@ import {
   Search,
   AlertTriangle,
   Settings,
-  Smartphone,
   Globe,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
@@ -45,7 +44,6 @@ const MENU = [
   { modulo: "crm",         label: "Script de Vendas",  href: "/painel/script-vendas", icon: BookOpen },
   { modulo: "marketing",   label: "Marketing / Ads",   href: "/painel/marketing",     icon: Megaphone },
   { modulo: "portal",      label: "Portal do Cliente", href: "/painel/portal",        icon: Globe },
-  { modulo: "dashboard",   label: "📱 Mobile",          href: "/painel/mobile",        icon: Smartphone },
 ];
 
 const STORAGE_KEY = "portibras_sidebar_collapsed";

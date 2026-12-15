@@ -14,7 +14,6 @@ import {
   Target,
   Megaphone,
   Settings,
-  Smartphone,
   LayoutGrid,
   Globe,
   X,
@@ -51,7 +50,6 @@ const MENU_ITENS = [
   { modulo: "crm",         label: "Script de Vendas",  href: "/painel/script-vendas", icon: BookOpen },
   { modulo: "marketing",   label: "Marketing / Ads",   href: "/painel/marketing",     icon: Megaphone },
   { modulo: "portal",      label: "Portal do Cliente", href: "/painel/portal",        icon: Globe },
-  { modulo: "dashboard",   label: "Mobile",            href: "/painel/mobile",        icon: Smartphone },
 ];
 
 export function MobileNav() {
