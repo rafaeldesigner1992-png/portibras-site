@@ -43,7 +43,7 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
   const carregar = useCallback(async () => {
     if (!portal || !cnpj) return;
     const [cli, srv, vis, doc, cob, cv, msg] = await Promise.all([
-      portal.from("clientes_portal").select("nome,cnpj").eq("cnpj", cnpj).maybeSingle(),
+      portal.from("clientes_portal").select("nome,cnpj").eq("cnpj", cnpj).limit(1),
       portal.from("servicos_portal").select("*").eq("cnpj", cnpj).order("data_servico", { ascending: false }),
       portal.from("vistorias_portal").select("*").eq("cnpj", cnpj).eq("aprovado", true).order("data_vistoria", { ascending: false }),
       portal.from("documentos_portal").select("*").eq("cnpj", cnpj).order("data_doc", { ascending: false }),
@@ -56,7 +56,7 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
 
     setEstado((s) => ({
       ...s, demo: false, carregando: false, cnpj,
-      cliente: { nome: (cli.data as any)?.nome ?? "Seu condomínio", cnpj: fmtCnpj(cnpj) },
+      cliente: { nome: (cli.data as any)?.[0]?.nome ?? "Seu condomínio", cnpj: fmtCnpj(cnpj) },
       servicos: ((srv.data as any[]) ?? []).map((r) => ({
         id: r.origem_id, data: dataBR(r.data_servico), descricao: r.descricao ?? "", tecnico: r.tecnico ?? "",
         portas: r.portas ?? 0, condenacoes: r.condenacoes ?? 0, inviabilidades: 0,
