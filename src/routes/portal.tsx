@@ -1,11 +1,15 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { PortalShell } from "@/components/portal/PortalShell";
-import { TemaProvider } from "@/portal/tema";
+import { TemaProvider, useTema } from "@/portal/tema";
+import { AuthPortalProvider, useAuthPortal } from "@/portal/auth";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/portal")({
   component: PortalLayout,
 });
+
+const TELAS_ABERTAS = ["/portal/entrar", "/portal/vincular"];
 
 function PortalLayout() {
   // O portal tem manifesto próprio (instala já abrindo em /portal) e não deve aparecer em buscadores.
@@ -32,9 +36,41 @@ function PortalLayout() {
 
   return (
     <TemaProvider>
-      <PortalShell>
-        <Outlet />
-      </PortalShell>
+      <AuthPortalProvider>
+        <Porteiro />
+      </AuthPortalProvider>
     </TemaProvider>
+  );
+}
+
+// Decide quem passa: sem login -> entrar; logado sem CNPJ aprovado -> vincular.
+// Sem banco do portal configurado, continua a demonstração.
+function Porteiro() {
+  const { configurado, carregando, session, aprovados } = useAuthPortal();
+  const { escuro } = useTema();
+  const nav = useNavigate();
+  const pathname = useRouterState().location.pathname.replace(/\/$/, "");
+  const aberta = TELAS_ABERTAS.includes(pathname);
+
+  const destino = !configurado || carregando ? null : !session ? "/portal/entrar" : aprovados.length === 0 ? "/portal/vincular" : null;
+
+  useEffect(() => {
+    if (destino && pathname !== destino && !(destino === "/portal/vincular" && pathname === "/portal/entrar")) nav({ to: destino });
+  }, [destino, pathname, nav]);
+
+  if (configurado && carregando) return <div className="min-h-[100dvh]" />;
+  if (configurado && destino && !aberta) return null; // evita piscar conteúdo antes do redirecionamento
+
+  if (aberta) {
+    return (
+      <div className={cn("min-h-[100dvh] bg-gray-50", escuro ? "painel-dark dark" : "bg-[#f6f8f6] text-gray-900")}>
+        <Outlet />
+      </div>
+    );
+  }
+  return (
+    <PortalShell>
+      <Outlet />
+    </PortalShell>
   );
 }

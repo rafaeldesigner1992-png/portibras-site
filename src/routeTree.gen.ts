@@ -17,8 +17,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PainelIndexRouteImport } from './routes/painel/index'
 import { Route as PortalVistoriasRouteImport } from './routes/portal/vistorias'
+import { Route as PortalVincularRouteImport } from './routes/portal/vincular'
 import { Route as PortalServicosRouteImport } from './routes/portal/servicos'
 import { Route as PortalFinanceiroRouteImport } from './routes/portal/financeiro'
+import { Route as PortalEntrarRouteImport } from './routes/portal/entrar'
 import { Route as PortalDocumentosRouteImport } from './routes/portal/documentos'
 import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
 import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
@@ -78,6 +80,11 @@ const PortalVistoriasRoute = PortalVistoriasRouteImport.update({
   path: '/vistorias',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalVincularRoute = PortalVincularRouteImport.update({
+  id: '/vincular',
+  path: '/vincular',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalServicosRoute = PortalServicosRouteImport.update({
   id: '/servicos',
   path: '/servicos',
@@ -86,6 +93,11 @@ const PortalServicosRoute = PortalServicosRouteImport.update({
 const PortalFinanceiroRoute = PortalFinanceiroRouteImport.update({
   id: '/financeiro',
   path: '/financeiro',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalEntrarRoute = PortalEntrarRouteImport.update({
+  id: '/entrar',
+  path: '/entrar',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalDocumentosRoute = PortalDocumentosRouteImport.update({
@@ -202,8 +214,10 @@ export interface FileRoutesByFullPath {
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
   '/portal/documentos': typeof PortalDocumentosRoute
+  '/portal/entrar': typeof PortalEntrarRoute
   '/portal/financeiro': typeof PortalFinanceiroRoute
   '/portal/servicos': typeof PortalServicosRoute
+  '/portal/vincular': typeof PortalVincularRoute
   '/portal/vistorias': typeof PortalVistoriasRoute
   '/painel/': typeof PainelIndexRoute
   '/portal/': typeof PortalIndexRoute
@@ -230,8 +244,10 @@ export interface FileRoutesByTo {
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
   '/portal/documentos': typeof PortalDocumentosRoute
+  '/portal/entrar': typeof PortalEntrarRoute
   '/portal/financeiro': typeof PortalFinanceiroRoute
   '/portal/servicos': typeof PortalServicosRoute
+  '/portal/vincular': typeof PortalVincularRoute
   '/portal/vistorias': typeof PortalVistoriasRoute
   '/painel': typeof PainelIndexRoute
   '/portal': typeof PortalIndexRoute
@@ -261,8 +277,10 @@ export interface FileRoutesById {
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
   '/portal/documentos': typeof PortalDocumentosRoute
+  '/portal/entrar': typeof PortalEntrarRoute
   '/portal/financeiro': typeof PortalFinanceiroRoute
   '/portal/servicos': typeof PortalServicosRoute
+  '/portal/vincular': typeof PortalVincularRoute
   '/portal/vistorias': typeof PortalVistoriasRoute
   '/painel/': typeof PainelIndexRoute
   '/portal/': typeof PortalIndexRoute
@@ -293,8 +311,10 @@ export interface FileRouteTypes {
     | '/portal/agendamentos'
     | '/portal/chamados'
     | '/portal/documentos'
+    | '/portal/entrar'
     | '/portal/financeiro'
     | '/portal/servicos'
+    | '/portal/vincular'
     | '/portal/vistorias'
     | '/painel/'
     | '/portal/'
@@ -321,8 +341,10 @@ export interface FileRouteTypes {
     | '/portal/agendamentos'
     | '/portal/chamados'
     | '/portal/documentos'
+    | '/portal/entrar'
     | '/portal/financeiro'
     | '/portal/servicos'
+    | '/portal/vincular'
     | '/portal/vistorias'
     | '/painel'
     | '/portal'
@@ -351,8 +373,10 @@ export interface FileRouteTypes {
     | '/portal/agendamentos'
     | '/portal/chamados'
     | '/portal/documentos'
+    | '/portal/entrar'
     | '/portal/financeiro'
     | '/portal/servicos'
+    | '/portal/vincular'
     | '/portal/vistorias'
     | '/painel/'
     | '/portal/'
@@ -425,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalVistoriasRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/vincular': {
+      id: '/portal/vincular'
+      path: '/vincular'
+      fullPath: '/portal/vincular'
+      preLoaderRoute: typeof PortalVincularRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/servicos': {
       id: '/portal/servicos'
       path: '/servicos'
@@ -437,6 +468,13 @@ declare module '@tanstack/react-router' {
       path: '/financeiro'
       fullPath: '/portal/financeiro'
       preLoaderRoute: typeof PortalFinanceiroRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/entrar': {
+      id: '/portal/entrar'
+      path: '/entrar'
+      fullPath: '/portal/entrar'
+      preLoaderRoute: typeof PortalEntrarRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/documentos': {
@@ -613,8 +651,10 @@ interface PortalRouteChildren {
   PortalAgendamentosRoute: typeof PortalAgendamentosRoute
   PortalChamadosRoute: typeof PortalChamadosRoute
   PortalDocumentosRoute: typeof PortalDocumentosRoute
+  PortalEntrarRoute: typeof PortalEntrarRoute
   PortalFinanceiroRoute: typeof PortalFinanceiroRoute
   PortalServicosRoute: typeof PortalServicosRoute
+  PortalVincularRoute: typeof PortalVincularRoute
   PortalVistoriasRoute: typeof PortalVistoriasRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
@@ -623,8 +663,10 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalAgendamentosRoute: PortalAgendamentosRoute,
   PortalChamadosRoute: PortalChamadosRoute,
   PortalDocumentosRoute: PortalDocumentosRoute,
+  PortalEntrarRoute: PortalEntrarRoute,
   PortalFinanceiroRoute: PortalFinanceiroRoute,
   PortalServicosRoute: PortalServicosRoute,
+  PortalVincularRoute: PortalVincularRoute,
   PortalVistoriasRoute: PortalVistoriasRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
