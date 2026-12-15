@@ -32,7 +32,7 @@ export const PERFIS: Record<Perfil, { label: string; cor: string }> = {
 
 export const ACESSO_POR_PERFIL: Record<Perfil, string[]> = {
   // Admin: acesso total a todos os módulos
-  admin: ["dashboard", "crm", "contratos", "orcamentos", "pessoas", "logistica", "financeiro", "organograma", "hunter", "marketing"],
+  admin: ["dashboard", "crm", "contratos", "orcamentos", "pessoas", "logistica", "financeiro", "organograma", "hunter", "marketing", "portal"],
   // Vendedor: área comercial completa + dashboard; sem financeiro, pessoas ou organograma
   vendedor: ["dashboard", "crm", "contratos", "orcamentos", "hunter", "marketing"],
   // Técnico: logística (agenda de campo) + contratos/OS para saber escopo do serviço

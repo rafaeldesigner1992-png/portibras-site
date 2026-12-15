@@ -25,6 +25,7 @@ import { Route as PortalDocumentosRouteImport } from './routes/portal/documentos
 import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
 import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
 import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
+import { Route as PainelPortalRouteImport } from './routes/painel/portal'
 import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
 import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
 import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
@@ -120,6 +121,11 @@ const PainelScriptVendasRoute = PainelScriptVendasRouteImport.update({
   path: '/script-vendas',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelPortalRoute = PainelPortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelPessoasRoute = PainelPessoasRouteImport.update({
   id: '/pessoas',
   path: '/pessoas',
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/portal': typeof PainelPortalRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByTo {
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/portal': typeof PainelPortalRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
@@ -273,6 +281,7 @@ export interface FileRoutesById {
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/portal': typeof PainelPortalRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/pessoas'
+    | '/painel/portal'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
@@ -337,6 +347,7 @@ export interface FileRouteTypes {
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/pessoas'
+    | '/painel/portal'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
@@ -369,6 +380,7 @@ export interface FileRouteTypes {
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/pessoas'
+    | '/painel/portal'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
@@ -505,6 +517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelScriptVendasRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/portal': {
+      id: '/painel/portal'
+      path: '/portal'
+      fullPath: '/painel/portal'
+      preLoaderRoute: typeof PainelPortalRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/pessoas': {
       id: '/painel/pessoas'
       path: '/pessoas'
@@ -620,6 +639,7 @@ interface PainelRouteChildren {
   PainelOrcamentosRoute: typeof PainelOrcamentosRoute
   PainelOrganogramaRoute: typeof PainelOrganogramaRoute
   PainelPessoasRoute: typeof PainelPessoasRoute
+  PainelPortalRoute: typeof PainelPortalRoute
   PainelScriptVendasRoute: typeof PainelScriptVendasRoute
   PainelIndexRoute: typeof PainelIndexRoute
   PainelAuthContaAzulRoute: typeof PainelAuthContaAzulRoute
@@ -639,6 +659,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelOrcamentosRoute: PainelOrcamentosRoute,
   PainelOrganogramaRoute: PainelOrganogramaRoute,
   PainelPessoasRoute: PainelPessoasRoute,
+  PainelPortalRoute: PainelPortalRoute,
   PainelScriptVendasRoute: PainelScriptVendasRoute,
   PainelIndexRoute: PainelIndexRoute,
   PainelAuthContaAzulRoute: PainelAuthContaAzulRoute,

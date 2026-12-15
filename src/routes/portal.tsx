@@ -4,6 +4,7 @@ import { PortalShell } from "@/components/portal/PortalShell";
 import { TemaProvider, useTema } from "@/portal/tema";
 import { AuthPortalProvider, useAuthPortal } from "@/portal/auth";
 import { cn } from "@/lib/utils";
+import { portal } from "@/lib/portalClient";
 
 export const Route = createFileRoute("/portal")({
   component: PortalLayout,
@@ -51,6 +52,13 @@ function Porteiro() {
   const nav = useNavigate();
   const pathname = useRouterState().location.pathname.replace(/\/$/, "");
   const aberta = TELAS_ABERTAS.includes(pathname);
+
+  // Registra o uso (métrica de clientes ativos): uma linha por tela aberta, só com CNPJ já aprovado
+  const cnpjAtivo = aprovados[0]?.cnpj;
+  useEffect(() => {
+    if (!portal || !session || !cnpjAtivo || aberta) return;
+    void portal.rpc("registrar_acesso", { p_cnpj: cnpjAtivo, p_acao: pathname || "/portal" });
+  }, [session, cnpjAtivo, pathname, aberta]);
 
   const destino = !configurado || carregando ? null : !session ? "/portal/entrar" : aprovados.length === 0 ? "/portal/vincular" : null;
 
