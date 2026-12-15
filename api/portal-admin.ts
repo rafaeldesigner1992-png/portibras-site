@@ -33,6 +33,48 @@ async function lerBaseClientes(token: string): Promise<ClienteBase[]> {
 }
 const separar = (v: string | null) => (v ?? "").split(/[;,\s]+/).map((s) => s.trim()).filter(Boolean);
 
+
+// ── Aplica uma alteração aprovada na Base de Clientes (Supabase), com o token do próprio admin ──
+type Alteracao = { id: string; cnpj: string; tipo: string; valor: string; detalhe: string | null };
+const soDigitos = (v: string | null) => (v ?? "").replace(/\D/g, "");
+const fmtTel = (d: string) => {
+  const n = d.replace(/^55(?=\d{10,11}$)/, "");
+  return n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}` : n.length === 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : d;
+};
+
+async function aplicarNaBase(token: string, a: Alteracao): Promise<string | null> {
+  const h = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/clientes?select=id,cnpj,email,telefone,whatsapp,sindico,observacoes&limit=5000`, { headers: h });
+  if (!r.ok) return "Base de Clientes indisponível";
+  const todos = (await r.json()) as { id: string | number; cnpj: string | null; email: string | null; telefone: string | null; whatsapp: string | null; sindico: string | null; observacoes: string | null }[];
+  const achados = todos.filter((c) => soDigitos(c.cnpj) === a.cnpj);
+  if (achados.length === 0) return "Nenhum cliente com esse CNPJ na Base de Clientes";
+  if (achados.length > 1) return "Há mais de um cadastro com esse CNPJ na Base de Clientes. Una os duplicados antes de aprovar";
+  const c = achados[0];
+  const data = new Date().toLocaleDateString("pt-BR");
+  const patch: Record<string, string> = {};
+  if (a.tipo === "email") {
+    const atuais = (c.email ?? "").split(/[;,\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (!atuais.includes(a.valor)) patch.email = [...atuais, a.valor].join("; ");
+  } else if (a.tipo === "telefone") {
+    const tel = fmtTel(a.valor);
+    const ja = [c.telefone, c.whatsapp].some((t) => soDigitos(t).includes(a.valor.replace(/^55/, "")));
+    if (!ja) {
+      if (!c.telefone) patch.telefone = tel;
+      else if (!c.whatsapp) patch.whatsapp = tel;
+      else patch.telefone = `${c.telefone} / ${tel}`;
+    }
+  } else if (a.tipo === "sindico") {
+    patch.sindico = a.valor;
+    const antes = c.sindico ? ` (antes: ${c.sindico})` : "";
+    const contato = a.detalhe ? ` Contato: ${a.detalhe}.` : "";
+    patch.observacoes = `${c.observacoes ? c.observacoes + "\n" : ""}[Portal ${data}] Síndico alterado pelo cliente para ${a.valor}${antes}.${contato}`;
+  }
+  if (Object.keys(patch).length === 0) return null; // já constava; só marca como aprovado
+  const u = await fetch(`${SUPABASE_URL}/rest/v1/clientes?id=eq.${encodeURIComponent(String(c.id))}`, { method: "PATCH", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  return u.ok ? null : "A Base de Clientes recusou a gravação (verifique a permissão do seu usuário)";
+}
+
 async function identificarAdmin(token: string): Promise<{ id: string; email: string } | null> {
   const h = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
   const u = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: h });
@@ -88,6 +130,20 @@ export default async function handler(req: Req, res: Res) {
         if (!UUID.test(id)) return res.status(400).json({ erro: "dados inválidos" });
         await sql`select public.ponte_revogar_vinculo(${id}::uuid, ${por})`;
         return res.status(200).json({ ok: true });
+      }
+      case "alteracoes":
+        return res.status(200).json({ dados: await sql`select * from public.ponte_listar_alteracoes()` });
+      case "decidir_alteracao": {
+        const id = texto(body.id, 40);
+        if (!UUID.test(id) || typeof body.aprovar !== "boolean") return res.status(400).json({ erro: "dados inválidos" });
+        if (body.aprovar) {
+          const pedido = (await sql`select * from public.ponte_obter_alteracao(${id}::uuid)`)[0] as Alteracao | undefined;
+          if (!pedido) return res.status(409).json({ erro: "Pedido não está mais pendente" });
+          const falha = await aplicarNaBase(token, pedido);
+          if (falha) return res.status(422).json({ erro: falha });
+        }
+        const ok = (await sql`select public.ponte_decidir_alteracao(${id}::uuid, ${body.aprovar}::boolean, ${por}) as r`)[0]?.r;
+        return ok ? res.status(200).json({ ok: true }) : res.status(409).json({ erro: "Pedido não está mais pendente" });
       }
       case "clientes":
         return res.status(200).json({ dados: await sql`select * from public.ponte_clientes()` });

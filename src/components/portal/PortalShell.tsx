@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Home, Wrench, ClipboardCheck, CalendarDays, LifeBuoy, FolderOpen, Receipt, MessageCircle, FlaskConical,
+  Home, Wrench, ClipboardCheck, CalendarDays, LifeBuoy, FolderOpen, Receipt, MessageCircle, FlaskConical, UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WHATSAPP_PORTIBRAS } from "@/portal/dados";
@@ -17,6 +17,7 @@ export const ITENS = [
   { href: "/portal/chamados", label: "Chamados", icon: LifeBuoy },
   { href: "/portal/documentos", label: "Documentos", icon: FolderOpen },
   { href: "/portal/financeiro", label: "Financeiro", icon: Receipt },
+  { href: "/portal/dados", label: "Meus dados", icon: UserCog },
 ] as const;
 
 export function PortalShell({ children }: { children: React.ReactNode }) {

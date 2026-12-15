@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck, Building2, CheckCircle2, Clock, Globe, Loader2, MessageSquare,
-  RefreshCw, ShieldAlert, ShieldCheck, Users, XCircle, Activity, Plus, Mail,
+  RefreshCw, ShieldAlert, ShieldCheck, Users, XCircle, Activity, Plus, Mail, UserCog,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ type VinculoRow = {
 type Resumo = {
   clientes: number; vinculos_pendentes: number; vinculos_aprovados: number; vinculos_recusados: number;
   cnpjs_com_acesso: number; usuarios: number; ativos_30d: number; ativos_7d: number; acessos_7d: number;
-  conversas_aguardando: number; conversas_abertas: number;
+  conversas_aguardando: number; conversas_abertas: number; alteracoes_pendentes?: number;
 };
 type ClienteRow = {
   cnpj: string; nome: string; ativo: boolean; usuarios: number; ultimo_acesso: string | null;
@@ -67,7 +67,7 @@ async function ponte(acao: string, extra: Record<string, unknown> = {}): Promise
 
 // ─── Página ──────────────────────────────────────────────────────────────────
 type Estado = "carregando" | "sem_ponte" | "sem_permissao" | "erro" | "ok";
-type Aba = "vinculos" | "clientes" | "atividade" | "conversas";
+type Aba = "vinculos" | "alteracoes" | "clientes" | "atividade" | "conversas";
 
 function PortalGestaoPage() {
   const [estado, setEstado] = useState<Estado>("carregando");
@@ -153,6 +153,7 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
 
   const abas: { id: Aba; label: string; icon: typeof Users; badge?: number }[] = [
     { id: "vinculos", label: "Vínculos", icon: ShieldCheck, badge: resumo?.vinculos_pendentes },
+    { id: "alteracoes", label: "Alterações de dados", icon: UserCog, badge: resumo?.alteracoes_pendentes },
     { id: "clientes", label: "Clientes", icon: Building2 },
     { id: "atividade", label: "Atividade", icon: Activity },
     { id: "conversas", label: "Conversas", icon: MessageSquare, badge: resumo?.conversas_aguardando },
@@ -203,6 +204,7 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
       </div>
 
       {aba === "vinculos" && <AbaVinculos key={versao} onMudou={carregarResumo} />}
+      {aba === "alteracoes" && <AbaAlteracoes onMudou={carregarResumo} />}
       {aba === "clientes" && <AbaClientes key={versao} />}
       {aba === "atividade" && <AbaAtividade />}
       {aba === "conversas" && <AbaConversas />}
@@ -245,6 +247,89 @@ function Topo({ carregando, onRecarregar, children }: { carregando: boolean; onR
         <RefreshCw className={cn("h-3.5 w-3.5", carregando && "animate-spin")} /> Atualizar
       </button>
     </div>
+  );
+}
+
+// ─── Alterações de dados pedidas pelo cliente ───────────────────────────────
+type AlteracaoRow = {
+  id: string; cnpj: string; cliente_nome: string | null; tipo: "email" | "telefone" | "sindico"; valor: string;
+  detalhe: string | null; status: "pendente" | "aprovado" | "recusado"; email_login: string | null; criado_em: string; decidido_em: string | null;
+};
+const ROTULO_TIPO = { email: "Adicionar e-mail", telefone: "Adicionar telefone", sindico: "Trocar síndico" } as const;
+const fmtTelBR = (d: string) => {
+  const n = d.replace(/^55(?=\d{10,11}$)/, "");
+  return n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}` : n.length === 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : d;
+};
+
+function AbaAlteracoes({ onMudou }: { onMudou: () => void }) {
+  const [filtro, setFiltro] = useState<"pendente" | "todos">("pendente");
+  const buscar = useCallback(() => ponte("alteracoes"), []);
+  const { dados, carregando, erro, recarregar } = useLista<AlteracaoRow>(buscar);
+  const [agindo, setAgindo] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const lista = useMemo(() => dados.filter((a) => filtro === "todos" || a.status === "pendente"), [dados, filtro]);
+
+  async function decidir(a: AlteracaoRow, aprovar: boolean) {
+    const o = a.tipo === "telefone" ? fmtTelBR(a.valor) : a.valor;
+    const txt = aprovar
+      ? `Aprovar e gravar na Base de Clientes?\n\n${ROTULO_TIPO[a.tipo]}: ${o}\nCliente: ${a.cliente_nome ?? fmtCnpj(a.cnpj)}`
+      : `Recusar este pedido?\n\n${ROTULO_TIPO[a.tipo]}: ${o}`;
+    if (!window.confirm(txt)) return;
+    setAgindo(a.id); setAviso(null);
+    const { error } = await ponte("decidir_alteracao", { id: a.id, aprovar });
+    setAgindo(null);
+    if (error) setAviso(`Não foi possível ${aprovar ? "aprovar" : "recusar"}: ${msgErro(error)}`);
+    await recarregar(); onMudou();
+  }
+
+  return (
+    <>
+      <Topo carregando={carregando} onRecarregar={() => { void recarregar(); onMudou(); }}>
+        {(["pendente", "todos"] as const).map((f) => (
+          <button key={f} onClick={() => setFiltro(f)}
+            className={cn("rounded-full px-3 py-1 text-xs font-semibold",
+              filtro === f ? "bg-gray-900 text-white" : "bg-white border border-gray-100 text-gray-600 hover:bg-gray-50")}>
+            {f === "pendente" ? `Pendentes (${dados.filter((a) => a.status === "pendente").length})` : "Todos"}
+          </button>
+        ))}
+      </Topo>
+      <p className="mb-3 text-xs text-gray-500">Ao aprovar, a alteração é gravada na Base de Clientes do sistema e o contato passa a valer também para o acesso ao portal.</p>
+      {erro && <p className="mb-3 text-sm text-red-600">{erro}</p>}
+      {aviso && <p className="mb-3 text-sm text-red-600">{aviso}</p>}
+      {!carregando && lista.length === 0 && (
+        <p className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-gray-500">Nenhum pedido de alteração.</p>
+      )}
+      <div className="space-y-3">
+        {lista.map((a) => (
+          <div key={a.id} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-gray-900">{a.cliente_nome ?? "Cliente"}</span>
+                  <span className="font-mono text-xs text-gray-500">{fmtCnpj(a.cnpj)}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold capitalize", STATUS_COR[a.status])}>{a.status}</span>
+                </div>
+                <p className="mt-1.5 text-sm text-gray-900"><b>{ROTULO_TIPO[a.tipo]}:</b> {a.tipo === "telefone" ? fmtTelBR(a.valor) : a.valor}</p>
+                {a.detalhe && <p className="text-sm text-gray-600">Contato do síndico: {a.detalhe}</p>}
+                <p className="mt-1 text-xs text-gray-500">Pedido por {a.email_login ?? "—"} em {fmtData(a.criado_em)}{a.decidido_em && ` · decidido em ${fmtData(a.decidido_em)}`}</p>
+              </div>
+              {a.status === "pendente" && (
+                <div className="flex gap-2">
+                  <button disabled={agindo === a.id} onClick={() => decidir(a, true)}
+                    className="flex items-center gap-1.5 rounded-xl bg-[#1a6b2f] px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-60">
+                    <CheckCircle2 className="h-4 w-4" /> Aprovar
+                  </button>
+                  <button disabled={agindo === a.id} onClick={() => decidir(a, false)}
+                    className="flex items-center gap-1.5 rounded-xl border border-red-200 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-60">
+                    <XCircle className="h-4 w-4" /> Recusar
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
