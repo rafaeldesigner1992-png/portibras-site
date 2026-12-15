@@ -76,7 +76,7 @@ function Conversas() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto pb-28 md:pb-20">
+          <div className="min-h-0 flex-1 overflow-y-auto pb-36 md:pb-20">
             {carregando && <p className="flex items-center justify-center gap-2 py-8 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando…</p>}
 
             {!carregando && lista.length === 0 && (
@@ -119,7 +119,7 @@ function Conversas() {
           </div>
 
           {/* Botão + (vidro escuro) */}
-          <div className="fixed bottom-24 right-4 z-30 md:absolute md:bottom-5 md:right-5">
+          <div className="fixed bottom-28 right-4 z-30 md:absolute md:bottom-5 md:right-5">
             {menu && (
               <>
                 <div className="fixed inset-0" onClick={() => setMenu(false)} />
