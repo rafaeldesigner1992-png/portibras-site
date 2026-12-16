@@ -388,6 +388,18 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
     try {
       const endereco = [cliente.endereco, cliente.bairro, cliente.cidade && cliente.uf ? `${cliente.cidade} - ${cliente.uf}` : cliente.cidade, cliente.cep].filter(Boolean).join(", ");
 
+      // Um cliente = um card em aberto: se já existe, abre o existente em vez de criar outro
+      const cnpjLimpo = cliente.cnpj?.replace(/\D/g, "") || "";
+      const { data: existentes } = cnpjLimpo
+        ? await supabase.from("crm_leads").select("*").eq("cnpj", cnpjLimpo)
+        : await supabase.from("crm_leads").select("*").ilike("empresa", cliente.nome);
+      const aberto = ((existentes ?? []) as { id: string; etapa: string; arquivado?: boolean | null }[])
+        .find((l) => !l.arquivado && l.etapa !== "fechado" && l.etapa !== "perdido");
+      if (aberto) {
+        navigate({ to: "/painel/crm", search: { lead: aberto.id } as never });
+        return;
+      }
+
       // Primeiro insert sem cliente_id (caso a coluna ainda não exista no banco)
       const { data: novoLead, error } = await supabase.from("crm_leads").insert({
         nome: cliente.sindico || cliente.nome,

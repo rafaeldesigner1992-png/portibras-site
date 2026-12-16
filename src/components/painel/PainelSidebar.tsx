@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   Settings,
   Globe,
+  Workflow,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,6 +36,7 @@ const MENU = [
   { modulo: "crm",         label: "CRM Comercial",    href: "/painel/crm",           icon: Users },
   { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },
   { modulo: "crm",         label: "Clientes",          href: "/painel/clientes",      icon: Building2 },
+  { modulo: "crm",         label: "Fluxo dos Cards",   href: "/painel/fluxo",         icon: Workflow },
   { modulo: "contratos",   label: "Contratos",         href: "/painel/contratos",     icon: FileText },
   { modulo: "orcamentos",  label: "Orçamentos",        href: "/painel/orcamentos",    icon: Calculator },
   { modulo: "logistica",   label: "Logística",         href: "/painel/logistica",     icon: Package },

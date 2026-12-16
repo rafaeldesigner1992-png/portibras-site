@@ -23,6 +23,21 @@ export const ITENS = [
   { href: "/portal/dados", label: "Meus dados", icon: UserCog },
 ] as const;
 
+// Item da barra inferior: círculo escuro; o ativo abre em pílula com o círculo verde e o nome (com movimento).
+function ItemNav({ ativo, icone: Icone, rotulo, to, onClick, busca, badge = 0 }: { ativo: boolean; icone: typeof Wrench; rotulo: string; to?: string; onClick?: () => void; busca?: boolean; badge?: number }) {
+  const conteudo = (
+    <span className={cn("relative flex h-12 items-center rounded-full bg-[#1c1d1e] transition-all duration-300 ease-out active:scale-95", ativo ? "gap-2 pr-5" : "w-12 justify-center")}>
+      <span className={cn("flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full transition-colors duration-300", ativo ? "bg-[#5eea8a] text-[#06210f]" : "text-white/55")}>
+        <Icone className="h-[22px] w-[22px]" />
+      </span>
+      <span className={cn("overflow-hidden whitespace-nowrap text-sm font-semibold text-white transition-all duration-300 ease-out", ativo ? "max-w-[6.5rem] opacity-100" : "max-w-0 opacity-0")}>{rotulo}</span>
+      {badge > 0 && !ativo && <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-[#0b0c0c]">{badge > 9 ? "9+" : badge}</span>}
+    </span>
+  );
+  if (to) return <Link to={to} search={busca ? ({ c: undefined } as never) : undefined} aria-label={rotulo} aria-current={ativo ? "page" : undefined}>{conteudo}</Link>;
+  return <button type="button" onClick={onClick} aria-label={rotulo} aria-expanded={ativo}>{conteudo}</button>;
+}
+
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { escuro } = useTema();
   const dados = usePortalDados();
@@ -119,19 +134,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       )}
       {/* Faixa sólida: nada do conteúdo aparece atrás ou em volta da barra */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-[#f6f8f6] via-[#f6f8f6]/85 to-transparent px-4 pt-10 dark:from-[#050806] dark:via-[#050806]/85 md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
-        <nav className="glass glass-nav pointer-events-auto relative mx-auto flex h-16 max-w-xs items-center justify-between rounded-full px-7">
-          <Link to="/portal/servicos" className={cn("flex flex-col items-center gap-0.5 text-[10px] font-semibold", noServicos ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
-            <Wrench className="h-[22px] w-[22px]" /> Serviços
-          </Link>
-          <Link to="/portal/conversas" search={{ c: undefined }} aria-label="Conversas"
-            className={cn("absolute left-1/2 top-0 flex h-[4.25rem] w-[4.25rem] -translate-x-1/2 -translate-y-1/3 items-center justify-center rounded-full bg-gradient-to-br from-[#2fb85f] to-[#1a6b2f] text-white shadow-lg shadow-[#1a6b2f]/40 ring-4 ring-[#f6f8f6] transition active:scale-95 dark:ring-[#050806]")}>
-            <MessagesSquare className="h-7 w-7" />
-            {naoLidas > 0 && <span className="absolute -right-0.5 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-[#f6f8f6] dark:ring-[#050806]">{naoLidas > 9 ? "9+" : naoLidas}</span>}
-          </Link>
-          <button type="button" onClick={() => setMais((v) => !v)} aria-expanded={mais}
-            className={cn("flex flex-col items-center gap-0.5 text-[10px] font-semibold", mais ? "text-[#1a6b2f] dark:text-[#5eea8a]" : "text-gray-500")}>
-            <LayoutGrid className="h-[22px] w-[22px]" /> Menu
-          </button>
+        <nav className="pointer-events-auto mx-auto flex w-fit items-center gap-1.5 rounded-full border border-white/10 bg-[#0b0c0c]/95 p-1.5 shadow-2xl shadow-black/30 backdrop-blur-xl">
+          <ItemNav ativo={!mais && noServicos} icone={Wrench} rotulo="Serviços" to="/portal/servicos" />
+          <ItemNav ativo={!mais && pathname.startsWith("/portal/conversas")} icone={MessagesSquare} rotulo="Conversas" to="/portal/conversas" busca badge={naoLidas} />
+          <ItemNav ativo={mais} icone={LayoutGrid} rotulo="Menu" onClick={() => setMais((v) => !v)} />
         </nav>
       </div>
 

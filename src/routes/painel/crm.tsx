@@ -1,3 +1,4 @@
+import { chaveCliente } from "@/lib/fluxoCards";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
@@ -3543,15 +3544,33 @@ function AbaRenovacoes() {
   async function carregar() {
     setCarregando(true);
     const { data } = await supabase.from("crm_renovacoes").select("*").order("vence_em", { ascending: true });
-    if (data) setRenovacoes(data as Renovacao[]);
+    if (data) setRenovacoes((data as (Renovacao & { arquivado?: boolean | null })[]).filter((r) => !r.arquivado));
     setCarregando(false);
   }
 
   useEffect(() => { carregar(); }, []);
 
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  // Renovado = o MESMO card volta ao CRM (negociação, ciclo + 1). Não cria card novo.
+  async function reabrirCard(pedidoId: string | null) {
+    if (!pedidoId) return;
+    const { data: ped } = await supabase.from("logistica_pedidos").select("crm_lead_id").eq("id", pedidoId).maybeSingle();
+    if (!ped?.crm_lead_id) return;
+    const { data: lead } = await supabase.from("crm_leads").select("*").eq("id", ped.crm_lead_id).maybeSingle();
+    if (!lead || lead.etapa !== "fechado" || !("ciclo" in lead)) return;
+    const novo = (lead.ciclo ?? 1) + 1;
+    const nota = `[Renovação ${new Date().toLocaleDateString("pt-BR")}] Card reaberto: ciclo ${novo}.`;
+    const { error } = await supabase.from("crm_leads").update({
+      etapa: "negociacao", ciclo: novo, data_fechamento: null, observacoes: lead.observacoes ? `${lead.observacoes}\n${nota}` : nota,
+    }).eq("id", lead.id);
+    if (!error) setAviso(`O card de ${lead.empresa || lead.nome} voltou ao CRM em Negociação (ciclo ${novo}).`);
+  }
+
   async function atualizarStatus(id: string, status: string) {
     setSalvando(id);
     await supabase.from("crm_renovacoes").update({ status }).eq("id", id);
+    if (status === "renovado") await reabrirCard(renovacoes.find(r => r.id === id)?.pedido_id ?? null);
     setRenovacoes(rs => rs.map(r => r.id === id ? { ...r, status } : r));
     setSalvando(null);
   }
@@ -3566,6 +3585,7 @@ function AbaRenovacoes() {
 
   return (
     <div className="flex flex-col gap-4">
+      {aviso && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{aviso}</p>}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Renovações de Garantia</h1>
@@ -3712,7 +3732,7 @@ function CrmPage() {
   const [modalImport, setModalImport] = useState(false);
   const [importRows, setImportRows] = useState<Record<string, string>[]>([]);
   const [importando, setImportando] = useState(false);
-  const [importResult, setImportResult] = useState<{ok: number; erros: number} | null>(null);
+  const [importResult, setImportResult] = useState<{ok: number; erros: number; repetidos?: number} | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
   function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -3741,9 +3761,14 @@ function CrmPage() {
   async function confirmarImport() {
     setImportando(true);
     let ok = 0; let erros = 0;
+    const abertos = new Set(leads.filter((l) => l.etapa !== "fechado" && l.etapa !== "perdido").map((l) => chaveCliente(l)).filter(Boolean));
+    let repetidos = 0;
     for (const r of importRows) {
       try {
         const nome = r["nome"] || r["title"] || r["empresa"] || "Lead importado";
+        const chave = chaveCliente({ cnpj: r["cnpj"], empresa: r["empresa"] || r["title"], nome });
+        if (chave && abertos.has(chave)) { repetidos++; continue; }
+        if (chave) abertos.add(chave);
         await supabase.from("crm_leads").insert({
           nome,
           empresa:              r["empresa"]  || r["title"] || "",
@@ -3763,7 +3788,7 @@ function CrmPage() {
         ok++;
       } catch { erros++; }
     }
-    setImportResult({ ok, erros });
+    setImportResult({ ok, erros, repetidos });
     setImportando(false);
     if (ok > 0) carregar();
   }
@@ -4004,12 +4029,13 @@ function CrmPage() {
       }
 
       // 4. Cria card em Logística (evita duplicata: só cria se não existir ainda)
-      const { data: pedidoExistente } = await supabase
+      const cicloLead = (lead as Lead & { ciclo?: number | null }).ciclo ?? 1;
+      const { data: pedidosDoLead } = await supabase
         .from("logistica_pedidos")
-        .select("id")
-        .eq("crm_lead_id", lead.id)
-        .limit(1)
-        .single();
+        .select("*")
+        .eq("crm_lead_id", lead.id);
+      const pedidoExistente = (pedidosDoLead ?? []).find((p: { arquivado?: boolean | null; etapa: string; ciclo?: number | null }) =>
+        !p.arquivado && p.etapa !== "cancelado" && (p.ciclo ?? 1) === cicloLead) as { id: string } | undefined;
 
       if (pedidoExistente?.id) {
         // Já existe — apenas atualiza o estado local e encerra
@@ -4036,6 +4062,7 @@ function CrmPage() {
         parcela_mensal: parcelaFechada,
         etapa: "tratamento",
         tipo_cobranca: "antes",
+        ...(cicloLead > 1 ? { ciclo: cicloLead } : {}),
       });
       if (errLog) throw new Error(`Erro ao criar pedido logístico: ${errLog.message}`);
 
@@ -4174,7 +4201,7 @@ function CrmPage() {
     setCarregando(true);
     const { data } = await supabase.from("crm_leads").select("*").order("criado_em", { ascending: false });
     if (data) {
-      setLeads(data as Lead[]);
+      setLeads((data as (Lead & { arquivado?: boolean | null })[]).filter((l) => !l.arquivado));
       // Busca propostas e orçamentos em paralelo para calcular valores reais
       const [{ data: props }, { data: orcs }] = await Promise.all([
         supabase.from("crm_propostas").select("lead_id, tipo, conteudo, status, enviado_logistica").neq("status", "descontinuado"),
@@ -4390,6 +4417,12 @@ function CrmPage() {
     if (selecionado) {
       await supabase.from("crm_leads").update({ ...payload, cliente_id: clienteId }).eq("id", selecionado.id);
     } else {
+      const chaveNova = chaveCliente(payload);
+      const jaTem = chaveNova ? leads.find((l) => l.etapa !== "fechado" && l.etapa !== "perdido" && chaveCliente(l) === chaveNova) : undefined;
+      if (jaTem) {
+        setToast({ msg: `Já existe um card em aberto para este cliente (${jaTem.empresa || jaTem.nome}). Use o existente para não duplicar.`, tipo: "erro" });
+        return;
+      }
       const { data: novo } = await supabase.from("crm_leads").insert({ ...payload, data_inicio: new Date().toISOString() }).select("id").single();
       if (novo?.id && clienteId) {
         await supabase.from("crm_leads").update({ cliente_id: clienteId }).eq("id", novo.id);
@@ -5804,6 +5837,9 @@ function CrmPage() {
                   <p className="text-xl font-bold text-gray-900 mb-1">
                     {importResult.ok} lead{importResult.ok !== 1 ? "s" : ""} importado{importResult.ok !== 1 ? "s" : ""}
                   </p>
+                  {!!importResult.repetidos && (
+                    <p className="text-sm text-gray-500">{importResult.repetidos} já tinham card em aberto (não repetidos)</p>
+                  )}
                   {importResult.erros > 0 && (
                     <p className="text-sm text-red-500">{importResult.erros} erro{importResult.erros !== 1 ? "s" : ""}</p>
                   )}

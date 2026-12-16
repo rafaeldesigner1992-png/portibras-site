@@ -3838,7 +3838,8 @@ function LogisticaPage() {
                                     const vence = new Date(hoje);
                                     vence.setMonth(vence.getMonth() + 6);
                                     const toDate = (d: Date) => d.toISOString().slice(0, 10);
-                                    await supabase.from("crm_renovacoes").insert({
+                                    const { data: jaTemRen } = await supabase.from("crm_renovacoes").select("id").eq("pedido_id", pedidoAberto.id).limit(1);
+                                    if (!jaTemRen?.length) await supabase.from("crm_renovacoes").insert({
                                       pedido_id: pedidoAberto.id,
                                       cliente_nome: pedidoAberto.cliente_nome ?? null,
                                       cliente_empresa: pedidoAberto.cliente_empresa ?? null,

@@ -35,6 +35,7 @@ import { Route as PainelMetasRouteImport } from './routes/painel/metas'
 import { Route as PainelMarketingRouteImport } from './routes/painel/marketing'
 import { Route as PainelLogisticaRouteImport } from './routes/painel/logistica'
 import { Route as PainelHunterRouteImport } from './routes/painel/hunter'
+import { Route as PainelFluxoRouteImport } from './routes/painel/fluxo'
 import { Route as PainelFinanceiroRouteImport } from './routes/painel/financeiro'
 import { Route as PainelCrmRouteImport } from './routes/painel/crm'
 import { Route as PainelContratosRouteImport } from './routes/painel/contratos'
@@ -172,6 +173,11 @@ const PainelHunterRoute = PainelHunterRouteImport.update({
   path: '/hunter',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelFluxoRoute = PainelFluxoRouteImport.update({
+  id: '/fluxo',
+  path: '/fluxo',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelFinanceiroRoute = PainelFinanceiroRouteImport.update({
   id: '/financeiro',
   path: '/financeiro',
@@ -214,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/painel/contratos': typeof PainelContratosRoute
   '/painel/crm': typeof PainelCrmRoute
   '/painel/financeiro': typeof PainelFinanceiroRoute
+  '/painel/fluxo': typeof PainelFluxoRoute
   '/painel/hunter': typeof PainelHunterRoute
   '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/marketing': typeof PainelMarketingRoute
@@ -246,6 +253,7 @@ export interface FileRoutesByTo {
   '/painel/contratos': typeof PainelContratosRoute
   '/painel/crm': typeof PainelCrmRoute
   '/painel/financeiro': typeof PainelFinanceiroRoute
+  '/painel/fluxo': typeof PainelFluxoRoute
   '/painel/hunter': typeof PainelHunterRoute
   '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/marketing': typeof PainelMarketingRoute
@@ -281,6 +289,7 @@ export interface FileRoutesById {
   '/painel/contratos': typeof PainelContratosRoute
   '/painel/crm': typeof PainelCrmRoute
   '/painel/financeiro': typeof PainelFinanceiroRoute
+  '/painel/fluxo': typeof PainelFluxoRoute
   '/painel/hunter': typeof PainelHunterRoute
   '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/marketing': typeof PainelMarketingRoute
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/painel/contratos'
     | '/painel/crm'
     | '/painel/financeiro'
+    | '/painel/fluxo'
     | '/painel/hunter'
     | '/painel/logistica'
     | '/painel/marketing'
@@ -349,6 +359,7 @@ export interface FileRouteTypes {
     | '/painel/contratos'
     | '/painel/crm'
     | '/painel/financeiro'
+    | '/painel/fluxo'
     | '/painel/hunter'
     | '/painel/logistica'
     | '/painel/marketing'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/painel/contratos'
     | '/painel/crm'
     | '/painel/financeiro'
+    | '/painel/fluxo'
     | '/painel/hunter'
     | '/painel/logistica'
     | '/painel/marketing'
@@ -599,6 +611,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelHunterRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/fluxo': {
+      id: '/painel/fluxo'
+      path: '/fluxo'
+      fullPath: '/painel/fluxo'
+      preLoaderRoute: typeof PainelFluxoRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/financeiro': {
       id: '/painel/financeiro'
       path: '/financeiro'
@@ -650,6 +669,7 @@ interface PainelRouteChildren {
   PainelContratosRoute: typeof PainelContratosRoute
   PainelCrmRoute: typeof PainelCrmRoute
   PainelFinanceiroRoute: typeof PainelFinanceiroRoute
+  PainelFluxoRoute: typeof PainelFluxoRoute
   PainelHunterRoute: typeof PainelHunterRoute
   PainelLogisticaRoute: typeof PainelLogisticaRoute
   PainelMarketingRoute: typeof PainelMarketingRoute
@@ -669,6 +689,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelContratosRoute: PainelContratosRoute,
   PainelCrmRoute: PainelCrmRoute,
   PainelFinanceiroRoute: PainelFinanceiroRoute,
+  PainelFluxoRoute: PainelFluxoRoute,
   PainelHunterRoute: PainelHunterRoute,
   PainelLogisticaRoute: PainelLogisticaRoute,
   PainelMarketingRoute: PainelMarketingRoute,
