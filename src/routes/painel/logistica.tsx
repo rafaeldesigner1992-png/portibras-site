@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
+import { AgenteLogistica } from "@/components/painel/AgenteLogistica";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -944,7 +945,7 @@ function LogisticaPage() {
   // progresso por pedido: { aquisicao: bool, tarefas: bool }
   const [progressoCards, setProgressoCards] = useState<Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }>>({});
   const [pedidoAberto, setPedidoAberto] = useState<PedidoLogistico | null>(null);
-  const [abaPedido, setAbaPedido] = useState<"info" | "aquisicao" | "tarefas" | "custos" | "atendimento">("info");
+  const [abaPedido, setAbaPedido] = useState<"info" | "aquisicao" | "tarefas" | "custos" | "atendimento" | "plano">("info");
 
   // ── Custos do pedido ────────────────────────────────────────────────────────
   const [custosPedido, setCustosPedido] = useState<PedidoCusto[]>([]);
@@ -3507,9 +3508,9 @@ function LogisticaPage() {
 
                   {/* Abas internas */}
                   <div className="flex border-b border-gray-100 shrink-0">
-                    {([{ key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Atendimento" }] as const).map(t => {
+                    {([{ key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Atendimento" }, { key: "plano", label: "Plano ✨" }] as const).map(t => {
                       // Último check desta aba (apenas para info/aquisicao/tarefas)
-                      const ultimoCheck = t.key !== "custos" && t.key !== "atendimento" ? checksAbas
+                      const ultimoCheck = t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" ? checksAbas
                         .filter(c => c.aba === (t.key as "info" | "aquisicao" | "tarefas"))
                         .sort((a, b) => new Date(b.checked_em).getTime() - new Date(a.checked_em).getTime())[0] : undefined;
                       const estaChecked = ultimoCheck?.checked === true;
@@ -3518,7 +3519,7 @@ function LogisticaPage() {
                       return (
                       <div key={t.key} className="flex items-stretch">
                         {/* Botão de check — apenas para abas info/aquisicao/tarefas */}
-                        {t.key !== "custos" && t.key !== "atendimento" && (
+                        {t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" && (
                           <button
                             onClick={e => { e.stopPropagation(); toggleCheckAba(t.key as "info" | "aquisicao" | "tarefas"); }}
                             disabled={!!carregandoEsteCheck}
@@ -3543,7 +3544,7 @@ function LogisticaPage() {
                             </span>
                           </button>
                         )}
-                        {(t.key === "custos" || t.key === "atendimento") && <span className="pl-3" />}
+                        {(t.key === "custos" || t.key === "atendimento" || t.key === "plano") && <span className="pl-3" />}
 
                         {/* Label da aba — abre a aba */}
                         <button
@@ -4249,6 +4250,11 @@ function LogisticaPage() {
                     })()}
 
                     {/* ─ ABA CUSTOS ─ */}
+                    {abaPedido === "plano" && (
+                      <AgenteLogistica pedido={pedidoAberto as unknown as { id: string; cliente_empresa: string | null; cliente_nome: string | null; data_sinal?: string | null; prazo_entrega?: string | null }}
+                        onAplicado={() => { carregarAquisicoes(pedidoAberto.id); carregarTarefas(pedidoAberto.id); }} />
+                    )}
+
                     {abaPedido === "atendimento" && (
                       <AtendimentoCard pedidoId={pedidoAberto.id} cliente={pedidoAberto.cliente_empresa || pedidoAberto.cliente_nome || ""} />
                     )}

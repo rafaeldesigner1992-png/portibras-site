@@ -1,0 +1,268 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bot, CalendarCheck, Check, ChevronDown, FileUp, Loader2, PackageCheck, Paperclip, Sparkles } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import { calcularPlano, fmtBR, horasFmt, textoCliente, type Extracao, type TempoServico } from "@/lib/planoEntrega";
+
+type PedidoMin = { id: string; cliente_empresa: string | null; cliente_nome: string | null; data_sinal?: string | null; prazo_entrega?: string | null };
+type Linha = { id: string; nome: string; quantidade: number; unidade: string | null; status: string; fabrica?: string | null; previsao_entrega?: string | null; comprado_em?: string | null; boleto_url?: string | null; nf_url?: string | null };
+type TempoRow = TempoServico & { id: string; origem: string };
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+const paraBase64 = (f: File) => new Promise<string>((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+  r.onerror = () => no(new Error("leitura"));
+  r.readAsDataURL(f);
+});
+
+// Aba "Plano" do card da logística: o agente lê o orçamento, monta compras, tarefas, prazos e o mapa de entrega.
+export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onAplicado: () => void }) {
+  const [semTabelas, setSemTabelas] = useState(false);
+  const [ext, setExt] = useState<Extracao | null>(null);
+  const [status, setStatus] = useState<"rascunho" | "aprovado" | null>(null);
+  const [tempos, setTempos] = useState<TempoRow[]>([]);
+  const [sinal, setSinal] = useState(pedido.data_sinal ?? "");
+  const [lendo, setLendo] = useState(false);
+  const [aplicando, setAplicando] = useState(false);
+  const [msg, setMsg] = useState<{ t: "ok" | "erro"; s: string } | null>(null);
+  const [compras, setCompras] = useState<Linha[]>([]);
+  const [verTempos, setVerTempos] = useState(false);
+
+  const carregar = useCallback(async () => {
+    const [pl, tm, aq] = await Promise.all([
+      supabase.from("logistica_planos").select("*").eq("pedido_id", pedido.id).maybeSingle(),
+      supabase.from("logistica_tempos_servico").select("*").order("servico"),
+      supabase.from("logistica_aquisicoes").select("*").eq("pedido_id", pedido.id).order("criado_em"),
+    ]);
+    if (pl.error && /logistica_planos|relation|does not exist/i.test(pl.error.message)) { setSemTabelas(true); return; }
+    if (pl.data) { setExt(pl.data.extracao as Extracao); setStatus(pl.data.status); }
+    setTempos((tm.data ?? []) as TempoRow[]);
+    setCompras((aq.data ?? []) as Linha[]);
+  }, [pedido.id]);
+  useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => { setSinal(pedido.data_sinal ?? ""); }, [pedido.data_sinal]);
+
+  const plano = useMemo(() => (ext ? calcularPlano(ext, tempos, sinal || null, hojeISO()) : null), [ext, tempos, sinal]);
+
+  async function lerPdf(file: File) {
+    setMsg(null); setLendo(true);
+    try {
+      if (file.size > 3_000_000) throw new Error("PDF grande demais (limite 3 MB).");
+      const sess = (await supabase.auth.getSession()).data.session;
+      const r = await fetch("/api/agente-logistica", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.access_token ?? ""}` },
+        body: JSON.stringify({ pdf_base64: await paraBase64(file), contexto: pedido.cliente_empresa || pedido.cliente_nome || "" }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 503) throw new Error("O agente ainda não foi ativado: falta cadastrar a chave ANTHROPIC_API_KEY no Vercel.");
+      if (!r.ok || !j.extracao) throw new Error("Não consegui ler este PDF. Tente de novo ou confira o arquivo.");
+      const e = j.extracao as Extracao;
+      const { error } = await supabase.from("logistica_planos").upsert({ pedido_id: pedido.id, status: "rascunho", extracao: e, gerado_em: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+      setExt(e); setStatus("rascunho");
+      setMsg({ t: "ok", s: "Orçamento lido. Revise o plano abaixo e aprove." });
+    } catch (e) { setMsg({ t: "erro", s: (e as Error).message }); }
+    setLendo(false);
+  }
+
+  async function aprovar() {
+    if (!ext || !plano) return;
+    setAplicando(true); setMsg(null);
+    try {
+      const nomeJa = new Set(compras.map((c) => c.nome.trim().toLowerCase()));
+      const novos = ext.materiais.filter((m) => !nomeJa.has(m.descricao.trim().toLowerCase()));
+      if (novos.length) {
+        const { error } = await supabase.from("logistica_aquisicoes").insert(novos.map((m) => ({
+          pedido_id: pedido.id, nome: m.descricao, quantidade: m.quantidade, unidade: m.unidade || "un", custo_unitario: m.custo_unitario ?? null, status: "pendente",
+        })));
+        if (error) throw error;
+      }
+      const { data: tj } = await supabase.from("logistica_tarefas").select("descricao,ordem").eq("pedido_id", pedido.id);
+      const tarefasJa = new Set((tj ?? []).map((t) => String(t.descricao).trim().toLowerCase()));
+      let ordem = (tj ?? []).reduce((m, t) => Math.max(m, Number(t.ordem) || 0), -1) + 1;
+      const tarefas = plano.linhas
+        .map((l) => ({ pedido_id: pedido.id, descricao: `${l.descricao} (${l.quantidade} un · ~${horasFmt(l.minutos)})`, ordem: ordem++ }))
+        .filter((t) => !tarefasJa.has(t.descricao.trim().toLowerCase()));
+      if (tarefas.length) { const { error } = await supabase.from("logistica_tarefas").insert(tarefas); if (error) throw error; }
+      const { error: e1 } = await supabase.from("logistica_pedidos").update({ prazo_entrega: plano.prazoFinal, ...(sinal ? { data_sinal: sinal } : {}) }).eq("id", pedido.id);
+      if (e1) throw e1;
+      const quem = (await supabase.auth.getUser()).data.user?.email ?? "painel";
+      const { error: e2 } = await supabase.from("logistica_planos").upsert({
+        pedido_id: pedido.id, status: "aprovado", extracao: ext, plano, texto_cliente: textoCliente(plano), aprovado_em: new Date().toISOString(), aprovado_por: quem,
+      });
+      if (e2) throw e2;
+      setStatus("aprovado");
+      setMsg({ t: "ok", s: `Plano aprovado: ${novos.length} compra(s) e ${tarefas.length} tarefa(s) lançadas no card. Prazo: ${fmtBR(plano.prazoFinal)}.` });
+      await carregar(); onAplicado();
+    } catch (e) { setMsg({ t: "erro", s: (e as { message?: string }).message ?? "Falha ao lançar o plano." }); }
+    setAplicando(false);
+  }
+
+  async function salvarSinal(v: string) {
+    setSinal(v);
+    await supabase.from("logistica_pedidos").update({ data_sinal: v || null }).eq("id", pedido.id);
+  }
+
+  async function salvarCompra(id: string, campos: Partial<Linha>) {
+    setCompras((cs) => cs.map((c) => (c.id === id ? { ...c, ...campos } : c)));
+    await supabase.from("logistica_aquisicoes").update(campos).eq("id", id);
+  }
+  async function anexar(c: Linha, tipo: "boleto" | "nf", f: File) {
+    const path = `compras/${pedido.id}/${c.id}-${tipo}-${Date.now()}.${f.name.split(".").pop()}`;
+    const { error } = await supabase.storage.from("dts-documentos").upload(path, f, { contentType: f.type, upsert: true });
+    if (error) { setMsg({ t: "erro", s: error.message }); return; }
+    const url = supabase.storage.from("dts-documentos").getPublicUrl(path).data.publicUrl;
+    await salvarCompra(c.id, tipo === "boleto" ? { boleto_url: url } : { nf_url: url });
+  }
+  async function salvarTempo(t: TempoRow, minutos: number) {
+    setTempos((ts) => ts.map((x) => (x.id === t.id ? { ...x, minutos_unidade: minutos, origem: "manual" } : x)));
+    await supabase.from("logistica_tempos_servico").update({ minutos_unidade: minutos, origem: "manual", atualizado_em: new Date().toISOString() }).eq("id", t.id);
+  }
+
+  if (semTabelas) return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+      O agente precisa de uma atualização no banco. Rode o arquivo <strong>20261216_agente_logistica.sql</strong> no SQL Editor do Supabase e recarregue.
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* 1. Orçamento */}
+      <section className="rounded-xl border border-gray-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f]/10 text-[#1a6b2f]"><Bot className="h-5 w-5" /></span>
+            <div>
+              <p className="text-sm font-semibold text-gray-900">Agente de Logística</p>
+              <p className="text-xs text-gray-500">Lê o PDF do orçamento (Conta Azul) e monta compras, tarefas e prazos.</p>
+            </div>
+          </div>
+          <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-semibold text-white hover:bg-[#155a27]", lendo && "pointer-events-none opacity-60")}>
+            {lendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+            {lendo ? "Lendo…" : ext ? "Ler outro PDF" : "Enviar PDF do orçamento"}
+            <input type="file" accept="application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void lerPdf(f); e.target.value = ""; }} />
+          </label>
+        </div>
+        {msg && <p className={cn("mt-3 rounded-lg px-3 py-2 text-sm", msg.t === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>{msg.s}</p>}
+      </section>
+
+      {ext && plano && (
+        <>
+          {/* 2. Mapa de entrega */}
+          <section className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="flex items-center gap-2 text-sm font-semibold text-gray-900"><CalendarCheck className="h-4 w-4 text-[#1a6b2f]" /> Mapa de entrega <span className="text-xs font-normal text-gray-400">(dias úteis)</span></p>
+              <label className="flex items-center gap-2 text-xs text-gray-600">
+                Pagamento do sinal
+                <input type="date" value={sinal} onChange={(e) => void salvarSinal(e.target.value)} className="rounded-lg border border-gray-200 px-2 py-1 text-sm" />
+              </label>
+            </div>
+            {plano.baseEstimada && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Sem data de pagamento do sinal: as datas abaixo usam hoje como base e são só uma estimativa. Informe a data do pagamento para fixar o prazo.</p>}
+            <ol className="space-y-2.5 text-sm">
+              {[
+                ["Liberar a ordem de compra", fmtBR(plano.baseData), "no pagamento do sinal"],
+                ["Materiais chegam", fmtBR(plano.materiaisChegamAte), "15 dias úteis"],
+                ["Conferência (check-in) dos materiais", fmtBR(plano.conferenciaAte), "+1 dia útil"],
+                ["Janela para o serviço", `${fmtBR(plano.janelaInicio)} a ${fmtBR(plano.janelaFim)}`, "5 dias úteis após a conferência"],
+                ["Duração do serviço", `${plano.diasServico} dia(s) · ${horasFmt(plano.minutosTotal)}`, "pelos tempos médios"],
+                ["Prazo final de entrega", fmtBR(plano.prazoFinal), "vai para o prazo do card"],
+              ].map(([t, v, h]) => (
+                <li key={t} className="flex items-baseline justify-between gap-3 border-b border-gray-50 pb-2 last:border-0">
+                  <span className="text-gray-700">{t}<span className="ml-2 text-[11px] text-gray-400">{h}</span></span>
+                  <strong className="whitespace-nowrap tabular-nums text-gray-900">{v}</strong>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* 3. Compras e serviços lidos */}
+          <section className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-gray-200 bg-white p-4">
+              <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900"><PackageCheck className="h-4 w-4 text-[#1a6b2f]" /> Para comprar ({ext.materiais.length})</p>
+              <ul className="space-y-1 text-sm text-gray-700">{ext.materiais.map((m, i) => <li key={i} className="flex justify-between gap-2"><span>{m.descricao}</span><strong className="tabular-nums">{m.quantidade} {m.unidade || "un"}</strong></li>)}</ul>
+            </div>
+            <div className="rounded-xl border border-gray-200 bg-white p-4">
+              <p className="mb-2 text-sm font-semibold text-gray-900">Serviços a executar ({plano.linhas.length})</p>
+              <ul className="space-y-1 text-sm text-gray-700">{plano.linhas.map((l, i) => (
+                <li key={i} className="flex justify-between gap-2"><span>{l.descricao} <span className="text-gray-400">× {l.quantidade}</span>{l.estimado && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800">tempo genérico</span>}</span><strong className="tabular-nums">{horasFmt(l.minutos)}</strong></li>
+              ))}</ul>
+            </div>
+          </section>
+
+          {/* 4. Aprovação */}
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1a6b2f]/30 bg-[#1a6b2f]/5 p-4">
+            <div className="text-sm text-gray-700">
+              <p className="font-semibold text-gray-900">{status === "aprovado" ? "Plano aprovado" : "Aprove para lançar no card"}</p>
+              <p className="text-xs text-gray-500">Cria as compras e tarefas (sem duplicar), define o prazo e prepara o texto simples do cliente.</p>
+            </div>
+            <button onClick={() => void aprovar()} disabled={aplicando} className="inline-flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#155a27] disabled:opacity-60">
+              {aplicando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {status === "aprovado" ? "Reaplicar plano" : "Aprovar e lançar"}
+            </button>
+          </section>
+
+          <section className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900"><Sparkles className="h-4 w-4 text-[#1a6b2f]" /> O que o cliente vai ver</p>
+            <div className="space-y-1.5 text-sm text-gray-700">
+              <p>{textoCliente(plano).materiais}</p><p>{textoCliente(plano).agendamento}</p><p className="text-gray-500">{textoCliente(plano).aviso}</p>
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* 5. Ordem de compra */}
+      {compras.length > 0 && (
+        <section className="rounded-xl border border-gray-200 bg-white p-4">
+          <p className="mb-3 text-sm font-semibold text-gray-900">Ordem de compra</p>
+          <div className="space-y-3">
+            {compras.map((c) => (
+              <div key={c.id} className="rounded-lg border border-gray-100 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-sm font-medium text-gray-800">
+                    <input type="checkbox" checked={c.status !== "pendente"} onChange={(e) => void salvarCompra(c.id, e.target.checked ? { status: "pedido", comprado_em: hojeISO() } : { status: "pendente", comprado_em: null })} />
+                    {c.nome} <span className="text-gray-400">× {c.quantidade}</span>
+                  </label>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", c.status === "recebido" ? "bg-emerald-100 text-emerald-700" : c.status === "pedido" ? "bg-blue-100 text-blue-700" : "bg-orange-100 text-orange-700")}>{c.status === "pendente" ? "A comprar" : c.status === "pedido" ? "Comprado" : "Recebido"}</span>
+                </div>
+                {c.status !== "pendente" && (
+                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                    <input className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm" placeholder="Fábrica / fornecedor" defaultValue={c.fabrica ?? ""} onBlur={(e) => void salvarCompra(c.id, { fabrica: e.target.value })} />
+                    <label className="flex items-center gap-2 text-xs text-gray-500">Previsão<input type="date" className="rounded-lg border border-gray-200 px-2 py-1 text-sm" defaultValue={c.previsao_entrega ?? ""} onBlur={(e) => void salvarCompra(c.id, { previsao_entrega: e.target.value || null })} /></label>
+                    <div className="flex items-center gap-3 text-xs">
+                      {(["boleto", "nf"] as const).map((tp) => {
+                        const url = tp === "boleto" ? c.boleto_url : c.nf_url;
+                        return url
+                          ? <a key={tp} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#1a6b2f] underline"><Paperclip className="h-3 w-3" />{tp === "nf" ? "Nota fiscal" : "Boleto"}</a>
+                          : <label key={tp} className="inline-flex cursor-pointer items-center gap-1 text-gray-500 hover:text-gray-800"><Paperclip className="h-3 w-3" />{tp === "nf" ? "Anexar NF" : "Anexar boleto"}<input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void anexar(c, tp, f); }} /></label>;
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 6. Tempos médios */}
+      <section className="rounded-xl border border-gray-200 bg-white p-4">
+        <button onClick={() => setVerTempos((v) => !v)} className="flex w-full items-center justify-between text-sm font-semibold text-gray-900">
+          Tempos médios de execução <ChevronDown className={cn("h-4 w-4 transition", verTempos && "rotate-180")} />
+        </button>
+        {verTempos && (
+          <div className="mt-3 space-y-2">
+            <p className="text-xs text-gray-500">Minutos por unidade. Itens "padrão" são estimativas iniciais: ajuste com os tempos reais da planilha de execução.</p>
+            {tempos.map((t) => (
+              <div key={t.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-gray-700">{t.servico} {t.origem === "padrao" && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800">padrão</span>}</span>
+                <span className="flex items-center gap-1"><input type="number" min={1} className="w-20 rounded-lg border border-gray-200 px-2 py-1 text-right" defaultValue={t.minutos_unidade} onBlur={(e) => { const n = Number(e.target.value); if (n > 0 && n !== t.minutos_unidade) void salvarTempo(t, n); }} /> min</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

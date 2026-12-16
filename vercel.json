@@ -48,5 +48,10 @@
       "source": "/((?!calculadora|api/|neon-auth/|assets/).*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/agente-logistica.ts": {
+      "maxDuration": 60
+    }
+  }
 }
