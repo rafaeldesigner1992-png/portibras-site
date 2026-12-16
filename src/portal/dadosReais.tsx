@@ -53,15 +53,23 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
       pt.from("conversas").select("id,status,criado_em,evolucao,protocolo,assunto").eq("cnpj", cnpj).not("evolucao", "is", null).order("criado_em", { ascending: false }),
       pt.from("andamento_portal").select("pedido_id,titulo,etapa,percentual").eq("cnpj", cnpj).eq("ativo", true).order("atualizado_em", { ascending: false }),
     ]);
+    // Nome guardado no aparelho: aparece na hora e nunca some se uma consulta falhar.
+    const chaveNome = `pt-nome-${cnpj}`;
+    let guardado = "";
+    try { guardado = localStorage.getItem(chaveNome) ?? ""; } catch { /* sem armazenamento */ }
+    if (guardado) setEstado((s) => (s.cliente.nome ? s : { ...s, cliente: { nome: guardado, cnpj: fmtCnpj(cnpj) } }));
     let [cli, srv, vis, doc, cob, cv, and] = await buscar();
-    if (cli.error || !(cli.data as any[])?.length) {
-      // sessão pode ter expirado com a aba parada: renova e tenta de novo uma vez
+    // sessão pode ter expirado ou a rede oscilou: renova e tenta de novo (até 3 vezes)
+    for (let i = 0; i < 3 && (cli.error || !(cli.data as any[])?.length); i++) {
       try { await portal.auth.getSession(); } catch { /* segue */ }
+      await new Promise((r) => setTimeout(r, 700 * (i + 1)));
       [cli, srv, vis, doc, cob, cv, and] = await buscar();
     }
+    const nomeNovo: string = (cli.data as any)?.[0]?.nome ?? "";
+    if (nomeNovo) { try { localStorage.setItem(chaveNome, nomeNovo); } catch { /* ok */ } }
     setEstado((s) => ({
       ...s, demo: false, carregando: false, cnpj,
-      cliente: { nome: (cli.data as any)?.[0]?.nome ?? "Seu condomínio", cnpj: fmtCnpj(cnpj) },
+      cliente: { nome: nomeNovo || s.cliente.nome || guardado || "Seu condomínio", cnpj: fmtCnpj(cnpj) },
       servicos: ((srv.data as any[]) ?? []).map((r) => ({
         id: r.origem_id, data: dataBR(r.data_servico), descricao: r.descricao ?? "", tecnico: r.tecnico ?? "",
         portas: r.portas ?? 0, condenacoes: r.condenacoes ?? 0, inviabilidades: 0,
