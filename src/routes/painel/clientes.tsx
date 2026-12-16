@@ -1,3 +1,4 @@
+import { ponte } from "@/lib/portalPonte";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
@@ -986,6 +987,9 @@ function ClientesPage() {
     if (error) {
       setErro(error.message);
     } else {
+      // espelha no portal do cliente (só admin tem permissão; os demais ficam para a sincronização automática)
+      const cnpjSalvo = (form.cnpj ?? "").replace(/\D/g, "");
+      if (cnpjSalvo) void ponte("sincronizar", { cnpj: cnpjSalvo });
       setModalAberto(false);
       setEditando(null);
       await carregar();

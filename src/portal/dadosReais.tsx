@@ -42,14 +42,21 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
 
   const carregar = useCallback(async () => {
     if (!portal || !cnpj) return;
-    const [cli, srv, vis, doc, cob, cv] = await Promise.all([
-      portal.from("clientes_portal").select("nome,cnpj").eq("cnpj", cnpj).limit(1),
-      portal.from("servicos_portal").select("*").eq("cnpj", cnpj).order("data_servico", { ascending: false }),
-      portal.from("vistorias_portal").select("*").eq("cnpj", cnpj).eq("aprovado", true).order("data_vistoria", { ascending: false }),
-      portal.from("documentos_portal").select("*").eq("cnpj", cnpj).order("data_doc", { ascending: false }),
-      portal.from("cobrancas_portal").select("*").eq("cnpj", cnpj).order("vencimento", { ascending: false }),
-      portal.from("conversas").select("id,status,criado_em,evolucao,protocolo,assunto").eq("cnpj", cnpj).not("evolucao", "is", null).order("criado_em", { ascending: false }),
+    const pt = portal;
+    const buscar = () => Promise.all([
+      pt.from("clientes_portal").select("nome,cnpj").eq("cnpj", cnpj).limit(1),
+      pt.from("servicos_portal").select("*").eq("cnpj", cnpj).order("data_servico", { ascending: false }),
+      pt.from("vistorias_portal").select("*").eq("cnpj", cnpj).eq("aprovado", true).order("data_vistoria", { ascending: false }),
+      pt.from("documentos_portal").select("*").eq("cnpj", cnpj).order("data_doc", { ascending: false }),
+      pt.from("cobrancas_portal").select("*").eq("cnpj", cnpj).order("vencimento", { ascending: false }),
+      pt.from("conversas").select("id,status,criado_em,evolucao,protocolo,assunto").eq("cnpj", cnpj).not("evolucao", "is", null).order("criado_em", { ascending: false }),
     ]);
+    let [cli, srv, vis, doc, cob, cv] = await buscar();
+    if (cli.error || !(cli.data as any[])?.length) {
+      // sessão pode ter expirado com a aba parada: renova e tenta de novo uma vez
+      try { await portal.auth.getSession(); } catch { /* segue */ }
+      [cli, srv, vis, doc, cob, cv] = await buscar();
+    }
     setEstado((s) => ({
       ...s, demo: false, carregando: false, cnpj,
       cliente: { nome: (cli.data as any)?.[0]?.nome ?? "Seu condomínio", cnpj: fmtCnpj(cnpj) },
@@ -76,6 +83,11 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
   }, [cnpj]);
 
   useEffect(() => { void carregar(); }, [carregar, session?.user.id]);
+  useEffect(() => {
+    const vis = () => { if (document.visibilityState === "visible") void carregar(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => document.removeEventListener("visibilitychange", vis);
+  }, [carregar]);
 
   if (!configurado) return <Ctx.Provider value={DEMO}>{children}</Ctx.Provider>;
   return <Ctx.Provider value={{ ...estado, recarregar: carregar }}>{children}</Ctx.Provider>;

@@ -41,6 +41,15 @@ export function TopoPainel() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
   }, [carregar]);
 
+  // Mantém o cadastro dos clientes no portal igual ao da Base de Clientes: ao abrir e a cada 10 min.
+  useEffect(() => {
+    if (!permitido) return;
+    const sinc = () => { if (document.visibilityState === "visible") void ponte("sincronizar"); };
+    const t0 = setTimeout(sinc, 4000);
+    const t = setInterval(sinc, 10 * 60 * 1000);
+    return () => { clearTimeout(t0); clearInterval(t); };
+  }, [permitido]);
+
   // número no título da aba
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\)\s/, "");

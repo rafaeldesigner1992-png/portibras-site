@@ -210,7 +210,8 @@ export default async function handler(req: Req, res: Res) {
       case "conversas":
         return res.status(200).json({ dados: await sql`select * from public.ponte_conversas(100)` });
       case "sincronizar": {
-        const base = await lerBaseClientes(token);
+        const apenas = soDigitos(texto(body.cnpj, 30));
+        const base = (await lerBaseClientes(token)).filter((c) => !apenas || soDigitos(c.cnpj) === apenas);
         const itens = base.map((c) => ({
           cnpj: c.cnpj ?? "",
           nome: c.nome ?? "",

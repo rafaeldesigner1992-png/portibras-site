@@ -53,7 +53,7 @@ function MeusDados() {
   const [aba, setAba] = useState<"cadastro" | "alterar" | "historico">("cadastro");
   const [somAberto, setSomAberto] = useState(false);
   const [nomeSom, setNomeSom] = useState("");
-  const [cad, setCad] = useState<Cadastro | null>(null);
+  const [cad, setCad] = useState<Cadastro | "erro" | null>(null);
 
   useEffect(() => {
     const id = somEscolhido("portal");
@@ -63,7 +63,8 @@ function MeusDados() {
   const carregarCadastro = useCallback(async () => {
     if (dados.demo || !portal || !dados.cnpj) { setCad(CAD_DEMO); return; }
     const { data } = await portal.from("clientes_portal").select("cadastro").eq("cnpj", dados.cnpj).limit(1);
-    setCad(((data as { cadastro: Cadastro }[] | null)?.[0]?.cadastro) ?? {});
+    const linha = (data as { cadastro: Cadastro }[] | null)?.[0];
+    setCad(linha ? linha.cadastro ?? {} : "erro");
   }, [dados.cnpj, dados.demo]);
   useEffect(() => { void carregarCadastro(); }, [carregarCadastro, pedidos]);
 
@@ -97,8 +98,9 @@ function MeusDados() {
 
   const pend = pedidos.filter((p) => p.status === "pendente").length;
   const abas: [typeof aba, string, number?][] = [["cadastro", "Cadastro"], ["alterar", "Alterar"], ["historico", "Histórico", pend]];
-  const endereco = [cad?.endereco, cad?.bairro].filter(Boolean).join(" · ");
-  const cidade = [[cad?.cidade, cad?.uf].filter(Boolean).join(" - "), cad?.cep].filter(Boolean).join(" · ");
+  const cd = typeof cad === "object" && cad ? cad : null;
+  const endereco = [cd?.endereco, cd?.bairro].filter(Boolean).join(" · ");
+  const cidade = [[cd?.cidade, cd?.uf].filter(Boolean).join(" - "), cd?.cep].filter(Boolean).join(" · ");
 
   return (
     <Pagina titulo="Meus dados" subtitulo="Confira o cadastro do seu condomínio. Para mudar algo, envie um pedido: a equipe da Portibras confere antes de atualizar.">
@@ -113,7 +115,12 @@ function MeusDados() {
 
       {aba === "cadastro" && (
         <Cartao>
-          {!cad ? <p className="py-6 text-center text-sm text-gray-500">Carregando...</p> : (
+          {!cad ? <p className="py-6 text-center text-sm text-gray-500">Carregando...</p> : cad === "erro" ? (
+            <div className="py-6 text-center">
+              <p className="text-sm text-gray-500">Não foi possível carregar o cadastro agora.</p>
+              <button type="button" onClick={() => void carregarCadastro()} className="mt-3 rounded-full border border-[#1a6b2f]/40 px-4 py-2 text-sm font-semibold text-[#1a6b2f] dark:text-[#5eea8a]">Tentar de novo</button>
+            </div>
+          ) : (
             <div className="divide-y divide-gray-200/70 dark:divide-white/10">
               <Linha icone={Building2} rotulo="Condomínio">
                 <p>{dados.cliente.nome}</p>
@@ -122,12 +129,12 @@ function MeusDados() {
               <Linha icone={MapPin} rotulo="Endereço">
                 {endereco || cidade ? <>{endereco && <p>{endereco}</p>}{cidade && <p className="text-xs font-normal text-gray-500">{cidade}</p>}</> : <span className="font-normal text-gray-400">Não informado</span>}
               </Linha>
-              <Linha icone={UserRound} rotulo="Síndico">{cad.sindico || <span className="font-normal text-gray-400">Não informado</span>}</Linha>
+              <Linha icone={UserRound} rotulo="Síndico">{cd?.sindico || <span className="font-normal text-gray-400">Não informado</span>}</Linha>
               <Linha icone={Mail} rotulo="E-mails">
-                {cad.emails?.length ? cad.emails.map((e) => <p key={e}>{e}</p>) : <span className="font-normal text-gray-400">Nenhum cadastrado</span>}
+                {cd?.emails?.length ? cd.emails.map((e) => <p key={e}>{e}</p>) : <span className="font-normal text-gray-400">Nenhum cadastrado</span>}
               </Linha>
               <Linha icone={Phone} rotulo="Telefones">
-                {cad.telefones?.length ? cad.telefones.map((t) => <p key={t}>{/^[\d\s+]+$/.test(t) ? fmtTel(t.replace(/\D/g, "")) : t}</p>) : <span className="font-normal text-gray-400">Nenhum cadastrado</span>}
+                {cd?.telefones?.length ? cd.telefones.map((t) => <p key={t}>{/^[\d\s+]+$/.test(t) ? fmtTel(t.replace(/\D/g, "")) : t}</p>) : <span className="font-normal text-gray-400">Nenhum cadastrado</span>}
               </Linha>
             </div>
           )}
