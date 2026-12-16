@@ -20,18 +20,27 @@ function texto(v: unknown, max: number): string {
   return typeof v === "string" ? v.slice(0, max) : "";
 }
 
-type ClienteBase = { nome: string | null; cnpj: string | null; email: string | null; email_financeiro: string | null; telefone: string | null; whatsapp: string | null; telefone_financeiro: string | null };
+type ClienteBase = { nome: string | null; cnpj: string | null; email: string | null; email_financeiro: string | null; telefone: string | null; whatsapp: string | null; telefone_financeiro: string | null;
+  endereco: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null; sindico: string | null };
 
 // Lê a Base de Clientes do sistema interno com o token do próprio usuário (respeita as regras do Supabase).
 async function lerBaseClientes(token: string): Promise<ClienteBase[]> {
   const r = await fetch(
-    `${SUPABASE_URL}/rest/v1/clientes?select=nome,cnpj,email,email_financeiro,telefone,whatsapp,telefone_financeiro&limit=5000`,
+    `${SUPABASE_URL}/rest/v1/clientes?select=nome,cnpj,email,email_financeiro,telefone,whatsapp,telefone_financeiro,endereco,bairro,cidade,uf,cep,sindico&limit=5000`,
     { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } },
   );
   if (!r.ok) throw new Error("base de clientes indisponível");
   return (await r.json()) as ClienteBase[];
 }
 const separar = (v: string | null) => (v ?? "").split(/[;,\s]+/).map((s) => s.trim()).filter(Boolean);
+
+// Cadastro que o cliente vê em "Meus dados" (espelho do sistema interno).
+const itemCadastro = (c: ClienteBase) => ({
+  cnpj: c.cnpj ?? "",
+  endereco: c.endereco, bairro: c.bairro, cidade: c.cidade, uf: c.uf, cep: c.cep, sindico: c.sindico,
+  emails: [...new Set([...separar(c.email), ...separar(c.email_financeiro)].map((e) => e.toLowerCase()))],
+  telefones: [...new Set([c.telefone, c.whatsapp, c.telefone_financeiro].filter(Boolean) as string[])],
+});
 
 
 // ── Aplica uma alteração aprovada na Base de Clientes (Supabase), com o token do próprio admin ──
@@ -141,6 +150,10 @@ export default async function handler(req: Req, res: Res) {
           if (!pedido) return res.status(409).json({ erro: "Pedido não está mais pendente" });
           const falha = await aplicarNaBase(token, pedido);
           if (falha) return res.status(422).json({ erro: falha });
+          try {
+            const atual = (await lerBaseClientes(token)).filter((c) => soDigitos(c.cnpj) === pedido.cnpj).map(itemCadastro);
+            if (atual.length === 1) await sql`select public.ponte_atualizar_cadastros(${JSON.stringify(atual)}::jsonb)`;
+          } catch { /* o cadastro é atualizado de novo na próxima sincronização */ }
         }
         const ok = (await sql`select public.ponte_decidir_alteracao(${id}::uuid, ${body.aprovar}::boolean, ${por}) as r`)[0]?.r;
         return ok ? res.status(200).json({ ok: true }) : res.status(409).json({ erro: "Pedido não está mais pendente" });
@@ -205,6 +218,10 @@ export default async function handler(req: Req, res: Res) {
           telefones: [c.telefone, c.whatsapp, c.telefone_financeiro].filter(Boolean),
         }));
         const out = await sql`select public.ponte_sincronizar_clientes(${JSON.stringify(itens)}::jsonb) as r`;
+        const unicos = new Map<string, ReturnType<typeof itemCadastro>>();
+        const vistos = new Set<string>();
+        for (const c of base) { const d = soDigitos(c.cnpj); if (vistos.has(d)) unicos.delete(d); else { vistos.add(d); unicos.set(d, itemCadastro(c)); } }
+        await sql`select public.ponte_atualizar_cadastros(${JSON.stringify([...unicos.values()])}::jsonb)`;
         return res.status(200).json({ dados: { ...(out[0]?.r as object), total_base: base.length } });
       }
       case "salvar_cliente": {

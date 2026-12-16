@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, CheckCheck, LifeBuoy, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -48,10 +49,10 @@ export function Sino() {
         )}
       </button>
 
-      {aberto && (
+      {aberto && createPortal(
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setAberto(false)} />
-          <div className="pt-pop fixed inset-x-3 top-[4.25rem] z-50 glass-dark overflow-hidden rounded-3xl text-white md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[24rem]">
+          <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" onClick={() => setAberto(false)} />
+          <div className="pt-pop fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.5rem)] z-[61] overflow-hidden rounded-3xl border border-white/10 bg-[#0b120d] text-white shadow-2xl md:inset-x-auto md:right-6 md:top-16 md:w-[24rem]">
             <div className="flex items-center justify-between px-5 pb-2 pt-4">
               <p className="text-base font-bold">Avisos</p>
               {pend.length > 0 && (
@@ -105,7 +106,8 @@ export function Sino() {
               Abrir todas as conversas
             </button>
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   );
