@@ -95,12 +95,17 @@ const ETAPA_CLIENTE: Record<string, { rotulo: string; base: number }> = {
 
 async function montarAndamento(token: string, base: ClienteBase[]) {
   const h = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
+  const colsPedido = "id,cliente_nome,cliente_empresa,tipo_servico,etapa,is_ticket";
+  const buscarPedidos = (cols: string) => fetch(`${SUPABASE_URL}/rest/v1/logistica_pedidos?select=${cols}&etapa=not.in.(concluido,cancelado)&limit=2000`, { headers: h });
+  let usaCnpj = true;
+  let pedidosResp = await buscarPedidos(`${colsPedido},cnpj`);
+  if (!pedidosResp.ok) { usaCnpj = false; pedidosResp = await buscarPedidos(colsPedido); } // coluna cnpj ainda não existe no sistema interno
   const [rp, rt] = await Promise.all([
-    fetch(`${SUPABASE_URL}/rest/v1/logistica_pedidos?select=id,cliente_nome,cliente_empresa,tipo_servico,etapa,is_ticket&etapa=not.in.(concluido,cancelado)&limit=2000`, { headers: h }),
+    Promise.resolve(pedidosResp),
     fetch(`${SUPABASE_URL}/rest/v1/logistica_tarefas?select=pedido_id,concluida&limit=50000`, { headers: h }),
   ]);
   if (!rp.ok || !rt.ok) return null;
-  const pedidos = (await rp.json()) as { id: string; cliente_nome: string | null; cliente_empresa: string | null; tipo_servico: string | null; etapa: string; is_ticket: boolean | null }[];
+  const pedidos = (await rp.json()) as { id: string; cliente_nome: string | null; cliente_empresa: string | null; tipo_servico: string | null; etapa: string; is_ticket: boolean | null; cnpj?: string | null }[];
   const tarefas = (await rt.json()) as { pedido_id: string; concluida: boolean | null }[];
   // nome -> CNPJ só quando o nome é único na Base de Clientes
   const porNome = new Map<string, string | null>();
@@ -112,15 +117,18 @@ async function montarAndamento(token: string, base: ClienteBase[]) {
   const cont = new Map<string, { t: number; c: number }>();
   for (const t of tarefas) { const x = cont.get(t.pedido_id) ?? { t: 0, c: 0 }; x.t++; if (t.concluida) x.c++; cont.set(t.pedido_id, x); }
   const itens: { cnpj: string; pedido_id: string; titulo: string; etapa: string; percentual: number }[] = [];
+  const semCnpj: string[] = [];
   for (const p of pedidos) {
     const e = ETAPA_CLIENTE[p.etapa];
-    const cnpj = porNome.get(semAcento(p.cliente_empresa)) ?? porNome.get(semAcento(p.cliente_nome));
-    if (!e || !cnpj) continue;
+    const direto = usaCnpj ? soDigitos(p.cnpj ?? "") : "";
+    const cnpj = direto.length === 14 ? direto : (porNome.get(semAcento(p.cliente_empresa)) ?? porNome.get(semAcento(p.cliente_nome)));
+    if (!e) continue;
+    if (!cnpj) { semCnpj.push(p.cliente_empresa || p.cliente_nome || "(sem nome)"); continue; }
     const k = cont.get(p.id);
     const pct = k && k.t > 0 ? Math.round((k.c / k.t) * 100) : e.base;
     itens.push({ cnpj, pedido_id: p.id, titulo: p.is_ticket ? "Retorno de serviço" : (p.tipo_servico ?? "Serviço"), etapa: e.rotulo, percentual: pct });
   }
-  return itens;
+  return { itens, semCnpj: semCnpj.slice(0, 50), pedidosComCnpjDireto: usaCnpj };
 }
 
 async function identificarAdmin(token: string): Promise<{ id: string; email: string } | null> {
@@ -262,13 +270,17 @@ export default async function handler(req: Req, res: Res) {
         const vistos = new Set<string>();
         for (const c of base) { const d = soDigitos(c.cnpj); if (vistos.has(d)) unicos.delete(d); else { vistos.add(d); unicos.set(d, itemCadastro(c)); } }
         await sql`select public.ponte_atualizar_cadastros(${JSON.stringify([...unicos.values()])}::jsonb)`;
+        let andamento: { ligados: number; sem_cnpj: string[]; coluna_cnpj: boolean } | null = null;
         if (!apenas) {
           try {
             const and = await montarAndamento(token, base);
-            if (and) await sql`select public.ponte_atualizar_andamento(${JSON.stringify(and)}::jsonb)`;
+            if (and) {
+              await sql`select public.ponte_atualizar_andamento(${JSON.stringify(and.itens)}::jsonb)`;
+              andamento = { ligados: and.itens.length, sem_cnpj: and.semCnpj, coluna_cnpj: and.pedidosComCnpjDireto };
+            }
           } catch (e) { console.error("portal-admin andamento", e instanceof Error ? e.message : ""); }
         }
-        return res.status(200).json({ dados: { ...(out[0]?.r as object), total_base: base.length } });
+        return res.status(200).json({ dados: { ...(out[0]?.r as object), total_base: base.length, andamento } });
       }
       case "salvar_cliente": {
         const cnpj = texto(body.cnpj, 30);

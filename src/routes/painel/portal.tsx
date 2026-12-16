@@ -112,7 +112,7 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
   useEffect(() => { if (abaUrl === "conversas") setAba("conversas"); }, [abaUrl]);
   const [resumo, setResumo] = useState<Resumo | null>(resumoInicial);
   const [versao, setVersao] = useState(0);
-  const [sync, setSync] = useState<{ total_base: number; clientes: number; contatos: number; ignorados: number; nomes_ignorados: string[] } | null>(null);
+  const [sync, setSync] = useState<{ total_base: number; clientes: number; contatos: number; ignorados: number; nomes_ignorados: string[]; andamento?: { ligados: number; sem_cnpj: string[]; coluna_cnpj: boolean } | null } | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
   const [erroSync, setErroSync] = useState<string | null>(null);
 
@@ -187,6 +187,18 @@ function Gestao({ resumoInicial }: { resumoInicial: Resumo | null }) {
           <details className="mt-2">
             <summary className="cursor-pointer text-xs font-semibold text-amber-700">Ver clientes sem CNPJ válido{sync.ignorados > sync.nomes_ignorados.length ? ` (mostrando ${sync.nomes_ignorados.length})` : ""}</summary>
             <p className="mt-1 max-h-40 overflow-y-auto text-xs text-gray-500">{sync.nomes_ignorados.join(" · ")}</p>
+          </details>
+        )}
+        {sync?.andamento && (
+          <p className="mt-2 text-xs text-gray-500">
+            Serviços em aberto ligados ao cliente: <b>{sync.andamento.ligados}</b>
+            {!sync.andamento.coluna_cnpj && <span className="ml-1 text-amber-700"> · a coluna CNPJ ainda não existe nos pedidos (rode a migração no Supabase)</span>}
+          </p>
+        )}
+        {!!sync?.andamento?.sem_cnpj.length && (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs font-semibold text-amber-700">Pedidos em aberto sem CNPJ ({sync.andamento.sem_cnpj.length}) — não aparecem para o cliente</summary>
+            <p className="mt-1 max-h-40 overflow-y-auto text-xs text-gray-500">{sync.andamento.sem_cnpj.join(" · ")}</p>
           </details>
         )}
       </div>
