@@ -6,6 +6,7 @@ import { brl } from "@/portal/dados";
 import { usePortalDados } from "@/portal/dadosReais";
 import { useConversas } from "@/portal/conversas";
 import { cn } from "@/lib/utils";
+import { Anel, BrilhoPilula, PILULA } from "@/components/portal/Anel";
 
 export const Route = createFileRoute("/portal/")({
   component: Inicio,
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/portal/")({
 const GRADIENTE = "glass-spec relative bg-gradient-to-br from-[#8af5b0]/95 to-[#22b05f]/95 text-[#04210f]";
 
 function Inicio() {
-  const { agendamentos, chamados, cobrancas, servicos } = usePortalDados();
+  const { agendamentos, chamados, cobrancas, servicos, andamentos } = usePortalDados();
   const { naoLidas } = useConversas();
   const proximo = agendamentos[0];
   const abertos = chamados.filter((c) => c.status !== "Resolvido").length;
@@ -51,6 +52,20 @@ function Inicio() {
         <h1 className="text-2xl font-bold text-gray-900 md:text-3xl">Olá!</h1>
         <p className="mt-0.5 text-sm text-gray-500 first-letter:uppercase">{hoje}</p>
       </div>
+
+      {/* Serviço em andamento: percentual */}
+      {andamentos.slice(0, 3).map((a) => (
+        <Link key={a.id} to="/portal/servicos" className={cn(PILULA, "w-full transition active:scale-[.98]")}>
+          <BrilhoPilula cor="#22e58a" />
+          <Anel valor={a.percentual} cor="#22e58a" tamanho={64} espessura={7} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-3xl font-semibold leading-none tracking-tight">{a.percentual}%</span>
+            <span className="mt-1 block truncate text-xs text-white/60">{a.titulo}</span>
+            <span className="block truncate text-[11px] font-medium text-[#5eea8a]">{a.etapa}</span>
+          </span>
+          <ArrowRight className="h-4 w-4 flex-shrink-0 text-white/40" />
+        </Link>
+      ))}
 
       {/* Destaque: próxima visita + números do condomínio */}
       <Link to="/portal/agendamentos" className={cn("block rounded-[28px] p-5 transition active:scale-[.99]", GRADIENTE)}>

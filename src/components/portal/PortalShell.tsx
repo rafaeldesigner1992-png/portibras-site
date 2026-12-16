@@ -110,7 +110,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
+            <div className="mt-4 space-y-2.5 border-t border-white/10 pt-4">
               <span className="text-xs font-medium text-white/60">Aparência</span>
               <SeletorTema />
             </div>

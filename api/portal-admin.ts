@@ -84,6 +84,45 @@ async function aplicarNaBase(token: string, a: Alteracao): Promise<string | null
   return u.ok ? null : "A Base de Clientes recusou a gravação (verifique a permissão do seu usuário)";
 }
 
+// ── Andamento dos serviços em aberto (kanban da Logística) → percentual mostrado ao cliente ──
+const semAcento = (v: string | null) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const ETAPA_CLIENTE: Record<string, { rotulo: string; base: number }> = {
+  tratamento: { rotulo: "Em análise", base: 10 },
+  aguard_material: { rotulo: "Separando material", base: 35 },
+  aguard_cobranca: { rotulo: "Aguardando aprovação", base: 50 },
+  em_execucao: { rotulo: "Em execução", base: 75 },
+};
+
+async function montarAndamento(token: string, base: ClienteBase[]) {
+  const h = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
+  const [rp, rt] = await Promise.all([
+    fetch(`${SUPABASE_URL}/rest/v1/logistica_pedidos?select=id,cliente_nome,cliente_empresa,tipo_servico,etapa,is_ticket&etapa=not.in.(concluido,cancelado)&limit=2000`, { headers: h }),
+    fetch(`${SUPABASE_URL}/rest/v1/logistica_tarefas?select=pedido_id,concluida&limit=50000`, { headers: h }),
+  ]);
+  if (!rp.ok || !rt.ok) return null;
+  const pedidos = (await rp.json()) as { id: string; cliente_nome: string | null; cliente_empresa: string | null; tipo_servico: string | null; etapa: string; is_ticket: boolean | null }[];
+  const tarefas = (await rt.json()) as { pedido_id: string; concluida: boolean | null }[];
+  // nome -> CNPJ só quando o nome é único na Base de Clientes
+  const porNome = new Map<string, string | null>();
+  for (const c of base) {
+    const n = semAcento(c.nome), d = soDigitos(c.cnpj);
+    if (!n || d.length !== 14) continue;
+    porNome.set(n, porNome.has(n) && porNome.get(n) !== d ? null : d);
+  }
+  const cont = new Map<string, { t: number; c: number }>();
+  for (const t of tarefas) { const x = cont.get(t.pedido_id) ?? { t: 0, c: 0 }; x.t++; if (t.concluida) x.c++; cont.set(t.pedido_id, x); }
+  const itens: { cnpj: string; pedido_id: string; titulo: string; etapa: string; percentual: number }[] = [];
+  for (const p of pedidos) {
+    const e = ETAPA_CLIENTE[p.etapa];
+    const cnpj = porNome.get(semAcento(p.cliente_empresa)) ?? porNome.get(semAcento(p.cliente_nome));
+    if (!e || !cnpj) continue;
+    const k = cont.get(p.id);
+    const pct = k && k.t > 0 ? Math.round((k.c / k.t) * 100) : e.base;
+    itens.push({ cnpj, pedido_id: p.id, titulo: p.is_ticket ? "Retorno de serviço" : (p.tipo_servico ?? "Serviço"), etapa: e.rotulo, percentual: pct });
+  }
+  return itens;
+}
+
 async function identificarAdmin(token: string): Promise<{ id: string; email: string } | null> {
   const h = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
   const u = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: h });
@@ -223,6 +262,12 @@ export default async function handler(req: Req, res: Res) {
         const vistos = new Set<string>();
         for (const c of base) { const d = soDigitos(c.cnpj); if (vistos.has(d)) unicos.delete(d); else { vistos.add(d); unicos.set(d, itemCadastro(c)); } }
         await sql`select public.ponte_atualizar_cadastros(${JSON.stringify([...unicos.values()])}::jsonb)`;
+        if (!apenas) {
+          try {
+            const and = await montarAndamento(token, base);
+            if (and) await sql`select public.ponte_atualizar_andamento(${JSON.stringify(and)}::jsonb)`;
+          } catch (e) { console.error("portal-admin andamento", e instanceof Error ? e.message : ""); }
+        }
         return res.status(200).json({ dados: { ...(out[0]?.r as object), total_base: base.length } });
       }
       case "salvar_cliente": {

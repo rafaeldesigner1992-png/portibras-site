@@ -19,13 +19,14 @@ export type DadosPortal = {
   chamados: Chamado[];
   documentos: Documento[];
   cobrancas: Cobranca[];
+  andamentos: { id: string; titulo: string; etapa: string; percentual: number }[];
   recarregar: () => Promise<void>;
 };
 
 const DEMO: DadosPortal = {
   demo: true, carregando: false, cliente: { nome: CLIENTE_DEMO.nome, cnpj: CLIENTE_DEMO.cnpj }, cnpj: null,
   servicos: SERVICOS_DEMO, vistorias: VISTORIAS_DEMO, agendamentos: AGENDAMENTOS_DEMO, chamados: CHAMADOS_DEMO,
-  documentos: DOCUMENTOS_DEMO, cobrancas: COBRANCAS_DEMO, recarregar: async () => {},
+  documentos: DOCUMENTOS_DEMO, cobrancas: COBRANCAS_DEMO, andamentos: [{ id: "demo", titulo: "Troca de molas e fechaduras", etapa: "Em execução", percentual: 67 }], recarregar: async () => {},
 };
 
 const Ctx = createContext<DadosPortal>(DEMO);
@@ -38,7 +39,7 @@ const dataBR = (d: string | null | undefined) => (d ? d.slice(0, 10).split("-").
 export function DadosProvider({ children }: { children: React.ReactNode }) {
   const { configurado, session, aprovados } = useAuthPortal();
   const cnpj = aprovados[0]?.cnpj ?? null;
-  const [estado, setEstado] = useState<DadosPortal>({ ...DEMO, demo: false, carregando: true, servicos: [], vistorias: [], agendamentos: [], chamados: [], documentos: [], cobrancas: [], cliente: { nome: "", cnpj: "" } });
+  const [estado, setEstado] = useState<DadosPortal>({ ...DEMO, demo: false, carregando: true, servicos: [], vistorias: [], agendamentos: [], chamados: [], documentos: [], cobrancas: [], andamentos: [], cliente: { nome: "", cnpj: "" } });
 
   const carregar = useCallback(async () => {
     if (!portal || !cnpj) return;
@@ -50,12 +51,13 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
       pt.from("documentos_portal").select("*").eq("cnpj", cnpj).order("data_doc", { ascending: false }),
       pt.from("cobrancas_portal").select("*").eq("cnpj", cnpj).order("vencimento", { ascending: false }),
       pt.from("conversas").select("id,status,criado_em,evolucao,protocolo,assunto").eq("cnpj", cnpj).not("evolucao", "is", null).order("criado_em", { ascending: false }),
+      pt.from("andamento_portal").select("pedido_id,titulo,etapa,percentual").eq("cnpj", cnpj).eq("ativo", true).order("atualizado_em", { ascending: false }),
     ]);
-    let [cli, srv, vis, doc, cob, cv] = await buscar();
+    let [cli, srv, vis, doc, cob, cv, and] = await buscar();
     if (cli.error || !(cli.data as any[])?.length) {
       // sessão pode ter expirado com a aba parada: renova e tenta de novo uma vez
       try { await portal.auth.getSession(); } catch { /* segue */ }
-      [cli, srv, vis, doc, cob, cv] = await buscar();
+      [cli, srv, vis, doc, cob, cv, and] = await buscar();
     }
     setEstado((s) => ({
       ...s, demo: false, carregando: false, cnpj,
@@ -75,6 +77,7 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
         id: r.id, abertoEm: dataBR(r.criado_em), assunto: `${r.protocolo ?? ""} ${r.assunto ?? "Chamado"}`.trim(),
         status: r.status === "encerrada" ? "Resolvido" as const : r.status === "em_atendimento" ? "Em atendimento" as const : "Aberto" as const,
       })),
+      andamentos: ((and.data as any[]) ?? []).map((r) => ({ id: r.pedido_id, titulo: r.titulo, etapa: r.etapa, percentual: r.percentual })),
       documentos: ((doc.data as any[]) ?? []).map((r) => ({ id: r.id, nome: r.nome, categoria: r.categoria, data: dataBR(r.data_doc) })),
       cobrancas: ((cob.data as any[]) ?? []).map((r) => ({
         id: r.id, tipo: r.tipo, ref: r.ref ?? "", valor: Number(r.valor ?? 0), venc: dataBR(r.vencimento), status: r.status,

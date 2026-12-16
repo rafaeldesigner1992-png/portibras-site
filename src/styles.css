@@ -733,3 +733,11 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 }
 .glass.glass-nav { background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(255,255,255,.74)); }
 .painel-dark .glass.glass-nav { background: linear-gradient(145deg, rgba(34,48,40,.88), rgba(12,18,14,.92)); }
+
+/* Anel de progresso e botões de tema (portal) */
+.pt-anel { transition: stroke-dashoffset 1.2s cubic-bezier(.22, 1, .36, 1); }
+@keyframes pt-brilho { 0%, 100% { opacity: .22; } 50% { opacity: .4; } }
+.pt-brilho { animation: pt-brilho 3.2s ease-in-out infinite; }
+@keyframes pt-icone { 0% { transform: scale(.6) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.12) rotate(6deg); } 100% { transform: none; opacity: 1; } }
+.pt-icone { animation: pt-icone .5s cubic-bezier(.34, 1.56, .64, 1); }
+@media (prefers-reduced-motion: reduce) { .pt-anel { transition: none; } .pt-brilho, .pt-icone { animation: none; } }
