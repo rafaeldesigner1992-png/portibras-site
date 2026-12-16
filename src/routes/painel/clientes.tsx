@@ -92,7 +92,7 @@ const EMPTY_FORM = {
   nome: "", cnpj: "", endereco: "", bairro: "", cidade: "Rio de Janeiro", uf: "RJ",
   cep: "", sindico: "", telefone: "", whatsapp: "", email: "",
   email_financeiro: "", telefone_financeiro: "", tipo_edificio: "",
-  qtd_andares: "", qtd_portas_cf: "", perfil_tecnico: "", status: "ativo" as const, data_ultima_vistoria: "", observacoes: "",
+  qtd_andares: "", qtd_portas_cf: "", perfil_tecnico: "", status: "ativo" as const, data_ultima_vistoria: "", observacoes: "", status_manual: false,
 };
 
 type FormData = typeof EMPTY_FORM;
@@ -117,7 +117,7 @@ function FormCliente({
   salvando: boolean;
 }) {
   const [form, setForm] = useState<FormData>({ ...EMPTY_FORM, ...inicial });
-  const set = (k: keyof FormData, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: keyof FormData, v: string) => setForm(f => ({ ...f, [k]: v, ...(k === "status" ? { status_manual: true } : {}) }));
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
   const [erroCnpj, setErroCnpj] = useState<string | null>(null);
   const cnpjRef = useRef<HTMLInputElement>(null);
@@ -286,6 +286,12 @@ function FormCliente({
             <option value="prospect">Prospect</option>
             <option value="inativo">Inativo</option>
           </select>
+        </div>
+        <div className="col-span-2 -mt-1">
+          <label className="flex items-start gap-2 text-xs text-gray-600">
+            <input type="checkbox" className="mt-0.5" checked={form.status_manual} onChange={e => setForm(f => ({ ...f, status_manual: e.target.checked }))} />
+            <span><strong>Manter este status</strong> — o sistema não muda sozinho para inativo. Desmarcado, o status segue a atividade dos últimos 6 meses.</span>
+          </label>
         </div>
         <div>
           <label className="label-field">Última Vistoria</label>
@@ -989,12 +995,12 @@ function ClientesPage() {
       observacoes: form.observacoes || null,
     };
 
-    let error;
-    if (editando) {
-      ({ error } = await supabase.from("clientes").update(payload).eq("id", editando.id));
-    } else {
-      ({ error } = await supabase.from("clientes").insert(payload));
-    }
+    // status_manual só existe depois da migration 20261216; sem ela, salva sem o campo
+    const salvarCom = (p: Record<string, unknown>) => editando
+      ? supabase.from("clientes").update(p).eq("id", editando.id)
+      : supabase.from("clientes").insert(p);
+    let { error } = await salvarCom({ ...payload, status_manual: form.status_manual });
+    if (error && /status_manual/i.test(error.message)) ({ error } = await salvarCom(payload));
 
     if (error) {
       setErro(error.message);
@@ -1149,6 +1155,7 @@ function ClientesPage() {
             <div className="px-6 py-5">
               <FormCliente
                 inicial={editando ? {
+                  status_manual: (editando as unknown as { status_manual?: boolean }).status_manual ?? false,
                   nome: editando.nome,
                   cnpj: editando.cnpj || "",
                   endereco: editando.endereco || "",
