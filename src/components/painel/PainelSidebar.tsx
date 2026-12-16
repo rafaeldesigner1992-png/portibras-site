@@ -72,7 +72,17 @@ export function PainelSidebar() {
   });
   // iPad e telas até 1279px: menu sempre compacto (só ícones) para sobrar espaço ao conteúdo
   const compacto = useMediaQuery("(max-width: 1279px)");
-  const recolhido = compacto || recolhidoManual;
+  // No iPad o menu fica em trilho de ícones e abre por cima do conteúdo (sem empurrar a tela)
+  const [aberto, setAberto] = useState(false);
+  const recolhido = compacto ? !aberto : recolhidoManual;
+  const alternar = () => (compacto ? setAberto((a) => !a) : setRecolhido((r) => !r));
+  useEffect(() => { setAberto(false); }, [pathname]);
+  useEffect(() => {
+    if (!aberto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [aberto]);
 
   const [modalAberto, setModalAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -84,7 +94,7 @@ export function PainelSidebar() {
   const buscaRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, String(recolhido)); }
+    try { localStorage.setItem(STORAGE_KEY, String(recolhidoManual)); }
     catch { /* ignore */ }
   }, [recolhidoManual]);
 
@@ -236,9 +246,13 @@ export function PainelSidebar() {
 
   return (
     <>
+      {compacto && aberto && <div className="fixed inset-0 z-30 bg-black/40" onClick={() => setAberto(false)} />}
+      <div className={cn("relative flex-shrink-0", compacto && "w-[68px]")}>
       <aside
         className={cn(
-          "relative flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
+          "flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
+          compacto ? "absolute left-0 top-0 z-40" : "relative",
+          compacto && aberto && "shadow-2xl",
           recolhido ? "w-[68px]" : "w-64"
         )}
       >
@@ -256,19 +270,21 @@ export function PainelSidebar() {
               <p className="text-xs text-gray-500">Painel Interno</p>
             </div>
           )}
+          {!recolhido && (
+            <button onClick={alternar} title="Recolher menu" aria-label="Recolher menu"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900">
+              <PanelLeftClose className="h-5 w-5" />
+            </button>
+          )}
         </div>
-
-        {/* Botão de recolher — flutuante sobre a borda direita */}
-        <button
-          onClick={() => setRecolhido(r => !r)}
-          title={recolhido ? "Expandir menu" : "Recolher menu"}
-          className="absolute -right-3 top-[26px] z-10 hidden xl:flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-400 shadow-sm hover:bg-gray-50 hover:text-gray-700 transition-colors"
-        >
-          {recolhidoManual
-            ? <PanelLeftOpen className="h-3.5 w-3.5" />
-            : <PanelLeftClose className="h-3.5 w-3.5" />
-          }
-        </button>
+        {recolhido && (
+          <div className="flex justify-center px-2 pt-3">
+            <button onClick={alternar} title="Abrir menu" aria-label="Abrir menu"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-gray-50 text-gray-700 shadow-sm transition hover:bg-gray-100 active:scale-95">
+              <PanelLeftOpen className="h-5 w-5" />
+            </button>
+          </div>
+        )}
 
         {/* Botão Abrir Ticket */}
         {temAcesso("logistica") && (
@@ -374,6 +390,7 @@ export function PainelSidebar() {
           </div>
         )}
       </aside>
+      </div>
 
       {/* Modal Abrir Ticket */}
       {modalAberto && (
