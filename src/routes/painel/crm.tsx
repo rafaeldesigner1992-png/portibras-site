@@ -3617,8 +3617,9 @@ function CrmPage() {
       {/* Painel principal */}
       <div className="flex flex-col flex-1 min-w-0 p-6 overflow-auto">
         {/* Cabeçalho: título + abas à esquerda · meta, realizado e eficiência no canto superior direito */}
-        <div className="mb-3 flex flex-nowrap items-start justify-between gap-x-4 gap-y-3 max-md:flex-wrap">
-          <div className="min-w-0 shrink-0">
+        <div className="mb-3 flex flex-col gap-3 md:flex-row md:flex-nowrap md:items-start md:justify-between md:gap-x-4">
+          <div className="flex items-start justify-between gap-3 md:block md:shrink-0">
+          <div className="min-w-0">
             <h1 className="text-3xl font-bold leading-none text-gray-900">CRM</h1>
             <p className="mt-0.5 text-sm text-gray-500">
               {abaPrincipal === "pipeline" ? `${leads.length} lead${leads.length !== 1 ? "s" : ""} na pipeline` : "Renovações de garantia"}
@@ -3628,10 +3629,15 @@ function CrmPage() {
               <button onClick={() => setAbaPrincipal("renovacoes")} className={abaPrincipal === "renovacoes" ? "on" : ""}>🔄 Renovações</button>
             </div>
           </div>
+          {/* Eficiência no celular: ao lado do título, em tamanho reduzido */}
+          <div className="relative h-[88px] w-[88px] flex-shrink-0 md:hidden">
+            <div className="absolute right-0 top-0 origin-top-right scale-[.745]"><MostradorEficiencia pct={eficiencia} partes={partesEfic} /></div>
+          </div>
+          </div>
 
-          <div className="ml-auto flex min-w-0 flex-1 items-stretch justify-end gap-3">
-            <div className="flex min-w-0 max-w-[46rem] flex-1 flex-col justify-between gap-1.5">
-              <div className="rounded-3xl border border-gray-100 bg-white px-4 py-2 shadow-sm">
+          <div className="flex min-w-0 items-stretch justify-end gap-3 md:ml-auto md:flex-1">
+            <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-1.5 md:max-w-[46rem]">
+              <div className="rounded-3xl border border-gray-100 bg-white px-3.5 py-2 shadow-sm md:px-4">
                 {!metaFin ? (
                   <p className="flex items-center gap-2 py-2 text-sm text-gray-400"><><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</></p>
                 ) : (
@@ -3639,25 +3645,25 @@ function CrmPage() {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <div>
                         <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Meta do mês</p>
-                        <p className="text-lg font-bold leading-tight tabular-nums text-[#1a6b2f]">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+                        <p className="text-base font-bold leading-tight tabular-nums text-[#1a6b2f] md:text-lg">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
                       </div>
-                      <div className="h-9 w-px bg-gray-200" />
+                      <div className="h-9 w-px bg-gray-200 max-md:hidden" />
                       <button onClick={() => { setAbaVendas("faturado"); setVendasAberto(true); }} title="Ver as vendas faturadas do mês" className="text-left transition hover:opacity-70">
                         <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Realizado · faturado</p>
-                        <p className="text-lg font-bold leading-tight tabular-nums text-emerald-600">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+                        <p className="text-base font-bold leading-tight tabular-nums text-emerald-600 md:text-lg">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
                       </button>
-                      <div className="h-9 w-px bg-gray-200" />
+                      <div className="h-9 w-px bg-gray-200 max-md:hidden" />
                       <button onClick={() => { setAbaVendas("vendido"); setVendasAberto(true); }} title="Ver os cards fechados no mês" className="text-left transition hover:opacity-70">
                         <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Vendido · {vendidasMes.length}</p>
-                        <p className="text-lg font-bold leading-tight tabular-nums text-sky-600">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+                        <p className="text-base font-bold leading-tight tabular-nums text-sky-600 md:text-lg">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
                       </button>
                       <button onClick={() => setChatBPOAberto(v => !v)} title="Consultar o BPO sobre metas e vendas"
                         className={cn("btn-pilula btn-pilula-suave !px-3 !py-1.5 !text-xs", chatBPOAberto && "ring-2 ring-[#1a6b2f]/50")}>
                         <Bot className="h-3.5 w-3.5" /> BPO
                       </button>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <div className="h-1.5 min-w-[40%] flex-1 overflow-hidden rounded-full bg-gray-100">
                         <div className={cn("h-full rounded-full transition-all duration-700", metaPctNum! >= 100 ? "bg-emerald-500" : "bg-[#1a6b2f]")} style={{ width: `${metaPctNum}%` }} />
                       </div>
                       <span className="text-[11px] font-bold tabular-nums text-gray-600">{Math.round(metaPctNum!)}%</span>
@@ -3668,7 +3674,7 @@ function CrmPage() {
               </div>
               <OrcamentosAbertosCA />
             </div>
-            <MostradorEficiencia pct={eficiencia} partes={partesEfic} />
+            <div className="max-md:hidden"><MostradorEficiencia pct={eficiencia} partes={partesEfic} /></div>
           </div>
         </div>
 
@@ -3738,11 +3744,11 @@ function CrmPage() {
 
         {abaPrincipal === "pipeline" && <>
         {/* Busca, visões e ações */}
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <CampoBusca valor={busca} onChange={setBusca} />
+        <div className="mb-4 flex flex-wrap items-center gap-2 md:gap-3">
+          <div className="flex min-w-0 basis-full md:basis-0 md:flex-1"><CampoBusca valor={busca} onChange={setBusca} /></div>
           <div className="btn-pilula-grupo">
-            <button onClick={() => setView("lista")} className={view === "lista" ? "on" : ""}><LayoutList className="h-4 w-4" /> Lista</button>
-            <button onClick={() => setView("kanban")} className={view === "kanban" ? "on" : ""}><Columns className="h-4 w-4" /> Kanban</button>
+            <button onClick={() => setView("lista")} className={view === "lista" ? "on" : ""}><LayoutList className="h-4 w-4" /> <span className="max-sm:hidden">Lista</span></button>
+            <button onClick={() => setView("kanban")} className={view === "kanban" ? "on" : ""}><Columns className="h-4 w-4" /> <span className="max-sm:hidden">Kanban</span></button>
           </div>
           {/* Gaveta Filtros */}
           <div className="relative">
@@ -3791,10 +3797,10 @@ function CrmPage() {
             )}
           </div>
           <button onClick={() => importRef.current?.click()} title="Importar leads do Hunter Desktop (CSV)" className="btn-pilula btn-pilula-suave">
-            <Upload className="h-4 w-4" /> <span><span className="hidden sm:inline">Importar </span>CSV</span>
+            <Upload className="h-4 w-4" /> <span className="hidden sm:inline">Importar CSV</span>
           </button>
           <input ref={importRef} type="file" accept=".csv" className="hidden" onChange={handleImportFile} />
-          <button onClick={() => abrirModal()} className="btn-pilula btn-pilula-forte"><Plus className="h-4 w-4" /> Novo Lead</button>
+          <button onClick={() => abrirModal()} className="btn-pilula btn-pilula-forte ml-auto md:ml-0"><Plus className="h-4 w-4" /> Novo<span className="max-sm:hidden">&nbsp;Lead</span></button>
         </div>
 
         {/* Etapas: (quantidade) - Nome · ORC / Manutenção */}
