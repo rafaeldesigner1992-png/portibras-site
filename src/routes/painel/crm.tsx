@@ -3948,10 +3948,10 @@ function CrmPage() {
       {festa && !cardAberto && <Comemoracao nome={usuarioFesta?.nome ?? ""} valor={festa.valor} onFim={() => setFesta(null)} />}
       {/* CARD DETALHADO — Modal fullscreen */}
       {cardAberto && (
-        <div className={cn("fixed inset-0 z-50 flex flex-col transition-colors duration-700", cardAberto.etapa === "fechado" ? "bg-emerald-50/70" : "bg-white")}>
+        <div className={cn("fixed inset-0 z-50 flex flex-col transition-colors duration-700", cardAberto.etapa === "fechado" ? "bg-[#ecfdf3]" : "bg-white")}>
           {festa && <Comemoracao nome={usuarioFesta?.nome ?? ""} valor={festa.valor} onFim={() => setFesta(null)} />}
           {/* Header */}
-          <div className={cn("flex items-center justify-between px-6 py-4 border-b flex-shrink-0 transition-colors duration-700", cardAberto.etapa === "fechado" ? "border-emerald-200 bg-emerald-50" : "border-gray-200 bg-white")}>
+          <div className={cn("flex items-center justify-between px-6 py-4 border-b flex-shrink-0 transition-colors duration-700", cardAberto.etapa === "fechado" ? "border-emerald-200 bg-[#dcfce9]" : "border-gray-200 bg-white")}>
             <div className="flex items-center gap-4 min-w-0">
               <button onClick={() => setCardAberto(null)} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 flex-shrink-0" title="Fechar">
                 <X className="h-5 w-5" />
