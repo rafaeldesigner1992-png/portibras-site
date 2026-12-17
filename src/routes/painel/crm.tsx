@@ -5438,6 +5438,7 @@ function CrmPage() {
                   <OrcamentosEnviados
                     leadId={cardAberto.id}
                     fechado={cardAberto.etapa === "fechado"}
+                    leadEmpresa={cardAberto.empresa} leadNome={cardAberto.nome} leadCnpj={cardAberto.cnpj}
                     onValorCard={valor => {
                       setCardAberto(prev => prev ? { ...prev, valor_estimado: valor } : prev);
                       setLeads(ls => ls.map(l => l.id === cardAberto.id ? { ...l, valor_estimado: valor } : l));

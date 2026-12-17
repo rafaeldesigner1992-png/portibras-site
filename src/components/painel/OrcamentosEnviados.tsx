@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import { CheckCircle2, Circle, FileText, Link2, Link2Off, Loader2, Trash2, Upload, ExternalLink, AlertTriangle } from "lucide-react";
+import { Search, CheckCircle2, Circle, FileText, Link2, Link2Off, Loader2, Trash2, Upload, ExternalLink, AlertTriangle } from "lucide-react";
 
 export interface OrcEnviado {
   id: string; lead_id: string; numero: string | null; valor: number | null;
@@ -42,9 +42,10 @@ async function lerPdf(file: File): Promise<{ numero: string | null; valor: numbe
 }
 
 export function OrcamentosEnviados({
-  leadId, fechado, onValorCard, onMudou,
+  leadId, fechado, onValorCard, onMudou, leadEmpresa, leadNome, leadCnpj,
 }: {
   leadId: string;
+  leadEmpresa?: string; leadNome?: string; leadCnpj?: string;
   fechado: boolean;
   /** valor que o card do CRM deve mostrar (orçamento escolhido, ou o mais recente se nenhum foi escolhido) */
   onValorCard: (valor: number) => void;
@@ -56,6 +57,49 @@ export function OrcamentosEnviados({
   const [erro, setErro] = useState("");
   const [tabelaFalta, setTabelaFalta] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // ── Buscar orçamentos em aberto no Conta Azul e vincular ao card ──
+  type VendaCA = { id: string; numero: string | null; cliente_nome: string; cliente_documento: string | null; valor_total: number; status: string; data_emissao: string | null };
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [termo, setTermo] = useState("");
+  const [resultados, setResultados] = useState<VendaCA[]>([]);
+  const [buscando, setBuscando] = useState(false);
+  const [vinculando, setVinculando] = useState<string | null>(null);
+
+  async function buscarCA(t: string) {
+    setBuscando(true); setErro("");
+    const digitos = t.replace(/\D/g, "");
+    let q = supabase.from("ca_vendas").select("id, numero, cliente_nome, cliente_documento, valor_total, status, data_emissao")
+      .or("status.ilike.%orcamento%,status.ilike.%orçamento%").order("data_emissao", { ascending: false }).limit(60);
+    const termoLimpo = t.trim().replace(/[%,()]/g, " ");
+    if (digitos.length >= 11) q = q.ilike("cliente_documento", `%${digitos}%`);
+    else if (/^\d{1,9}$/.test(termoLimpo)) q = q.ilike("numero", `%${termoLimpo}%`);
+    else if (termoLimpo) q = q.ilike("cliente_nome", `%${termoLimpo}%`);
+    const { data, error } = await q;
+    setBuscando(false);
+    if (error) { setErro(`Erro ao buscar no Conta Azul: ${error.message}`); return; }
+    setResultados((data ?? []) as VendaCA[]);
+  }
+
+  function abrirBusca() {
+    const inicial = (leadCnpj && leadCnpj.replace(/\D/g, "").length >= 11) ? leadCnpj : (leadEmpresa || leadNome || "");
+    setTermo(inicial); setBuscaAberta(v => !v);
+    if (!buscaAberta) void buscarCA(inicial);
+  }
+
+  async function vincularVenda(v: VendaCA) {
+    setVinculando(v.id); setErro("");
+    const { error } = await supabase.from("crm_orcamentos_enviados").insert({
+      lead_id: leadId, numero: (v.numero ?? "").replace(/\D/g, "").replace(/^0+/, "") || null, valor: v.valor_total,
+      arquivo_nome: null, arquivo_path: null, ca_venda_id: v.id, ca_status: v.status, ca_cliente: v.cliente_nome,
+    });
+    setVinculando(null);
+    if (error) { setErro(`Erro ao vincular: ${error.message}`); return; }
+    await carregar();
+    const { data } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false });
+    if (data && !fechado) await sincronizarValorCard(data as OrcEnviado[]);
+    onMudou?.();
+  }
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false });
@@ -149,7 +193,11 @@ export function OrcamentosEnviados({
           <FileText className="h-3.5 w-3.5" /> Orçamentos enviados ao cliente
           {itens.length > 0 && <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">{itens.length}</span>}
         </p>
-        <div>
+        <div className="flex items-center gap-2">
+          <button onClick={abrirBusca} disabled={tabelaFalta}
+            className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50", buscaAberta ? "border-sky-400 bg-sky-50 text-sky-700" : "border-sky-300 text-sky-600 hover:bg-sky-50")}>
+            <Link2 className="h-3.5 w-3.5" /> Buscar no Conta Azul
+          </button>
           <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={e => adicionar(e.target.files)} />
           <button onClick={() => inputRef.current?.click()} disabled={enviando || tabelaFalta}
             className="flex items-center gap-1.5 rounded-lg border border-[#1a6b2f] px-2.5 py-1.5 text-xs font-semibold text-[#1a6b2f] hover:bg-green-50 disabled:opacity-50">
@@ -158,6 +206,42 @@ export function OrcamentosEnviados({
           </button>
         </div>
       </div>
+
+      {buscaAberta && (
+        <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sky-700">Orçamentos em aberto no Conta Azul</p>
+          <form className="mb-2 flex gap-2" onSubmit={e => { e.preventDefault(); void buscarCA(termo); }}>
+            <input value={termo} onChange={e => setTermo(e.target.value)} placeholder="Nome do cliente, CNPJ ou nº do orçamento"
+              className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-400" />
+            <button type="submit" className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">
+              {buscando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />} Buscar
+            </button>
+          </form>
+          {buscando ? null : resultados.length === 0 ? (
+            <p className="text-xs text-gray-500">Nenhum orçamento em aberto encontrado. Tente só uma parte do nome, ou deixe vazio para ver os mais recentes. A lista vem da última sincronização com o Conta Azul.</p>
+          ) : (
+            <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+              {resultados.map(v => {
+                const jaTem = itens.some(i => i.ca_venda_id === v.id);
+                return (
+                  <li key={v.id} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-gray-800">Orçamento nº {v.numero ?? "—"} <span className="font-normal text-gray-400">· {v.cliente_nome}</span></p>
+                      <p className="text-[11px] text-gray-400">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR") : "sem data"}</p>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold tabular-nums text-[#1a6b2f]">{brl(v.valor_total)}</span>
+                    <a href={`https://app.contaazul.com/sales/quotes/${v.id}`} target="_blank" rel="noopener noreferrer" title="Abrir no Conta Azul" className="shrink-0 text-gray-400 hover:text-sky-600"><ExternalLink className="h-3.5 w-3.5" /></a>
+                    <button disabled={jaTem || vinculando === v.id} onClick={() => vincularVenda(v)}
+                      className="shrink-0 rounded-md bg-[#1a6b2f] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#155824] disabled:bg-gray-200 disabled:text-gray-400">
+                      {jaTem ? "Vinculado" : vinculando === v.id ? "…" : "Vincular"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       {tabelaFalta && (
         <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
@@ -183,7 +267,7 @@ export function OrcamentosEnviados({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <button onClick={() => abrir(o)} className="flex max-w-full items-center gap-1 truncate text-xs font-semibold text-gray-800 hover:underline">
-                          <FileText className="h-3.5 w-3.5 shrink-0 text-gray-400" /><span className="truncate">{o.arquivo_nome ?? "orçamento.pdf"}</span>
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-gray-400" /><span className="truncate">{o.arquivo_nome ?? `Orçamento nº ${o.numero ?? "—"} (Conta Azul)`}</span>
                         </button>
                         {o.escolhido && <span className="rounded-full bg-[#1a6b2f] px-2 py-0.5 text-[10px] font-bold text-white">ESCOLHIDO</span>}
                         {vinculado
