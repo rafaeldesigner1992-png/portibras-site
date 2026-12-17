@@ -4,7 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
 import { MobileNav } from "@/components/painel/MobileNav";
 import { TopoPainel } from "@/components/painel/TopoPainel";
-import { useTema } from "@/lib/tema";
+import { useTema, aplicarTemaRemoto } from "@/lib/tema";
+import { registrarPreferenciasRemotas, reiniciarPreferencias } from "@/lib/preferencias";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel")({
@@ -47,6 +48,16 @@ function PainelLayout() {
     agendar();
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, [loading, usuario]);
+
+  // Preferências do usuário (tema, cor, menu) vêm do cadastro: iguais no celular, iPad e computador
+  const usuarioId = usuario?.id;
+  useEffect(() => {
+    if (!usuario) return;
+    reiniciarPreferencias();
+    registrarPreferenciasRemotas(usuario.preferencias);
+    aplicarTemaRemoto(usuario.preferencias?.tema_modo, usuario.preferencias?.tema_acento);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuarioId]);
 
   useEffect(() => {
     if (!loading && !usuario) {

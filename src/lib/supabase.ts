@@ -21,6 +21,7 @@ export interface Usuario {
   ativo: boolean;
   criado_em: string;
   foto_url?: string | null;
+  preferencias?: Record<string, unknown> | null;
 }
 
 export const PERFIS: Record<Perfil, { label: string; cor: string }> = {

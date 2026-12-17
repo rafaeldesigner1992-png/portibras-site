@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { salvarPreferencias } from "@/lib/preferencias";
 
-// Tema do painel interno: claro/escuro + esquema de cores (acento). Fica salvo neste navegador.
+// Tema do painel interno: claro/escuro + esquema de cores (acento). Fica salvo neste navegador e no cadastro do usuário.
 export type Modo = "escuro" | "claro";
 export const ACENTOS = [
   { key: "verde",   nome: "Verde",   cor: "#2fd16a" },
@@ -32,6 +33,16 @@ function mudar(parcial: Partial<Estado>) {
   estado = { ...estado, ...parcial };
   try { localStorage.setItem(KEY, JSON.stringify(estado)); } catch { /* sem armazenamento */ }
   ouvintes.forEach(f => f());
+  salvarPreferencias({ tema_modo: estado.modo, tema_acento: estado.acento });
+}
+
+/** Aplica o tema guardado no cadastro do usuário (vale em todos os aparelhos) */
+export function aplicarTemaRemoto(modo: unknown, acento: unknown) {
+  const p: Partial<Estado> = {};
+  if (modo === "claro" || modo === "escuro") p.modo = modo;
+  if (ACENTOS.some(a => a.key === acento)) p.acento = acento as Acento;
+  if (Object.keys(p).length) mudar(p);
+  else salvarPreferencias({ tema_modo: estado.modo, tema_acento: estado.acento }); // primeira vez: leva a escolha deste aparelho para o cadastro
 }
 
 export function useTema() {

@@ -1,10 +1,13 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase";
 
 // Foto do usuário do painel: miniatura 256x256 guardada no cadastro (usuarios.foto_url) e neste navegador.
 const chave = (id: string) => `portibras_foto_${id}`;
 const ouvintes = new Set<() => void>();
 let versao = 0;
+// Foto escolhida nesta sessão (vale mais que o cadastro carregado no login); "" = removida
+const sessao = new Map<string, string>();
+const jaEnviadas = new Set<string>();
 const avisar = () => { versao++; ouvintes.forEach(f => f()); };
 
 export function lerFotoLocal(id: string | undefined): string | null {
@@ -35,7 +38,18 @@ export function reduzirImagem(arquivo: File, lado = 256): Promise<string> {
 
 export function useFotoUsuario(usuarioId: string | undefined, fotoDoCadastro?: string | null) {
   useSyncExternalStore(f => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => versao, () => 0);
-  const foto = lerFotoLocal(usuarioId) ?? fotoDoCadastro ?? null;
+  // O cadastro (igual em todos os aparelhos) vale mais que a cópia deste navegador
+  const daSessao = usuarioId && sessao.has(usuarioId) ? (sessao.get(usuarioId) || null) : undefined;
+  const foto = daSessao !== undefined ? daSessao : (fotoDoCadastro ?? lerFotoLocal(usuarioId) ?? null);
+
+  // Foto que só existe neste aparelho (escolhida antes de rodar a migração): envia para o cadastro uma vez
+  useEffect(() => {
+    if (!usuarioId || fotoDoCadastro || jaEnviadas.has(usuarioId)) return;
+    const local = lerFotoLocal(usuarioId);
+    if (!local) return;
+    jaEnviadas.add(usuarioId);
+    void supabase.rpc("fn_salvar_minha_foto", { p_foto: local });
+  }, [usuarioId, fotoDoCadastro]);
 
   /** Salva a foto. Retorna se ficou gravada no cadastro (vale em qualquer aparelho) ou só neste navegador. */
   async function salvar(arquivo: File): Promise<{ ok: boolean; noCadastro: boolean; erro?: string }> {
@@ -43,6 +57,7 @@ export function useFotoUsuario(usuarioId: string | undefined, fotoDoCadastro?: s
     try {
       const dataUrl = await reduzirImagem(arquivo);
       try { localStorage.setItem(chave(usuarioId), dataUrl); } catch { /* sem armazenamento local */ }
+      sessao.set(usuarioId, dataUrl);
       avisar();
       const { error } = await supabase.rpc("fn_salvar_minha_foto", { p_foto: dataUrl });
       return { ok: true, noCadastro: !error };
@@ -54,6 +69,7 @@ export function useFotoUsuario(usuarioId: string | undefined, fotoDoCadastro?: s
   async function remover() {
     if (!usuarioId) return;
     try { localStorage.removeItem(chave(usuarioId)); } catch { /* ignore */ }
+    sessao.set(usuarioId, "");
     avisar();
     await supabase.rpc("fn_salvar_minha_foto", { p_foto: null });
   }

@@ -37,6 +37,7 @@ import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTema, ACENTOS } from "@/lib/tema";
+import { salvarPreferencias } from "@/lib/preferencias";
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 
@@ -108,7 +109,14 @@ export function PainelSidebar() {
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, String(recolhidoManual)); }
     catch { /* ignore */ }
+    salvarPreferencias({ sidebar_recolhida: recolhidoManual });
   }, [recolhidoManual]);
+  // menu recolhido/aberto guardado no cadastro vale em todos os aparelhos
+  useEffect(() => {
+    const v = usuario?.preferencias?.sidebar_recolhida;
+    if (typeof v === "boolean") setRecolhido(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuario?.id]);
 
   async function abrirModal() {
     setModalAberto(true);
