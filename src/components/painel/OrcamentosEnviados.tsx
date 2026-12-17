@@ -372,10 +372,10 @@ export function OrcamentosEnviados({
     for (const o of atuais) {
       const path = o.arquivo_path ?? `conta-azul:${o.id}`;
       const nome = o.arquivo_nome ?? `Orçamento nº ${o.numero ?? "—"} — ${brl(o.valor)} (Conta Azul)`;
-      const status = o.escolhido ? "fechado" : "enviado";
       const existente = (props ?? []).find(x => x.storage_path === path);
-      if (existente) await supabase.from("crm_propostas").update({ nome_arquivo: nome, status }).eq("id", existente.id);
-      else { const { error } = await supabase.from("crm_propostas").insert({ lead_id: leadId, tipo: "orcamento", nome_arquivo: nome, storage_path: path, status, conteudo: null }); if (!error) novasProp++; }
+      // Atualizar tudo nunca muda o status da proposta: ele só vira "fechado" pelo botão da proposta ou ao fechar a etapa do card
+      if (existente) await supabase.from("crm_propostas").update({ nome_arquivo: nome }).eq("id", existente.id);
+      else { const { error } = await supabase.from("crm_propostas").insert({ lead_id: leadId, tipo: "orcamento", nome_arquivo: nome, storage_path: path, status: "enviado", conteudo: null }); if (!error) novasProp++; }
     }
 
     // Histórico: uma linha por orçamento, só quando o conteúdo mudou
@@ -384,7 +384,7 @@ export function OrcamentosEnviados({
     let novasHist = 0;
     for (const o of atuais) {
       const d = o.detalhe;
-      const partes = [`📋 Orçamento nº ${o.numero ?? "—"}${o.ca_venda_id ? " (Conta Azul)" : ""}${o.escolhido ? " — ESCOLHIDO" : ""}`,
+      const partes = [`📋 Orçamento nº ${o.numero ?? "—"}${o.ca_venda_id ? " (Conta Azul)" : ""}${o.escolhido ? " — VINCULADO AO CARD" : ""}`,
         o.ca_status ? `Status: ${statusLegivel(o.ca_status)}` : null,
         d?.total_bruto != null ? `Total bruto: ${brl(d.total_bruto)}` : null,
         d?.desconto ? `Desconto: ${brl(d.desconto)}` : null,
@@ -410,7 +410,6 @@ export function OrcamentosEnviados({
       if (error) setErro(error.message);
       else {
         if (o.valor && o.valor > 0) { await supabase.from("crm_leads").update({ valor_estimado: o.valor }).eq("id", leadId); onValorCard(o.valor); }
-        await historico(`✅ Cliente fechou com o orçamento nº ${o.numero ?? "—"} — ${brl(o.valor)}`);
       }
     }
     await vincular();
@@ -501,7 +500,7 @@ export function OrcamentosEnviados({
 
       {carregando ? <Loader2 className="h-4 w-4 animate-spin text-gray-300" />
         : itens.length === 0 && !tabelaFalta ? (
-          <p className="text-xs text-gray-400">Anexe aqui cada orçamento que enviar. O sistema lê o número, procura no Conta Azul e, quando o cliente fechar, você marca qual foi o escolhido.</p>
+          <p className="text-xs text-gray-400">Anexe aqui cada orçamento que enviar. O sistema lê o número, procura no Conta Azul e você marca qual deles fica vinculado ao card (o valor dele aparece no card). O orçamento só vira "fechado" ao fechar a etapa do card ou na aba Propostas.</p>
         ) : (
           <ul className="space-y-2">
             {itens.map(o => {
@@ -510,7 +509,7 @@ export function OrcamentosEnviados({
               return (
                 <li key={o.id} className={cn("rounded-xl border p-3", o.escolhido ? "border-[#1a6b2f] bg-green-50/60" : "border-gray-200")}>
                   <div className="flex items-start gap-2">
-                    <button onClick={() => escolher(o)} title={o.escolhido ? "Desmarcar" : "O cliente fechou este"} className="mt-0.5 shrink-0">
+                    <button onClick={() => escolher(o)} title={o.escolhido ? "Desvincular do card" : "Vincular este ao card"} className="mt-0.5 shrink-0">
                       {o.escolhido ? <CheckCircle2 className="h-5 w-5 text-[#1a6b2f]" /> : <Circle className="h-5 w-5 text-gray-300 hover:text-[#1a6b2f]" />}
                     </button>
                     <div className="min-w-0 flex-1">
@@ -518,7 +517,7 @@ export function OrcamentosEnviados({
                         <button onClick={() => abrir(o)} className="flex max-w-full items-center gap-1 truncate text-xs font-semibold text-gray-800 hover:underline">
                           <FileText className="h-3.5 w-3.5 shrink-0 text-gray-400" /><span className="truncate">{o.arquivo_nome ?? `Orçamento nº ${o.numero ?? "—"} (Conta Azul)`}</span>
                         </button>
-                        {o.escolhido && <span className="rounded-full bg-[#1a6b2f] px-2 py-0.5 text-[10px] font-bold text-white">ESCOLHIDO</span>}
+                        {o.escolhido && <span className="rounded-full bg-[#1a6b2f] px-2 py-0.5 text-[10px] font-bold text-white">VINCULADO</span>}
                         {vinculado
                           ? <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold", fat ? "bg-emerald-100 text-emerald-700" : "bg-sky-100 text-sky-700")}><Link2 className="h-3 w-3" />Conta Azul · {fat ? "VENDA FATURADA" : statusLegivel(o.ca_status) || "vinculado"}</span>
                           : <span className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500"><Link2Off className="h-3 w-3" />{o.numero ? "Não achei no Conta Azul (ainda)" : "Sem número"}</span>}

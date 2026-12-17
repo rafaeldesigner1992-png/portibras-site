@@ -2911,7 +2911,7 @@ function CrmPage() {
 
       // Orçamento ESCOLHIDO (PDF enviado ao cliente) tem prioridade sobre qualquer outro valor
       const { data: escolhidoRows } = await supabase
-        .from("crm_orcamentos_enviados").select("valor, numero, ca_venda_id")
+        .from("crm_orcamentos_enviados").select("id, valor, numero, ca_venda_id, arquivo_path")
         .eq("lead_id", lead.id).eq("escolhido", true).limit(1);
       const escolhidoOrc = escolhidoRows?.[0] ?? null;
 
@@ -2926,6 +2926,13 @@ function CrmPage() {
         ...(valorVenda ? { valor_estimado: valorVenda } : {}),
       }).eq("id", lead.id);
       if (errLead) throw new Error(`Erro ao fechar lead: ${errLead.message}`);
+
+      // 2b. A proposta do orçamento vinculado passa a "fechado" automaticamente
+      if (escolhidoOrc) {
+        const caminho = (escolhidoOrc as { arquivo_path?: string | null }).arquivo_path ?? `conta-azul:${(escolhidoOrc as { id: string }).id}`;
+        await supabase.from("crm_propostas").update({ status: "fechado" }).eq("lead_id", lead.id).eq("tipo", "orcamento").eq("storage_path", caminho);
+        carregarPropostas(lead.id);
+      }
 
       // 3. Registra lançamento de receita no Financeiro
       if (valorVenda > 0) {
