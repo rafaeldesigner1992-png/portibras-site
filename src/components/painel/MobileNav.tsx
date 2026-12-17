@@ -96,7 +96,7 @@ export function MobileNav() {
                 className={cn(
                   "flex h-11 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-all duration-200 active:scale-95",
                   ativo
-                    ? "bg-white/14 px-4 text-[#5eea8a]"
+                    ? "bg-white/14 px-4 text-[color:var(--ac-soft)]"
                     : "w-11 text-white/60"
                 )}
               >
@@ -114,7 +114,7 @@ export function MobileNav() {
           aria-label="Abrir menu"
           className={cn(
             "pointer-events-auto flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#0d1710]/85 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-transform active:scale-95",
-            !algumaDaBarraAtiva ? "text-[#5eea8a]" : "text-white/70"
+            !algumaDaBarraAtiva ? "text-[color:var(--ac-soft)]" : "text-white/70"
           )}
         >
           <LayoutGrid className="h-5 w-5" />
@@ -167,7 +167,7 @@ export function MobileNav() {
                     className={cn(
                       "flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 transition-colors active:scale-[0.98]",
                       ativo
-                        ? "border-[#5eea8a]/40 bg-[#5eea8a]/12 text-[#5eea8a]"
+                        ? "border-[#5eea8a]/40 bg-[#5eea8a]/12 text-[color:var(--ac-soft)]"
                         : "border-white/8 bg-white/[0.06] text-white/90"
                     )}
                   >

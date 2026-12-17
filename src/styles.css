@@ -323,13 +323,26 @@
   }
 }
 
+/* ═══ Esquemas de cor do painel (acento) ═══ */
+.painel-dark, .painel-tema {
+  --ac: #1a6b2f; --ac-2: #2d8f47; --ac-hover: #155a27;
+  --ac-soft: #5eea8a; --ac-soft-2: #2fd16a; --ac-soft-rgb: 94,234,138;
+  --pd-solid: #ffffff;
+}
+.painel-dark { --pd-solid: #0a110d; }
+.painel-tema[data-acento="azul"]    { --ac:#1d4ed8; --ac-2:#3b82f6; --ac-hover:#1e40af; --ac-soft:#8dbbff; --ac-soft-2:#4f93ff; --ac-soft-rgb:141,187,255; }
+.painel-tema[data-acento="roxo"]    { --ac:#6d28d9; --ac-2:#8b5cf6; --ac-hover:#5b21b6; --ac-soft:#c2a8ff; --ac-soft-2:#9b72ff; --ac-soft-rgb:194,168,255; }
+.painel-tema[data-acento="laranja"] { --ac:#c2410c; --ac-2:#f97316; --ac-hover:#9a3412; --ac-soft:#ffb27a; --ac-soft-2:#ff8a3d; --ac-soft-rgb:255,178,122; }
+.painel-tema[data-acento="rosa"]    { --ac:#be185d; --ac-2:#ec4899; --ac-hover:#9d174d; --ac-soft:#ff9bc9; --ac-soft-2:#ff5fa8; --ac-soft-rgb:255,155,201; }
+.painel-tema[data-acento="ciano"]   { --ac:#0e7490; --ac-2:#06b6d4; --ac-hover:#155e75; --ac-soft:#6ee7f9; --ac-soft-2:#22d3ee; --ac-soft-rgb:110,231,249; }
+
 /* ═══════════════════════════════════════════════════════════════
    PAINEL — TEMA ESCURO "CRISTAL" (mesma linguagem do app financeiro)
    Escopado em .painel-dark: preto esverdeado, ilhas de vidro,
    acento verde-limão. Sobrescreve as utilidades claras do Tailwind.
    ═══════════════════════════════════════════════════════════════ */
 .painel-dark {
-  --pd-accent: #5eea8a;
+  --pd-accent: var(--ac-soft);
   --pd-accent-2: #2fd16a;
   --pd-glass: linear-gradient(150deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,.035) 100%);
   --pd-glass-solid: linear-gradient(150deg, #16201a 0%, #0d1510 100%);
@@ -337,7 +350,7 @@
   color-scheme: dark;
   color: #e8efe9;
   background:
-    radial-gradient(900px 520px at 88% -8%, rgba(94,234,138,.16), transparent 62%),
+    radial-gradient(900px 520px at 88% -8%, rgba(var(--ac-soft-rgb),.16), transparent 62%),
     radial-gradient(760px 520px at -12% 108%, rgba(56,160,255,.10), transparent 60%),
     radial-gradient(600px 400px at 50% 50%, rgba(130,90,255,.05), transparent 70%),
     #050806;
@@ -369,7 +382,7 @@
 .painel-dark .fixed.inset-0.bg-gray-50 {
   background: #0a110d;
   background-image:
-    radial-gradient(900px 520px at 88% -8%, rgba(94,234,138,.10), transparent 62%),
+    radial-gradient(900px 520px at 88% -8%, rgba(var(--ac-soft-rgb),.10), transparent 62%),
     radial-gradient(760px 520px at -12% 108%, rgba(56,160,255,.07), transparent 60%);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -431,38 +444,38 @@
 .painel-dark input::placeholder, .painel-dark textarea::placeholder { color: #6b7d73; }
 .painel-dark select option { background: #0f1712; color: #f4f8f5; }
 .painel-dark input:focus, .painel-dark select:focus, .painel-dark textarea:focus {
-  border-color: rgba(94,234,138,.6);
+  border-color: rgba(var(--ac-soft-rgb),.6);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(94,234,138,.15);
+  box-shadow: 0 0 0 3px rgba(var(--ac-soft-rgb),.15);
 }
 .painel-dark .input-field { background-color: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #f4f8f5; }
 
 /* Verde da marca -> verde-limão luminoso */
 .painel-dark .text-\[\#1a6b2f\] { color: var(--pd-accent); }
-.painel-dark .text-\[\#1a6b2f\]\/70 { color: rgba(94,234,138,.7); }
+.painel-dark .text-\[\#1a6b2f\]\/70 { color: rgba(var(--ac-soft-rgb),.7); }
 .painel-dark .hover\:text-green-700:hover { color: var(--pd-accent); }
-.painel-dark .border-\[\#1a6b2f\] { border-color: rgba(94,234,138,.6); }
-.painel-dark .border-\[\#1a6b2f\]\/15, .painel-dark .border-\[\#1a6b2f\]\/20 { border-color: rgba(94,234,138,.22); }
-.painel-dark .border-\[\#1a6b2f\]\/30, .painel-dark .border-\[\#1a6b2f\]\/40 { border-color: rgba(94,234,138,.38); }
-.painel-dark .bg-\[\#1a6b2f\]\/5  { background-color: rgba(94,234,138,.07); }
-.painel-dark .bg-\[\#1a6b2f\]\/8  { background-color: rgba(94,234,138,.10); }
-.painel-dark .bg-\[\#1a6b2f\]\/10 { background-color: rgba(94,234,138,.13); }
-.painel-dark .bg-\[\#1a6b2f\]\/15 { background-color: rgba(94,234,138,.19); }
-.painel-dark .bg-\[\#f0f9f2\], .painel-dark .bg-\[\#e8f5ec\] { background-color: rgba(94,234,138,.10); }
+.painel-dark .border-\[\#1a6b2f\] { border-color: rgba(var(--ac-soft-rgb),.6); }
+.painel-dark .border-\[\#1a6b2f\]\/15, .painel-dark .border-\[\#1a6b2f\]\/20 { border-color: rgba(var(--ac-soft-rgb),.22); }
+.painel-dark .border-\[\#1a6b2f\]\/30, .painel-dark .border-\[\#1a6b2f\]\/40 { border-color: rgba(var(--ac-soft-rgb),.38); }
+.painel-dark .bg-\[\#1a6b2f\]\/5  { background-color: rgba(var(--ac-soft-rgb),.07); }
+.painel-dark .bg-\[\#1a6b2f\]\/8  { background-color: rgba(var(--ac-soft-rgb),.10); }
+.painel-dark .bg-\[\#1a6b2f\]\/10 { background-color: rgba(var(--ac-soft-rgb),.13); }
+.painel-dark .bg-\[\#1a6b2f\]\/15 { background-color: rgba(var(--ac-soft-rgb),.19); }
+.painel-dark .bg-\[\#f0f9f2\], .painel-dark .bg-\[\#e8f5ec\] { background-color: rgba(var(--ac-soft-rgb),.10); }
 .painel-dark .text-\[\#C94500\] { color: #ff9a5c; }
 .painel-dark .bg-\[\#1a6b2f\],
 .painel-dark .hover\:bg-\[\#155824\]:hover,
 .painel-dark .hover\:bg-\[\#155a27\]:hover,
 .painel-dark .hover\:bg-\[\#155825\]:hover {
-  background-image: linear-gradient(135deg, #6af39a 0%, #2fd16a 100%);
-  background-color: #2fd16a;
+  background-image: linear-gradient(135deg, var(--ac-soft) 0%, var(--ac-soft-2) 100%);
+  background-color: var(--ac-soft-2);
   color: #04170a;
-  box-shadow: 0 8px 22px -8px rgba(94,234,138,.55);
+  box-shadow: 0 8px 22px -8px rgba(var(--ac-soft-rgb),.55);
 }
 .painel-dark .bg-\[\#1a6b2f\].text-white, .painel-dark .bg-\[\#1a6b2f\] .text-white { color: #04170a; }
 .painel-dark .hover\:bg-\[\#155824\]:hover, .painel-dark .hover\:bg-\[\#155a27\]:hover, .painel-dark .hover\:bg-\[\#155825\]:hover { filter: brightness(1.08); }
-.painel-dark .from-\[\#1a6b2f\] { --tw-gradient-from: #2fd16a; }
-.painel-dark .to-\[\#2d8f47\] { --tw-gradient-to: #5eea8a; }
+.painel-dark .from-\[\#1a6b2f\] { --tw-gradient-from: var(--ac-soft-2); }
+.painel-dark .to-\[\#2d8f47\] { --tw-gradient-to: var(--ac-soft); }
 .painel-dark .border-t-transparent { border-top-color: transparent; }
 
 .painel-dark .bg-red-50 { background-color: color-mix(in oklab, var(--color-red-500) 11%, transparent); }
@@ -761,3 +774,82 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 
 .gauge-tick-off { stroke: #e5e7eb; }
 .painel-dark .gauge-tick-off { stroke: #1f2a22; }
+
+
+/* ═══ Painel · tema CLARO (sem .painel-dark): a marca segue o esquema de cores escolhido ═══ */
+.painel-tema.painel-shell:not(.painel-dark) {
+  background:
+    radial-gradient(900px 560px at 86% -10%, color-mix(in srgb, var(--ac) 17%, transparent), transparent 62%),
+    radial-gradient(760px 520px at -10% 105%, rgba(56,160,255,.13), transparent 60%),
+    #edf1ef;
+  color: #1f2a24;
+}
+.painel-tema:not(.painel-dark) .text-\[\#1a6b2f\],
+.painel-tema:not(.painel-dark) .hover\:text-\[\#1a6b2f\]:hover { color: var(--ac); }
+.painel-tema:not(.painel-dark) .text-\[\#1a6b2f\]\/70 { color: color-mix(in srgb, var(--ac) 70%, transparent); }
+.painel-tema:not(.painel-dark) .bg-\[\#1a6b2f\] { background-color: var(--ac); }
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#155a27\]:hover,
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#1a6b2f\]:hover { background-color: var(--ac-hover); }
+.painel-tema:not(.painel-dark) .bg-\[\#1a6b2f\]\/5  { background-color: color-mix(in srgb, var(--ac) 5%, transparent); }
+.painel-tema:not(.painel-dark) .bg-\[\#1a6b2f\]\/8  { background-color: color-mix(in srgb, var(--ac) 8%, transparent); }
+.painel-tema:not(.painel-dark) .bg-\[\#1a6b2f\]\/10,
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#1a6b2f\]\/10:hover { background-color: color-mix(in srgb, var(--ac) 10%, transparent); }
+.painel-tema:not(.painel-dark) .bg-\[\#1a6b2f\]\/15,
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#1a6b2f\]\/15:hover { background-color: color-mix(in srgb, var(--ac) 15%, transparent); }
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#1a6b2f\]\/20:hover { background-color: color-mix(in srgb, var(--ac) 20%, transparent); }
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#1a6b2f\]\/5:hover { background-color: color-mix(in srgb, var(--ac) 5%, transparent); }
+.painel-tema:not(.painel-dark) .bg-\[\#f0f9f2\], .painel-tema:not(.painel-dark) .bg-\[\#e8f5ec\],
+.painel-tema:not(.painel-dark) .hover\:bg-\[\#f0f9f2\]:hover, .painel-tema:not(.painel-dark) .hover\:bg-\[\#e8f5ec\]:hover { background-color: color-mix(in srgb, var(--ac) 9%, white); }
+.painel-tema:not(.painel-dark) .border-\[\#1a6b2f\],
+.painel-tema:not(.painel-dark) .hover\:border-\[\#1a6b2f\]:hover,
+.painel-tema:not(.painel-dark) .focus\:border-\[\#1a6b2f\]:focus { border-color: var(--ac); }
+.painel-tema:not(.painel-dark) .border-\[\#1a6b2f\]\/15, .painel-tema:not(.painel-dark) .border-\[\#1a6b2f\]\/20 { border-color: color-mix(in srgb, var(--ac) 20%, transparent); }
+.painel-tema:not(.painel-dark) .border-\[\#1a6b2f\]\/30, .painel-tema:not(.painel-dark) .border-\[\#1a6b2f\]\/40,
+.painel-tema:not(.painel-dark) .hover\:border-\[\#1a6b2f\]\/30:hover, .painel-tema:not(.painel-dark) .hover\:border-\[\#1a6b2f\]\/40:hover { border-color: color-mix(in srgb, var(--ac) 38%, transparent); }
+.painel-tema:not(.painel-dark) .focus\:ring-\[\#1a6b2f\]:focus { --tw-ring-color: var(--ac); }
+.painel-tema:not(.painel-dark) .focus\:ring-\[\#1a6b2f\]\/20:focus { --tw-ring-color: color-mix(in srgb, var(--ac) 20%, transparent); }
+.painel-tema:not(.painel-dark) .focus\:ring-\[\#1a6b2f\]\/30:focus { --tw-ring-color: color-mix(in srgb, var(--ac) 30%, transparent); }
+.painel-tema:not(.painel-dark) .focus\:ring-\[\#1a6b2f\]\/10:focus { --tw-ring-color: color-mix(in srgb, var(--ac) 10%, transparent); }
+.painel-tema:not(.painel-dark) .from-\[\#1a6b2f\] { --tw-gradient-from: var(--ac); }
+.painel-tema:not(.painel-dark) .to-\[\#2d8f47\] { --tw-gradient-to: var(--ac-2); }
+.painel-tema .accent-\[\#1a6b2f\] { accent-color: var(--ac); }
+.painel-tema.painel-dark .accent-\[\#1a6b2f\] { accent-color: var(--ac-soft-2); }
+
+/* ═══ Barra lateral · vidro flutuante ═══ */
+.painel-tema {
+  --sb-bg: linear-gradient(165deg, rgba(255,255,255,.86), rgba(255,255,255,.58));
+  --sb-line: rgba(255,255,255,.9);
+  --sb-shadow: 0 28px 60px -26px rgba(20,50,40,.38), inset 0 1px 0 #fff;
+  --sb-card: rgba(255,255,255,.95);
+  --sb-card-line: rgba(15,40,30,.07);
+  --sb-hover: rgba(15,40,30,.065);
+  --sb-text: #46544c;
+  --sb-muted: #8a978f;
+}
+.painel-tema.painel-dark {
+  --sb-bg: linear-gradient(165deg, rgba(255,255,255,.10), rgba(255,255,255,.035));
+  --sb-line: rgba(255,255,255,.11);
+  --sb-shadow: 0 28px 60px -22px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.09);
+  --sb-card: rgba(255,255,255,.065);
+  --sb-card-line: rgba(255,255,255,.08);
+  --sb-hover: rgba(255,255,255,.08);
+  --sb-text: #b9c8bf;
+  --sb-muted: #7d8f85;
+}
+.sb { background: var(--sb-bg); border: 1px solid var(--sb-line); box-shadow: var(--sb-shadow);
+  -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%); }
+.sb-card { background: var(--sb-card); border: 1px solid var(--sb-card-line); }
+.sb-item { display: flex; align-items: center; gap: .75rem; border-radius: .95rem; padding: .48rem .75rem;
+  font-size: .875rem; font-weight: 500; color: var(--sb-text); transition: background .15s, color .15s, transform .1s; }
+.sb-item:hover { background: var(--sb-hover); color: var(--ink, inherit); }
+.sb-item:active { transform: scale(.98); }
+.sb-item-on, .sb-item-on:hover { background: linear-gradient(135deg, var(--ac), var(--ac-2)); color: #fff;
+  box-shadow: 0 12px 24px -12px var(--ac); font-weight: 600; }
+.painel-dark .sb-item-on, .painel-dark .sb-item-on:hover { background: linear-gradient(135deg, var(--ac-soft), var(--ac-soft-2)); color: #04170a;
+  box-shadow: 0 12px 24px -12px rgba(var(--ac-soft-rgb), .7); }
+.sb-label { font-size: .7rem; font-weight: 600; letter-spacing: .02em; color: var(--sb-muted); }
+.sb-btn { display: flex; height: 2.25rem; width: 2.25rem; align-items: center; justify-content: center; border-radius: .8rem;
+  color: var(--sb-text); transition: background .15s, color .15s; }
+.sb-btn:hover { background: var(--sb-hover); }
+.sb-btn-on { background: var(--sb-hover); color: var(--ac); }
+.painel-dark .sb-btn-on { color: var(--ac-soft); }

@@ -3517,7 +3517,7 @@ function LogisticaPage() {
             {/* Painel lateral do card */}
             {pedidoAberto && (
               <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/30" onClick={e => e.target === e.currentTarget && setPedidoAberto(null)}>
-                <div className="relative h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col transition-[border-color] duration-500" style={{ backgroundColor: "#0a110d", backgroundImage: corEntrega.fundo, borderColor: corEntrega.borda }}>
+                <div className="relative h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col transition-[border-color] duration-500" style={{ backgroundColor: "var(--pd-solid, #fff)", backgroundImage: corEntrega.fundo, borderColor: corEntrega.borda }}>
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 shrink-0">
                     <div>

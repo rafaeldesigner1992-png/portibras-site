@@ -4223,7 +4223,7 @@ function CrmPage() {
               )}
 
               {/* Salvar / Atualizar — fixos no canto inferior esquerdo */}
-              <div className="sticky bottom-0 mt-auto space-y-2 border-t border-gray-100 bg-[#0a110d] p-3">
+              <div className="sticky bottom-0 mt-auto space-y-2 border-t border-gray-100 bg-[var(--pd-solid)] p-3">
                 <button
                   disabled={atualizandoCard || salvandoCard}
                   onClick={async () => {

@@ -4,6 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
 import { MobileNav } from "@/components/painel/MobileNav";
 import { TopoPainel } from "@/components/painel/TopoPainel";
+import { useTema } from "@/lib/tema";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel")({
   component: PainelLayout,
@@ -13,6 +15,7 @@ function PainelLayout() {
   const { usuario, loading } = useAuth();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
+  const { escuro, acento } = useTema();
 
   // Tabelas viram "cards" no celular: cada célula recebe o nome da coluna (data-label)
   useEffect(() => {
@@ -65,7 +68,7 @@ function PainelLayout() {
   if (!usuario) return null;
 
   return (
-    <div className="painel-dark painel-shell flex h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-hidden bg-gray-50">
+    <div data-acento={acento} className={cn("painel-tema painel-shell flex h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-hidden bg-gray-50", escuro && "painel-dark")}>
       {/* Sidebar — tablet (só ícones) e computador */}
       <div className="hidden md:flex">
         <PainelSidebar />

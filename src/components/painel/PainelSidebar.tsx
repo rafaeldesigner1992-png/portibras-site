@@ -23,12 +23,21 @@ import {
   Settings,
   Globe,
   Workflow,
+  ChevronLeft,
+  Sun,
+  Moon,
+  Palette,
+  Plus,
+  Check,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useTema, ACENTOS } from "@/lib/tema";
+
+const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 
 const MENU = [
   { modulo: "dashboard",   label: "Dashboard",        href: "/painel",               icon: LayoutDashboard },
@@ -244,152 +253,137 @@ export function PainelSidebar() {
     window.dispatchEvent(new CustomEvent("portibras:ticket-criado"));
   }
 
+  const { escuro, modo, acento, setModo, setAcento, alternarModo } = useTema();
+  const [paletaAberta, setPaletaAberta] = useState(false);
   const itensVisiveis = MENU.filter((item) => temAcesso(item.modulo));
+  const FERRAMENTAS = new Set(["/painel/hunter", "/painel/script-vendas", "/painel/marketing", "/painel/portal", "/painel/pessoas", "/painel/organograma"]);
+  const principais = itensVisiveis.filter(i => !FERRAMENTAS.has(i.href));
+  const ferramentas = itensVisiveis.filter(i => FERRAMENTAS.has(i.href));
+
+  const ItemMenu = ({ item }: { item: typeof MENU[number] }) => {
+    const Icon = item.icon;
+    const ativo = pathname === item.href || (item.href !== "/painel" && pathname.startsWith(item.href));
+    return (
+      <li>
+        <Link to={item.href} title={recolhido ? item.label : undefined}
+          className={cn("sb-item", recolhido && "mx-auto h-10 w-10 justify-center !px-0 !py-0", ativo && "sb-item-on")}>
+          <Icon className="h-[18px] w-[18px] flex-shrink-0" />
+          {!recolhido && <span className="flex-1 truncate">{item.label}</span>}
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <>
       {compacto && aberto && <div className="fixed inset-0 z-30 bg-black/40" onClick={() => setAberto(false)} />}
-      <div className={cn("relative flex-shrink-0", compacto && "w-[68px]")}>
+      <div className={cn("relative h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-shrink-0 p-3 pr-0", compacto && "w-[84px]")}>
       <aside
         className={cn(
-          "flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col border-r border-gray-200 bg-white transition-[width] duration-300 ease-in-out flex-shrink-0",
-          compacto ? "absolute left-0 top-0 z-40" : "relative",
+          "sb relative flex h-full flex-col rounded-[28px] p-3 transition-[width] duration-300 ease-in-out flex-shrink-0",
+          compacto && "absolute left-3 top-3 z-40 h-[calc(100%-1.5rem)]",
           compacto && aberto && "shadow-2xl",
-          recolhido ? "w-[68px]" : "w-64"
+          recolhido ? "w-[72px]" : "w-[17rem]"
         )}
       >
-        {/* Logo + botão toggle */}
-        <div className={cn(
-          "flex items-center border-b border-gray-100 transition-all duration-300",
-          recolhido ? "justify-center px-0 py-5" : "gap-3 px-6 py-5"
-        )}>
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#1a6b2f]">
-            <span className="text-sm font-bold text-white">P</span>
+        {/* Aba para recolher / abrir, na borda do painel */}
+        <button onClick={alternar} title={recolhido ? "Abrir menu" : "Recolher menu"} aria-label={recolhido ? "Abrir menu" : "Recolher menu"}
+          className="sb-card absolute -right-3 top-[3.9rem] z-10 flex h-7 w-6 items-center justify-center rounded-lg text-gray-500 shadow-md transition hover:text-gray-900">
+          {recolhido ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+        </button>
+
+        {/* Perfil */}
+        <div className={cn("flex items-center gap-3 pb-3", recolhido ? "justify-center" : "px-1 pt-1")}>
+          <div title={usuario?.nome} className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-base font-bold text-white shadow-lg ring-2 ring-white/60"
+            style={{ background: "linear-gradient(135deg, var(--ac), var(--ac-2))" }}>
+            {(usuario?.nome ?? "P").charAt(0).toUpperCase()}
           </div>
           {!recolhido && (
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-gray-900">PORTIBRAS</p>
-              <p className="text-xs text-gray-500">Painel Interno</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-gray-500">{saudacao()} 👋</p>
+              <p className="truncate text-base font-bold leading-tight text-gray-900">{usuario?.nome ?? "PORTIBRAS"}</p>
             </div>
           )}
-          {!recolhido && (
-            <button onClick={alternar} title="Recolher menu" aria-label="Recolher menu"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900">
-              <PanelLeftClose className="h-5 w-5" />
-            </button>
-          )}
         </div>
-        {recolhido && (
-          <div className="flex justify-center px-2 pt-3">
-            <button onClick={alternar} title="Abrir menu" aria-label="Abrir menu"
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-gray-50 text-gray-700 shadow-sm transition hover:bg-gray-100 active:scale-95">
-              <PanelLeftOpen className="h-5 w-5" />
-            </button>
-          </div>
-        )}
+        <div className="mb-2 h-px bg-gray-200/70" />
 
-        {/* Botão Abrir Ticket */}
-        {temAcesso("logistica") && (
-          <div className={cn("px-2 pt-3 pb-1", recolhido && "flex justify-center")}>
-            <button
-              onClick={abrirModal}
-              title={recolhido ? "Abrir Ticket" : undefined}
-              className={cn(
-                "flex items-center gap-2 rounded-lg bg-red-600 text-white text-xs font-semibold transition-colors hover:bg-red-700 active:scale-95",
-                recolhido ? "justify-center p-2.5" : "w-full px-3 py-2.5"
-              )}
-            >
-              <Ticket className="h-4 w-4 flex-shrink-0" />
-              {!recolhido && "Abrir Ticket"}
-            </button>
-          </div>
-        )}
-
-        {/* Menu */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-4">
-          <ul className="space-y-1">
-            {itensVisiveis.map((item) => {
-              const Icon = item.icon;
-              const ativo = pathname === item.href || (item.href !== "/painel" && pathname.startsWith(item.href));
-              return (
-                <li key={item.modulo + item.href}>
-                  <Link
-                    to={item.href}
-                    title={recolhido ? item.label : undefined}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                      recolhido && "justify-center px-0",
-                      ativo
-                        ? "bg-[#1a6b2f] text-white"
-                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-                    )}
-                  >
-                    <Icon className="h-4 w-4 flex-shrink-0" />
-                    {!recolhido && (
-                      <>
-                        <span className="flex-1 truncate">{item.label}</span>
-                        {ativo && <ChevronRight className="h-3 w-3 opacity-70" />}
-                      </>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
+        <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {!recolhido && <p className="sb-label mb-1.5 px-2">Menu: {principais.length}</p>}
+          <ul className="space-y-0.5">
+            {principais.map(item => <ItemMenu key={item.modulo + item.href} item={item} />)}
           </ul>
+
+          {ferramentas.length > 0 && (
+            <>
+              {!recolhido && <p className="sb-label mb-1.5 mt-4 px-2">Ferramentas: {ferramentas.length}</p>}
+              {recolhido && <div className="my-2 h-px bg-gray-200/70" />}
+              <ul className={cn("space-y-0.5", !recolhido && "sb-card rounded-2xl p-1.5")}>
+                {ferramentas.map(item => <ItemMenu key={item.modulo + item.href} item={item} />)}
+              </ul>
+            </>
+          )}
         </nav>
 
-        {/* Usuário logado */}
-        {usuario && (
-          <div className={cn("border-t border-gray-100 p-3", recolhido && "flex flex-col items-center")}>
-            {!recolhido && (
-              <div className="mb-2 flex items-center gap-3 px-1">
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#1a6b2f]/10 text-sm font-bold text-[#1a6b2f]">
-                  {usuario.nome.charAt(0).toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{usuario.nome}</p>
-                  <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-medium", PERFIS[usuario.perfil]?.cor)}>
-                    {PERFIS[usuario.perfil]?.label}
-                  </span>
-                </div>
+        {/* Aparência e conta */}
+        <div className="relative mt-3">
+          {paletaAberta && <div className="fixed inset-0 z-40" onClick={() => setPaletaAberta(false)} />}
+          {paletaAberta && (
+            <div className="sb-card absolute bottom-[calc(100%+8px)] left-0 z-50 w-56 rounded-2xl p-3 shadow-2xl" style={{ background: "var(--pd-solid)" }}>
+              <p className="sb-label mb-2">Esquema de cores</p>
+              <div className="grid grid-cols-3 gap-2">
+                {ACENTOS.map(c => (
+                  <button key={c.key} type="button" onClick={() => setAcento(c.key)} title={c.nome}
+                    className={cn("flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-medium text-gray-600 transition", acento === c.key ? "border-gray-400 bg-gray-100" : "border-transparent hover:bg-gray-100")}>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full shadow" style={{ background: c.cor }}>
+                      {acento === c.key && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3.5} />}
+                    </span>
+                    {c.nome}
+                  </button>
+                ))}
               </div>
-            )}
-
-            {recolhido ? (
-              <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#1a6b2f]/10 text-sm font-bold text-[#1a6b2f]"
-                title={usuario.nome}>
-                {usuario.nome.charAt(0).toUpperCase()}
+              <p className="sb-label mb-2 mt-3">Tema</p>
+              <div className="flex gap-2">
+                {([["claro", "Claro", Sun], ["escuro", "Escuro", Moon]] as const).map(([m, l, Ic]) => (
+                  <button key={m} type="button" onClick={() => setModo(m)}
+                    className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition", modo === m ? "border-gray-400 bg-gray-100 text-gray-900" : "border-transparent text-gray-500 hover:bg-gray-100")}>
+                    <Ic className="h-3.5 w-3.5" />{l}
+                  </button>
+                ))}
               </div>
-            ) : null}
-
-            {/* Configurações — apenas admin */}
-            {usuario.perfil === "admin" && (
-              <Link
-                to="/painel/configuracoes"
-                title={recolhido ? "Configurações" : undefined}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 mb-1",
-                  recolhido ? "w-auto justify-center px-2" : "w-full",
-                  pathname === "/painel/configuracoes" && "bg-gray-100 text-gray-900"
-                )}
-              >
-                <Settings className="h-4 w-4 flex-shrink-0" />
-                {!recolhido && "Configurações"}
+            </div>
+          )}
+          <div className={cn("sb-card flex rounded-2xl p-1.5", recolhido ? "flex-col items-center gap-0.5 !p-1" : "items-center justify-between")}>
+            <button onClick={alternarModo} title={escuro ? "Mudar para tema claro" : "Mudar para tema escuro"} aria-label="Alternar tema claro/escuro" className={cn("sb-btn", recolhido && "!h-8 !w-8")}>
+              {escuro ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            </button>
+            <button onClick={() => setPaletaAberta(v => !v)} title="Esquema de cores" aria-label="Esquema de cores" className={cn("sb-btn", paletaAberta && "sb-btn-on", recolhido && "!h-8 !w-8")}>
+              <Palette className="h-[18px] w-[18px]" />
+            </button>
+            {usuario?.perfil === "admin" && (
+              <Link to="/painel/configuracoes" title="Configurações" aria-label="Configurações" className={cn("sb-btn", pathname === "/painel/configuracoes" && "sb-btn-on", recolhido && "!h-8 !w-8")}>
+                <Settings className="h-[18px] w-[18px]" />
               </Link>
             )}
-
-            <button
-              onClick={logout}
-              title={recolhido ? "Sair" : undefined}
-              className={cn(
-                "flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600",
-                recolhido ? "w-auto justify-center px-2" : "w-full"
-              )}
-            >
-              <LogOut className="h-4 w-4 flex-shrink-0" />
-              {!recolhido && "Sair"}
+            <button onClick={logout} title="Sair" aria-label="Sair" className={cn("sb-btn hover:!bg-red-500/15 hover:!text-red-500", recolhido && "!h-8 !w-8")}>
+              <LogOut className="h-[18px] w-[18px]" />
             </button>
           </div>
+        </div>
+
+        {/* Abrir ticket */}
+        {temAcesso("logistica") && (
+          recolhido ? (
+            <button onClick={abrirModal} title="Abrir Ticket" aria-label="Abrir Ticket"
+              className="mx-auto mt-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-600 text-white shadow-lg shadow-red-600/30 transition hover:bg-red-700 active:scale-95">
+              <Plus className="h-5 w-5" />
+            </button>
+          ) : (
+            <button onClick={abrirModal} className="sb-card mt-3 flex flex-col items-center gap-1.5 rounded-2xl px-3 py-3 text-center transition hover:shadow-lg active:scale-[0.98]">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-600 text-white shadow-lg shadow-red-600/30"><Plus className="h-6 w-6" /></span>
+              <span className="text-sm font-semibold text-gray-900">Abrir ticket</span>
+              <span className="text-[10px] text-gray-400">retorno · SLA de 4 dias</span>
+            </button>
+          )
         )}
       </aside>
       </div>
