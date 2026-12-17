@@ -3615,8 +3615,8 @@ function CrmPage() {
       {/* Painel principal */}
       <div className="flex flex-col flex-1 min-w-0 p-6 overflow-auto">
         {/* Cabeçalho: título + abas à esquerda · meta, realizado e eficiência no canto superior direito */}
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0">
+        <div className="mb-3 flex flex-nowrap items-start justify-between gap-x-4 gap-y-3 max-md:flex-wrap">
+          <div className="min-w-0 shrink-0">
             <h1 className="text-3xl font-bold leading-none text-gray-900">CRM</h1>
             <p className="mt-0.5 text-sm text-gray-500">
               {abaPrincipal === "pipeline" ? `${leads.length} lead${leads.length !== 1 ? "s" : ""} na pipeline` : "Renovações de garantia"}
@@ -3627,14 +3627,14 @@ function CrmPage() {
             </div>
           </div>
 
-          <div className="ml-auto flex flex-wrap items-stretch justify-end gap-3">
-            <div className="flex min-w-[17rem] flex-col justify-between gap-1.5">
+          <div className="ml-auto flex min-w-0 flex-1 items-stretch justify-end gap-3">
+            <div className="flex min-w-0 max-w-[46rem] flex-1 flex-col justify-between gap-1.5">
               <div className="rounded-3xl border border-gray-100 bg-white px-4 py-2 shadow-sm">
                 {carregandoMeta || !metaBPO ? (
                   <p className="flex items-center gap-2 py-2 text-sm text-gray-400">{carregandoMeta ? <><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</> : "Meta do mês indisponível"}</p>
                 ) : (
                   <>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <div>
                         <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Meta do mês</p>
                         <p className="text-lg font-bold leading-tight tabular-nums text-[#1a6b2f]">{metaBPO.metaVendas.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
