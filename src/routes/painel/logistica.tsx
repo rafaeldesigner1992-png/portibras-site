@@ -451,6 +451,11 @@ interface PedidoLogistico {
   cobrado: boolean;
   cobrado_em: string | null;
   status_cobranca: StatusCobranca | null;
+  ca_venda_numero?: string | null;
+  pagamento_status?: "aguardando" | "parcial" | "pago" | "atrasado" | null;
+  cobrado_valor?: number | null;
+  pago_valor?: number | null;
+  pagamento_checado_em?: string | null;
   responsavel: string | null;
   observacoes: string | null;
   criado_em: string;
@@ -950,6 +955,8 @@ function LogisticaPage() {
   const [abaPedido, setAbaPedido] = useState<"entrega" | "info" | "aquisicao" | "tarefas" | "custos" | "atendimento" | "plano">("entrega");
   // Sinal laranja/vermelho de conversa ativa com o cliente (portal)
   const { sinalDe } = useSinaisConversa(true);
+  // Cobranças do Conta Azul ligadas à venda do pedido aberto
+  const [cobrancasCA, setCobrancasCA] = useState<{ id: string; descricao: string; valor: number; vencimento: string | null; status: string; pago_em: string | null; valor_pago: number }[]>([]);
 
   // ── Custos do pedido ────────────────────────────────────────────────────────
   const [custosPedido, setCustosPedido] = useState<PedidoCusto[]>([]);
@@ -1815,6 +1822,8 @@ function LogisticaPage() {
 
   async function carregarPedidosLog() {
     setCarregandoPedLog(true);
+    // Cruza orçamentos ↔ Conta Azul, cria pedidos de vendas faturadas e confere pagamentos (silencioso se a migration não rodou)
+    try { await supabase.rpc("fn_vincular_orcamentos_ca"); } catch { /* sem migration: segue */ }
     const { data } = await supabase
       .from("logistica_pedidos")
       .select("*")
@@ -2004,6 +2013,12 @@ function LogisticaPage() {
   async function abrirPedido(p: PedidoLogistico) {
     setPedidoAberto(p);
     setAbaPedido("entrega");
+    setCobrancasCA([]);
+    if (p.ca_venda_numero) {
+      supabase.from("ca_cobrancas").select("id, descricao, valor, vencimento, status, pago_em, valor_pago")
+        .eq("venda_numero", p.ca_venda_numero).eq("tipo", "receita").order("vencimento", { ascending: true })
+        .then(({ data }) => setCobrancasCA((data ?? []) as typeof cobrancasCA));
+    }
     setAquisicoes([]);
     setTarefas([]);
     setChecksAbas([]);
@@ -3151,10 +3166,16 @@ function LogisticaPage() {
                             {/* Progresso do serviço: "x de y" + barra + % */}
                             {tTotal > 0 && pct !== null && <PilulaProgresso feitas={tConc} total={tTotal} pct={pct} className="mb-2" />}
 
-                            {/* Valor */}
-                            {p.valor_venda != null && (
-                              <p className="text-sm font-bold text-[#1a6b2f] tabular-nums mb-2">{fmt(p.valor_venda)}</p>
-                            )}
+                            {/* Valor + pagamento (conferido no Conta Azul) */}
+                            <div className="mb-2 flex items-center justify-between gap-1">
+                              {p.valor_venda != null && <p className="text-sm font-bold text-[#1a6b2f] tabular-nums">{fmt(p.valor_venda)}</p>}
+                              {p.pagamento_status && (
+                                <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold",
+                                  p.pagamento_status === "pago" ? "bg-emerald-100 text-emerald-700" : p.pagamento_status === "parcial" ? "bg-sky-100 text-sky-700" : p.pagamento_status === "atrasado" ? "bg-red-100 text-red-600" : "bg-gray-100 text-gray-500")}>
+                                  {p.pagamento_status === "pago" ? "💰 Pago" : p.pagamento_status === "parcial" ? "Pago parcial" : p.pagamento_status === "atrasado" ? "Pgto atrasado" : "Aguard. pgto"}
+                                </span>
+                              )}
+                            </div>
 
                             {/* Footer: bolinhas de preenchimento + avançar */}
                             <div className="flex items-center justify-between mt-1 pt-2 border-t border-gray-50">
@@ -3581,11 +3602,13 @@ function LogisticaPage() {
                       const recebidos = aquisicoes.filter(a => a.status === "recebido").length;
                       const tFeitas = tarefas.filter(t => t.concluida).length;
                       const semCobranca = pedidoAberto.tipo_cobranca === "sem_cobranca";
-                      const cobrancaOk = semCobranca || ["em_execucao", "concluido"].includes(pedidoAberto.etapa) || pedidoAberto.etapa === "aguard_cobranca";
+                      const pgto = pedidoAberto.pagamento_status;
+                      const cobrancaOk = semCobranca || pgto === "pago" || (!pgto && ["em_execucao", "concluido"].includes(pedidoAberto.etapa));
+                      const fmtBRL = (v?: number | null) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
                       const passos: PassoEntrega[] = [
                         { id: "info", titulo: "Dados do pedido conferidos", detalhe: ck("info") ? "Informações revisadas" : "Conferir cliente, endereço, valores e etapa", fracao: ck("info") ? 1 : 0, aba: "info" },
                         { id: "aq", titulo: "Material adquirido", detalhe: aquisicoes.length ? `${recebidos} de ${aquisicoes.length} itens recebidos` : ck("aquisicao") ? "Sem compras para este serviço" : "Lançar o que precisa ser comprado", fracao: aquisicoes.length ? recebidos / aquisicoes.length : ck("aquisicao") ? 1 : 0, aba: "aquisicao" },
-                        { id: "cob", titulo: "Cobrança resolvida", detalhe: semCobranca ? "Sem cobrança neste pedido" : pedidoAberto.tipo_cobranca === "antes" ? "Cobrar antes de executar" : "Cobrar após executar", fracao: cobrancaOk ? 1 : 0, aba: "info" },
+                        { id: "cob", titulo: "Cobrança resolvida", detalhe: semCobranca ? "Sem cobrança neste pedido" : pgto === "pago" ? "Pagamento confirmado no Conta Azul" : pgto === "parcial" ? `Recebido ${fmtBRL(pedidoAberto.pago_valor)} de ${fmtBRL(pedidoAberto.cobrado_valor)}` : pgto === "atrasado" ? "Cobrança vencida sem pagamento" : pedidoAberto.ca_venda_numero ? "Aguardando pagamento no Conta Azul" : pedidoAberto.tipo_cobranca === "antes" ? "Cobrar antes de executar" : "Cobrar após executar", fracao: cobrancaOk ? 1 : pgto === "parcial" && pedidoAberto.cobrado_valor ? (pedidoAberto.pago_valor ?? 0) / pedidoAberto.cobrado_valor : 0, aba: "info" },
                         { id: "tar", titulo: "Tarefas do serviço executadas", detalhe: tarefas.length ? `${tFeitas} de ${tarefas.length} tarefas` : "Montar a lista de tarefas (ou gerar pelo Plano ✨)", fracao: tarefas.length ? tFeitas / tarefas.length : 0, aba: "tarefas", itens: tarefas.map(t => ({ texto: t.descricao, feito: t.concluida })) },
                         { id: "fim", titulo: "Serviço concluído", detalhe: pedidoAberto.etapa === "concluido" ? "Pedido concluído" : "Mover o card para Concluído", fracao: pedidoAberto.etapa === "concluido" ? 1 : 0 },
                       ];
@@ -3602,6 +3625,33 @@ function LogisticaPage() {
                             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Etapas · o que falta e o que já foi feito</p>
                             <EtapasEntrega passos={passos} onAbrir={aba => setAbaPedido(aba as typeof abaPedido)} />
                           </div>
+                          {pedidoAberto.ca_venda_numero && (
+                            <div className="rounded-xl border border-gray-100 p-3">
+                              <div className="mb-2 flex items-center justify-between">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Cobranças · Conta Azul (venda {pedidoAberto.ca_venda_numero})</p>
+                                {pedidoAberto.pagamento_status && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", pgto === "pago" ? "bg-emerald-100 text-emerald-700" : pgto === "atrasado" ? "bg-red-100 text-red-600" : pgto === "parcial" ? "bg-sky-100 text-sky-700" : "bg-gray-100 text-gray-500")}>{pgto === "pago" ? "PAGO" : pgto === "parcial" ? "PARCIAL" : pgto === "atrasado" ? "ATRASADO" : "AGUARDANDO"}</span>}
+                              </div>
+                              {cobrancasCA.length === 0 ? (
+                                <p className="text-xs text-gray-400">Nenhuma cobrança gerada ainda para esta venda. Quando o Conta Azul gerar, ela aparece aqui sozinha.</p>
+                              ) : (
+                                <ul className="divide-y divide-gray-50">
+                                  {cobrancasCA.map(c => {
+                                    const paga = !!c.pago_em || /RECEBIDO|QUITADO|ACQUITTED|PAID|PAGO/i.test(c.status);
+                                    return (
+                                      <li key={c.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+                                        <span className="min-w-0 truncate text-gray-600">{c.descricao}{c.vencimento ? ` · vence ${new Date(c.vencimento).toLocaleDateString("pt-BR")}` : ""}</span>
+                                        <span className="flex shrink-0 items-center gap-2">
+                                          <span className="font-semibold tabular-nums text-gray-800">{fmtBRL(c.valor)}</span>
+                                          <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold", paga ? "bg-emerald-100 text-emerald-700" : c.vencimento && new Date(c.vencimento).getTime() < Date.now() - 86400000 ? "bg-red-100 text-red-600" : "bg-gray-100 text-gray-500")}>{paga ? "Pago" : "Em aberto"}</span>
+                                        </span>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                              {pedidoAberto.pagamento_checado_em && <p className="mt-2 text-[10px] text-gray-300">Conferido em {new Date(pedidoAberto.pagamento_checado_em).toLocaleString("pt-BR")}</p>}
+                            </div>
+                          )}
                         </>
                       );
                     })()}

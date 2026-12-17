@@ -217,6 +217,15 @@ async function syncCobrancas(token: string) {
     pago_em: c.data_pagamento ?? c.paymentDate ?? c.paid_at ?? null,
     valor_pago: Number(c.pago ?? c.valor_pago ?? c.paidValue ?? c.amountPaid ?? 0),
     tipo: "receita",
+    // Se a API informar a venda de origem, guarda (senão a função SQL deduz por "Venda 123" na descrição)
+    ...((() => {
+      const vn = c.venda?.numero ?? c.venda_numero ?? c.sale?.number ?? c.sale_number ?? null;
+      const vi = c.venda?.id ?? c.venda_id ?? c.sale?.id ?? c.sale_id ?? null;
+      return {
+        ...(vn ? { venda_numero: String(vn).replace(/\D/g, "").replace(/^0+/, "") || null } : {}),
+        ...(vi ? { venda_id: String(vi) } : {}),
+      };
+    })()),
     sincronizado_em: new Date().toISOString(),
   }));
 
@@ -506,6 +515,14 @@ serve(async (req) => {
       syncContasPagar(token),
       syncNFSe(token),
     ]);
+
+    // Liga orçamentos enviados -> vendas -> pedidos -> cobranças e confere os pagamentos
+    try {
+      const { error: errVinc } = await supabase.rpc("fn_vincular_orcamentos_ca");
+      if (errVinc) errosSync.push(`vincular orçamentos: ${errVinc.message.slice(0, 200)}`);
+    } catch (e) {
+      errosSync.push(`vincular orçamentos: ${String((e as Error).message).slice(0, 200)}`);
+    }
 
     await supabase.from("configuracoes").upsert(
       { chave: "ca_ultimo_sync", valor: new Date().toISOString(), descricao: "Última sincronização com Conta Azul" },

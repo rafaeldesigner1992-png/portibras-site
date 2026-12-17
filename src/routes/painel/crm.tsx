@@ -2,6 +2,7 @@ import { chaveCliente } from "@/lib/fluxoCards";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { OrcamentosEnviados } from "@/components/painel/OrcamentosEnviados";
 import jsPDF from "jspdf";
 import {
   Plus, Search, Phone, Mail, X, LayoutList, Columns,
@@ -4024,7 +4025,13 @@ function CrmPage() {
       const portasFechadas: number | null = (prop?.conteudo as ConteudoProposta | null)?.portas ?? null;
       const parcelaFechada: number | null = (prop?.conteudo as ConteudoProposta | null)?.parcela ?? null;
 
-      const valorVenda = orc?.preco_final || (parcelaFechada ? parcelaFechada * 12 : 0) || lead.valor_estimado || 0;
+      // Orçamento ESCOLHIDO (PDF enviado ao cliente) tem prioridade sobre qualquer outro valor
+      const { data: escolhidoRows } = await supabase
+        .from("crm_orcamentos_enviados").select("valor, numero, ca_venda_id")
+        .eq("lead_id", lead.id).eq("escolhido", true).limit(1);
+      const escolhidoOrc = escolhidoRows?.[0] ?? null;
+
+      const valorVenda = (escolhidoOrc?.valor && Number(escolhidoOrc.valor) > 0 ? Number(escolhidoOrc.valor) : 0) || orc?.preco_final || (parcelaFechada ? parcelaFechada * 12 : 0) || lead.valor_estimado || 0;
       const custoVenda = orc?.custo_total ?? null;
       const margemReal = orc?.margem_pct ?? null;
 
@@ -5427,6 +5434,15 @@ function CrmPage() {
 
               {abaCard === "orcamento" && (
                 <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+                  {/* Orçamentos enviados (PDFs) → vínculo automático com o Conta Azul */}
+                  <OrcamentosEnviados
+                    leadId={cardAberto.id}
+                    fechado={cardAberto.etapa === "fechado"}
+                    onValorCard={valor => {
+                      setCardAberto(prev => prev ? { ...prev, valor_estimado: valor } : prev);
+                      setLeads(ls => ls.map(l => l.id === cardAberto.id ? { ...l, valor_estimado: valor } : l));
+                    }}
+                  />
                   {/* Bloco: Orçamento do Conta Azul */}
                   <div className="border-b border-gray-100 px-5 py-4 bg-gray-50/60 flex-shrink-0">
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
