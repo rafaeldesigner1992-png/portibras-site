@@ -1,3 +1,4 @@
+import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -883,6 +884,7 @@ function MetasPage() {
 
         {/* Aba KPIs */}
         {abaAtiva === "kpis" && (<>
+          <PainelTempoAtendimento abertoInicial />
         {/* Score Geral C-Level */}
         <div className="rounded-2xl bg-gradient-to-r from-[#1a6b2f] to-[#2d8f47] p-5 text-white shadow-md">
           <div className="flex flex-wrap items-center justify-between gap-4">

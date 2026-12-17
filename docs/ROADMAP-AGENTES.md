@@ -59,3 +59,10 @@ Um e-mail só, três seções: boletos (quantos, médias, ticket médio, quem fo
 - Fonte: `crm_renovacoes` (origem `conta_azul` ou certificado da Logística). Vencimento = venda faturada + 6 meses.
 - Indicadores prontos para os relatórios: renovações **vencidas** (em aberto e `vence_em < hoje`), a vencer em 30 dias, contatadas, renovadas e perdidas; valor potencial = última venda faturada do cliente.
 - Agente comercial (segunda): lista dos vencidos há mais tempo + próximos 30 dias. Sexta: quantas foram contatadas/renovadas na semana.
+
+## Inteligência de atendimento (planilha Master Serviços)
+- Importado em `atendimento_metricas` (1 linha por atendimento: itens, inviáveis, minutos) e `atendimento_tempos_tipo` (mediana/média por tipo de serviço). Migration `20261217_inteligencia_atendimento.sql`.
+- Aparece no Dashboard (cartão), na Logística (painel recolhível) e em Metas & KPIs.
+- Calibra o agente de logística (`logistica_tempos_servico`, origem `planilha`).
+- Próximos: reimportar a planilha periodicamente (hoje é carga manual); cruzar tempo × cliente/bairro para o pré-agendamento por zona; relatório semanal do agente com tendência de min/porta e taxa de inviabilidade.
+- Limites dos dados: Hora_Termino quase sempre vazia e técnico em branco; por isso o tempo vem das fotos antes/depois. Manutenção por porta sai muito curta (~2 min) porque o registro é feito no ritmo do trabalho.

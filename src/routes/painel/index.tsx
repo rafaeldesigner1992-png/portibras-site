@@ -1,3 +1,4 @@
+import { CardTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
@@ -636,7 +637,8 @@ function DashboardPage() {
           <Activity className="h-3.5 w-3.5" />
           Operacional
         </h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <CardTempoAtendimento />
           <KPICard
             titulo="Funcionários"
             valor={dados?.totalFuncionarios ?? "—"}

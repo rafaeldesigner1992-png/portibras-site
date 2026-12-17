@@ -1,3 +1,4 @@
+import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
 import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
 import { AgenteLogistica } from "@/components/painel/AgenteLogistica";
@@ -2791,6 +2792,8 @@ function LogisticaPage() {
         <h1 className="text-2xl font-bold text-gray-900">Logística</h1>
         <p className="mt-1 text-sm text-gray-500">Estoque, suprimentos e agenda técnica</p>
       </div>
+
+      <PainelTempoAtendimento />
 
       {/* Abas */}
       {/* ── Navegação por abas ── */}
