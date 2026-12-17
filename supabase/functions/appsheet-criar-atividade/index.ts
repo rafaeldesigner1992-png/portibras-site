@@ -72,6 +72,77 @@ async function appendRow(token: string, spreadsheetId: string, sheetName: string
   }
 }
 
+
+// ─── Resolver o ID_Cliente da BASE_CLIENTES (o AppSheet exige o ID, não o nome) ─────────────
+const SHEET_CLIENTES_ID = "1XzaUutzCIzvE2Kzl-r0qCRci66qZEh_P9SQ5NG4fd1k";
+const ABA_CLIENTES      = "BASE_CLIENTES";
+
+const norm = (t: string) => (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const digitos = (t: string | null | undefined) => (t ?? "").replace(/\D/g, "");
+const ehUuid = (t: string | null | undefined) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t ?? "");
+
+type ClienteSb = { id: string; nome: string | null; cnpj: string | null; endereco: string | null; bairro: string | null; cidade: string | null; uf: string | null; sindico: string | null; whatsapp: string | null; telefone: string | null; email: string | null; email_financeiro: string | null; status: string | null };
+
+async function buscarClienteSupabase(idCliente: string | null, nome: string): Promise<ClienteSb | null> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return null;
+  const cols = "id,nome,cnpj,endereco,bairro,cidade,uf,sindico,whatsapp,telefone,email,email_financeiro,status";
+  const h = { apikey: key, Authorization: `Bearer ${key}` };
+  try {
+    if (ehUuid(idCliente)) {
+      const r = await fetch(`${url}/rest/v1/clientes?id=eq.${idCliente}&select=${cols}`, { headers: h });
+      const j = await r.json();
+      if (Array.isArray(j) && j[0]) return j[0] as ClienteSb;
+    }
+    if (nome) {
+      const r = await fetch(`${url}/rest/v1/clientes?select=${cols}&limit=400`, { headers: h });
+      const todos = await r.json() as ClienteSb[];
+      const alvo = norm(nome);
+      const achados = (Array.isArray(todos) ? todos : []).filter(c => norm(c.nome ?? "") === alvo);
+      if (achados.length === 1) return achados[0];
+    }
+  } catch (e) { console.error("buscarClienteSupabase:", e); }
+  return null;
+}
+
+async function lerBaseClientes(token: string): Promise<string[][]> {
+  const range = encodeURIComponent(`${ABA_CLIENTES}!A:L`);
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_CLIENTES_ID}/values/${range}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Leitura da BASE_CLIENTES falhou: ${await res.text()}`);
+  const j = await res.json();
+  return (j.values ?? []) as string[][];
+}
+
+/** Devolve o ID_Cliente que existe na BASE_CLIENTES (cria a linha se o cliente ainda não estiver lá). */
+async function resolverIdCliente(token: string, idHint: string | null, nomeHint: string): Promise<{ id: string | null; como: string }> {
+  const sb = await buscarClienteSupabase(idHint, nomeHint);
+  const nomeBusca = sb?.nome ?? nomeHint;
+  const cnpjBusca = digitos(sb?.cnpj);
+  let linhas: string[][] = [];
+  try { linhas = await lerBaseClientes(token); } catch (e) { console.error(e); return { id: null, como: "base_ilegivel" }; }
+  const dados = linhas.slice(1).filter(l => l[0]);
+
+  if (ehUuid(idHint) && dados.some(l => l[0] === idHint)) return { id: idHint, como: "id_na_base" };
+  if (cnpjBusca.length >= 11) {
+    const porCnpj = dados.filter(l => digitos(l[3]) === cnpjBusca);
+    if (porCnpj.length >= 1) return { id: porCnpj[0][0], como: "cnpj" };
+  }
+  if (nomeBusca) {
+    const porNome = dados.filter(l => norm(l[1]) === norm(nomeBusca));
+    if (porNome.length === 1) return { id: porNome[0][0], como: "nome" };
+  }
+  if (sb) {
+    const endereco = [sb.endereco, sb.bairro, sb.cidade && sb.uf ? `${sb.cidade}/${sb.uf}` : sb.cidade].filter(Boolean).join(", ");
+    await appendRow(token, SHEET_CLIENTES_ID, ABA_CLIENTES, [
+      sb.id, sb.nome ?? "", endereco, sb.cnpj ?? "", sb.sindico ?? "", sb.whatsapp ?? "", sb.telefone ?? "",
+      sb.email ?? "", sb.email_financeiro ?? "", "", sb.status ?? "", "",
+    ]);
+    return { id: sb.id, como: "cliente_adicionado_na_base" };
+  }
+  return { id: null, como: "nao_resolvido" };
+}
+
 // ─── Enviar e-mail via Resend ─────────────────────────────────────────────────
 async function enviarEmail(params: {
   to      : string[];
@@ -243,7 +314,8 @@ serve(async (req) => {
       hora_inicio   : string | null;        // HH:MM
       endereco      : string | null;
       titulo        : string;               // nome do condomínio / título do atendimento
-      id_cliente    : string | null;        // ID_Cliente da MASTER_CLIENTES
+      id_cliente    : string | null;        // ID do cliente (Supabase) — usado como dica
+      cliente_nome  : string | null;        // nome do cliente, sem prefixos como "Vistoria —"
       tecnico       : string | null;        // nome do responsável principal (pode ser UUID)
       tecnico_nome  : string | null;        // nome legível do responsável principal
       descricao     : string | null;        // atividade / descrição
@@ -257,6 +329,8 @@ serve(async (req) => {
       // ── EXECUCAO_PAI ──────────────────────────────────────────────────────
       const id          = gerarId();
       const nomeCondominio = body.titulo;
+      // O AppSheet liga o serviço ao cliente pelo ID_Cliente (Ref para BASE_CLIENTES), não pelo nome
+      const resolvido = await resolverIdCliente(token, body.id_cliente, body.cliente_nome || body.titulo);
       const nomeTecnico    = body.tecnico_nome ?? body.tecnico ?? "";
       const horario        = formatarHorarioExecucao(body.data, body.hora_inicio);
       const dataFormatada  = formatarData(body.data);
@@ -264,7 +338,7 @@ serve(async (req) => {
       const row = [
         id,                   // ID_Execucao
         dataFormatada,        // Data
-        nomeCondominio,       // Condominio
+        resolvido.id ?? nomeCondominio, // Condominio = ID_Cliente (se não achar, cai no nome e avisa)
         body.endereco ?? "",  // Endereco_Completo
         horario,              // Hora_Inicio
         "",                   // Hora_Termino
@@ -295,7 +369,8 @@ serve(async (req) => {
         }),
       });
 
-      return new Response(JSON.stringify({ ok: true, tipo: "servico", id_gerado: id }), {
+      return new Response(JSON.stringify({ ok: true, tipo: "servico", id_gerado: id, id_cliente: resolvido.id, vinculo: resolvido.como,
+        aviso: resolvido.id ? null : "Cliente não encontrado na BASE_CLIENTES: o serviço foi criado com o nome e o PDF pode sair sem o cliente. Confira o cadastro (CNPJ e nome)." }), {
         status : 200,
         headers: { ...CORS, "Content-Type": "application/json" },
       });
@@ -303,13 +378,14 @@ serve(async (req) => {
     } else if (tipo === "vistoria") {
       // ── VISTORIAS_PAI ─────────────────────────────────────────────────────
       const id           = gerarId();
+      const resolvidoV   = await resolverIdCliente(token, body.id_cliente, body.cliente_nome || body.titulo.split("—").pop()?.trim() || body.titulo);
       const nomeTecnicoV = body.tecnico_nome ?? body.tecnico ?? "";
       const dataFormatada = formatarData(body.data);
 
       const row = [
         "",              // Numero_Laudo (AppSheet preenche)
         id,              // ID_Vistoria
-        body.titulo,     // ID_Cliente (nome do condomínio)
+        resolvidoV.id ?? body.titulo, // ID_Cliente (se não achar, cai no nome e avisa)
         dataFormatada,   // Data_Vistoria
         nomeTecnicoV,    // Tecnico_Responsavel
         "Pendente",      // Status_DTS
@@ -333,7 +409,8 @@ serve(async (req) => {
         }),
       });
 
-      return new Response(JSON.stringify({ ok: true, tipo: "vistoria", id_gerado: id }), {
+      return new Response(JSON.stringify({ ok: true, tipo: "vistoria", id_gerado: id, id_cliente: resolvidoV.id, vinculo: resolvidoV.como,
+        aviso: resolvidoV.id ? null : "Cliente não encontrado na BASE_CLIENTES: a vistoria foi criada com o nome e o PDF pode sair sem o cliente. Confira o cadastro (CNPJ e nome)." }), {
         status : 200,
         headers: { ...CORS, "Content-Type": "application/json" },
       });

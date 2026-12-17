@@ -2214,7 +2214,7 @@ function LogisticaPage() {
           .ilike("nome", `%${nomeCliente.split("—")[0].trim()}%`)
           .limit(1)
           .maybeSingle();
-        idCliente = clienteMatch?.id ?? null;
+        idCliente = formAtend.cliente_id || clienteMatch?.id || null;
         razaoSocial = clienteMatch?.razao_social || clienteMatch?.nome || null;
       }
 
@@ -2231,6 +2231,7 @@ function LogisticaPage() {
         endereco    : formAtend.endereco || null,
         titulo      : tituloVistoria,
         id_cliente  : idCliente,
+        cliente_nome: razaoSocial || nomeCliente.split("—").pop()?.trim() || nomeCliente || null,
         tecnico     : formAtend.responsaveis[0] ?? null,
         tecnico_nome: formAtend.responsaveis?.join(", ") || null,
         descricao   : formAtend.atividade || formAtend.descricao || null,
@@ -2257,8 +2258,8 @@ function LogisticaPage() {
         tipo,
         ok : true,
         msg: tipo === "servico"
-          ? `Serviço criado no AppSheet (ID: ${json.id_gerado})`
-          : `Vistoria criada no AppSheet (ID: ${json.id_gerado})`,
+          ? `Serviço criado no AppSheet (ID: ${json.id_gerado})${json.aviso ? ` — ATENÇÃO: ${json.aviso}` : ""}`
+          : `Vistoria criada no AppSheet (ID: ${json.id_gerado})${json.aviso ? ` — ATENÇÃO: ${json.aviso}` : ""}`,
       });
     } catch (err) {
       setAppSheetStatus({ tipo, ok: false, msg: String(err) });
