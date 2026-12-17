@@ -286,7 +286,7 @@ export function PainelSidebar() {
   return (
     <>
       {compacto && aberto && <div className="fixed inset-0 z-30 bg-black/40" onClick={() => setAberto(false)} />}
-      <div className={cn("relative h-full flex-shrink-0 p-3 pr-0", compacto && "w-[84px]")}>
+      <div className={cn("relative z-30 h-full flex-shrink-0 p-3 pr-0", compacto && "w-[84px]")}>
       <aside
         className={cn(
           "sb relative flex h-full flex-col rounded-[28px] p-3 transition-[width] duration-300 ease-in-out flex-shrink-0",
@@ -322,7 +322,7 @@ export function PainelSidebar() {
         <div className="relative mt-3">
           {paletaAberta && <div className="fixed inset-0 z-40" onClick={() => setPaletaAberta(false)} />}
           {paletaAberta && (
-            <div className="sb-card absolute bottom-[calc(100%+8px)] left-0 z-50 w-56 rounded-2xl p-3 shadow-2xl" style={{ background: "var(--pd-solid)" }}>
+            <div className={cn("sb-card absolute z-50 w-56 rounded-2xl p-3 shadow-2xl", recolhido ? "bottom-0 left-[calc(100%+22px)]" : "bottom-[calc(100%+8px)] left-0")} style={{ background: "var(--pd-solid)" }}>
               <p className="sb-label mb-2">Esquema de cores</p>
               <div className="grid grid-cols-3 gap-2">
                 {ACENTOS.map(c => (
