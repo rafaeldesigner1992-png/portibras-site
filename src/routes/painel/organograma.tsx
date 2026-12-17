@@ -1368,6 +1368,7 @@ function CardCargo({
   onCalculadora,
   onExcluir,
   onAlocar,
+  onVagas,
 }: {
   cargo: Cargo;
   funcionarios: FuncionarioCargo[];
@@ -1375,6 +1376,7 @@ function CardCargo({
   onCalculadora: () => void;
   onExcluir: () => void;
   onAlocar: () => void;
+  onVagas: (delta: number) => void;
 }) {
   const nivel = NIVEIS[cargo.nivel];
   const Icon = nivel.icon;
@@ -1451,7 +1453,13 @@ function CardCargo({
       <div className="border-t pt-3">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-gray-500">VAGAS</span>
-          <span className="text-xs text-gray-500">{vagasOcupadas}/{cargo.vagas_total} ocupadas</span>
+          <span className="flex items-center gap-1.5 text-xs text-gray-500">
+            {vagasOcupadas}/{cargo.vagas_total} ocupadas
+            <button type="button" onClick={() => onVagas(-1)} disabled={cargo.vagas_total <= Math.max(1, vagasOcupadas)} title={vagasLivres > 0 ? "Remover uma vaga livre" : "Libere uma vaga para removê-la"}
+              className="flex h-5 w-5 items-center justify-center rounded-md border border-gray-300 text-sm leading-none text-gray-500 hover:border-red-400 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30">−</button>
+            <button type="button" onClick={() => onVagas(1)} title="Abrir mais uma vaga neste cargo"
+              className="flex h-5 items-center gap-0.5 rounded-md border border-[#1a6b2f]/40 bg-[#f0f9f2] px-1.5 text-[11px] font-semibold text-[#1a6b2f] hover:bg-[#1a6b2f] hover:text-white">+ vaga</button>
+          </span>
         </div>
         <div className="h-1.5 rounded-full bg-gray-200 mb-2">
           <div className="h-full rounded-full bg-[#1a6b2f] transition-all" style={{ width: `${cargo.vagas_total > 0 ? (vagasOcupadas / cargo.vagas_total) * 100 : 0}%` }} />
@@ -1698,6 +1706,16 @@ function OrganogramaPage() {
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  // Abre ou remove vagas de um cargo (nunca abaixo de 1 nem do número de vagas já ocupadas)
+  const alterarVagas = async (cargo: Cargo, delta: number) => {
+    const ocupadas = funcionarios.filter(f => f.cargo_id === cargo.id && !f.data_fim).length;
+    const novo = Math.max(1, ocupadas, cargo.vagas_total + delta);
+    if (novo === cargo.vagas_total) return;
+    setCargos(cs => cs.map(c => c.id === cargo.id ? { ...c, vagas_total: novo } : c));
+    const { error } = await supabase.from("cargos").update({ vagas_total: novo }).eq("id", cargo.id);
+    if (error) { alert(`Não consegui alterar as vagas: ${error.message}`); carregar(); }
+  };
+
   const excluirCargo = async (id: string) => {
     if (!confirm("Excluir este cargo? Esta ação não pode ser desfeita.")) return;
     await supabase.from("cargos").delete().eq("id", id);
@@ -1814,6 +1832,7 @@ function OrganogramaPage() {
                   onCalculadora={() => setCalculadora(cargo)}
                   onExcluir={() => excluirCargo(cargo.id)}
                   onAlocar={() => setModalAlocar(cargo)}
+                  onVagas={d => alterarVagas(cargo, d)}
                 />
               ))}
             </div>
