@@ -30,8 +30,11 @@ BEGIN
       EXISTS (
         SELECT 1 FROM public.ca_vendas v
         WHERE v.data_emissao::DATE >= v_cutoff
+          AND UPPER(COALESCE(v.status, '')) NOT LIKE '%CANCEL%'   -- venda cancelada não conta
           AND (
             (c.ca_cliente_id <> '' AND v.ca_cliente_id <> '' AND v.ca_cliente_id = c.ca_cliente_id)
+            OR (LENGTH(REGEXP_REPLACE(COALESCE(c.cnpj, ''), '\D', '', 'g')) >= 11
+                AND REGEXP_REPLACE(COALESCE(c.cnpj, ''), '\D', '', 'g') = REGEXP_REPLACE(COALESCE(v.cliente_documento, ''), '\D', '', 'g'))
             OR LOWER(TRIM(v.cliente_nome)) = LOWER(TRIM(c.nome))
           )
       )
