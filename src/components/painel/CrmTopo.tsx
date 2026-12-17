@@ -167,3 +167,31 @@ export function OrcamentosAbertosCA() {
     </a>
   );
 }
+
+/** Festa de venda fechada: confete caindo + faixa de parabéns (some sozinha em ~6s) */
+export function Comemoracao({ nome, valor, onFim }: { nome: string; valor?: number | null; onFim: () => void }) {
+  useEffect(() => { const t = setTimeout(onFim, 6500); return () => clearTimeout(t); }, [onFim]);
+  const cores = ["#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#a78bfa", "#fb923c", "#f87171"];
+  const [pecas] = useState(() => Array.from({ length: 90 }, (_, i) => ({
+    i, cor: cores[i % cores.length], x: Math.random() * 100, atraso: Math.random() * 1.2, dur: 2.6 + Math.random() * 2.2,
+    larg: 6 + Math.random() * 7, alt: 8 + Math.random() * 10, giro: Math.random() * 720 - 360, deriva: Math.random() * 160 - 80,
+    redondo: i % 4 === 0,
+  })));
+  const primeiro = (nome || "").trim().split(/\s+/)[0];
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[90] overflow-hidden" aria-live="polite">
+      {pecas.map(p => (
+        <span key={p.i} className="confete" style={{
+          left: `${p.x}%`, width: p.larg, height: p.redondo ? p.larg : p.alt, background: p.cor, borderRadius: p.redondo ? 999 : 2,
+          animationDelay: `${p.atraso}s`, animationDuration: `${p.dur}s`,
+          ["--giro" as string]: `${p.giro}deg`, ["--deriva" as string]: `${p.deriva}px`,
+        }} />
+      ))}
+      <div className="festa-faixa absolute left-1/2 top-24 -translate-x-1/2 rounded-3xl border border-emerald-300 bg-white/95 px-8 py-5 text-center shadow-2xl backdrop-blur">
+        <div className="text-4xl">🎉🥳🎊</div>
+        <div className="mt-1 text-xl font-extrabold text-[#14532d]">Parabéns{primeiro ? `, ${primeiro}` : ""}!</div>
+        <div className="text-sm font-semibold text-emerald-700">Venda fechada{valor ? ` — ${brl(valor)}` : ""} 🚀</div>
+      </div>
+    </div>
+  );
+}

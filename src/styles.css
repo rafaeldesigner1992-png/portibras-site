@@ -884,3 +884,14 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 .crm-busca input::placeholder { color: #9ca3af !important; }
 .painel-dark .crm-segmentos .crm-seg-on, .painel-dark .crm-segmentos .crm-seg-on * { color: #04170a !important; }
 .painel-dark .crm-segmentos .crm-seg-on .opacity-60 { opacity: .55; }
+
+/* Festa de venda fechada */
+.confete { position: absolute; top: -20px; opacity: 0; animation-name: confete-cai; animation-timing-function: cubic-bezier(.3,.6,.5,1); animation-fill-mode: forwards; }
+@keyframes confete-cai {
+  0% { transform: translate3d(0,-20px,0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--deriva), 105vh, 0) rotate(var(--giro)); opacity: 1; }
+}
+.festa-faixa { animation: festa-pop .6s cubic-bezier(.2,1.4,.4,1) both, festa-sai .5s ease-in 5.8s forwards; }
+@keyframes festa-pop { 0% { transform: translate(-50%, -30px) scale(.4); opacity: 0; } 100% { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+@keyframes festa-sai { to { opacity: 0; transform: translate(-50%, -20px) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .confete { display: none; } }
