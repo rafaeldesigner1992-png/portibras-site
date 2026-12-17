@@ -7,8 +7,9 @@ import {
   RefreshCw, Calculator, LayoutList, GitBranch, BarChart2,
   Building2, Shield, Briefcase, GraduationCap, Wrench,
   DollarSign, AlertCircle, Check, Loader2, Info, ExternalLink,
-  Save, Search, ChevronUp,
+  Save, Search, ChevronUp, Network,
 } from "lucide-react";
+import { MapaOrganograma } from "@/components/painel/MapaOrganograma";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel/organograma")({
@@ -53,7 +54,7 @@ interface FuncionarioCargo {
 }
 
 type NivelCargo = "diretoria" | "gerencia" | "coordenacao" | "operacional" | "estagio" | "terceirizado";
-type VisualizacaoTipo = "lista" | "infografico" | "diagrama";
+type VisualizacaoTipo = "mapa" | "lista" | "infografico" | "diagrama";
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const NIVEIS: Record<NivelCargo, { label: string; cor: string; corBg: string; icon: React.ElementType; ordem: number }> = {
@@ -1655,7 +1656,7 @@ function OrganogramaPage() {
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [funcionarios, setFuncionarios] = useState<FuncionarioCargo[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const [visualizacao, setVisualizacao] = useState<VisualizacaoTipo>("lista");
+  const [visualizacao, setVisualizacao] = useState<VisualizacaoTipo>("mapa");
   const [modalCargo, setModalCargo] = useState<Cargo | null | "novo">(null);
   const [calculadora, setCalculadora] = useState<Cargo | null>(null);
   const [modalAlocar, setModalAlocar] = useState<Cargo | null>(null);
@@ -1713,7 +1714,7 @@ function OrganogramaPage() {
   if (usuario?.perfil !== "admin") return null;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className={cn("p-6 mx-auto", visualizacao === "mapa" ? "max-w-[1700px]" : "max-w-7xl")}>
       {/* ── Cabeçalho ── */}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -1745,7 +1746,7 @@ function OrganogramaPage() {
       {/* ── Filtros + Visualização ── */}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         {/* Busca */}
-        <div className="relative flex-1 min-w-[200px]">
+        <div className={cn("relative flex-1 min-w-[200px]", visualizacao === "mapa" && "hidden")}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar cargo, departamento..."
             className="w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]" />
@@ -1753,14 +1754,14 @@ function OrganogramaPage() {
 
         {/* Filtro nível */}
         <select value={filtroNivel} onChange={e => setFiltroNivel(e.target.value as NivelCargo | "todos")}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]">
+          className={cn("rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]", visualizacao === "mapa" && "hidden")}>
           <option value="todos">Todos os níveis</option>
           {Object.entries(NIVEIS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
 
         {/* Toggle visualização */}
         <div className="flex rounded-lg border border-gray-200 bg-white p-1 gap-1">
-          {([["lista", LayoutList, "Lista"], ["infografico", BarChart2, "Infográfico"], ["diagrama", GitBranch, "Diagrama"]] as const).map(([tipo, Icon, label]) => (
+          {([["mapa", Network, "Mapa"], ["lista", LayoutList, "Lista"], ["infografico", BarChart2, "Infográfico"], ["diagrama", GitBranch, "Diagrama"]] as const).map(([tipo, Icon, label]) => (
             <button key={tipo} onClick={() => setVisualizacao(tipo)}
               title={label}
               className={cn("flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
@@ -1777,7 +1778,7 @@ function OrganogramaPage() {
         <div className="flex items-center justify-center h-48">
           <Loader2 className="h-8 w-8 animate-spin text-gray-300" />
         </div>
-      ) : cargos.length === 0 ? (
+      ) : cargos.length === 0 && visualizacao !== "mapa" ? (
         <div className="rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-12 text-center">
           <GitBranch className="h-12 w-12 text-gray-300 mx-auto mb-3" />
           <p className="text-gray-500 font-medium">Nenhum cargo cadastrado</p>
@@ -1789,6 +1790,19 @@ function OrganogramaPage() {
         </div>
       ) : (
         <>
+          {visualizacao === "mapa" && (
+            <MapaOrganograma
+              cargos={cargos}
+              funcionarios={funcionarios}
+              recomendacoes={RECOMENDACOES_PORTIBRAS}
+              onCalculadora={c => setCalculadora(c as unknown as Cargo)}
+              onEditar={c => setModalCargo(c as unknown as Cargo)}
+              onAlocar={c => setModalAlocar(c as unknown as Cargo)}
+              onCriarRecomendada={r => criarDeRecomendacao(r as unknown as (typeof RECOMENDACOES_PORTIBRAS)[0])}
+              onRecarregar={carregar}
+            />
+          )}
+
           {visualizacao === "lista" && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {cargosFiltrados.map(cargo => (

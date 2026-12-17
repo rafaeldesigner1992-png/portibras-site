@@ -741,3 +741,10 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 @keyframes pt-icone { 0% { transform: scale(.6) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.12) rotate(6deg); } 100% { transform: none; opacity: 1; } }
 .pt-icone { animation: pt-icone .5s cubic-bezier(.34, 1.56, .64, 1); }
 @media (prefers-reduced-motion: reduce) { .pt-anel { transition: none; } .pt-brilho, .pt-icone { animation: none; } }
+
+/* Organograma em mapa: linhas dos agentes com fluxo animado */
+@keyframes mapa-fluxo { to { stroke-dashoffset: -20; } }
+.mapa-fluxo { animation: mapa-fluxo 1.1s linear infinite; }
+@keyframes mapa-pulso { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.mapa-pulso { animation: mapa-pulso 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mapa-fluxo, .mapa-pulso { animation: none; } }

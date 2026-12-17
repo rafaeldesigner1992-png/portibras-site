@@ -5,11 +5,72 @@ import { cn } from "@/lib/utils";
 
 export type Resp = { tarefa: string; papel: "R" | "A" | "C" | "I" };
 export type Indicador = { nome: string; meta: string; lucro: string };
+/** Ligação de um agente/bot com um departamento ou cargo do organograma.
+ *  alvo: "dept:Comercial", "cargo:Coordenador", "raiz" ou alternativas separadas por "|" (usa a primeira que existir). */
+export type Conexao = { alvo: string; entrega: string };
 export type Membro = {
   id: string; tipo: "pessoa" | "agente" | "bot"; nome: string; funcao: string | null; missao: string | null;
   situacao: "ativo" | "planejado" | "pausado"; como_roda: string | null; supervisor: string | null; usuario_id: string | null;
   responsabilidades: Resp[]; obrigacoes: string[]; indicadores: Indicador[]; ordem: number;
+  conexoes?: Conexao[];
 };
+
+export const DEPARTAMENTOS_BASE = ["Diretoria", "Operações", "Técnica", "Comercial", "Administrativo"];
+
+/** Ligações padrão (vale enquanto a ficha não tiver conexões próprias salvas). */
+export const CONEXOES_PADRAO: Record<string, Conexao[]> = {
+  "Agente de Logística": [
+    { alvo: "cargo:Coordenador|dept:Operações", entrega: "Plano de compras, serviços e prazo de cada pedido pago, pronto para aprovação, e o texto de previsão para o cliente." },
+    { alvo: "dept:Técnica", entrega: "Tempo estimado por serviço (base: planilha Master Serviços, média de 3h10 por atendimento) para montar a agenda da equipe técnica." },
+    { alvo: "dept:Administrativo", entrega: "Lista de materiais a comprar com quantidade, para o pedido ao fornecedor." },
+  ],
+  "Fiscal de Prazos": [
+    { alvo: "cargo:Coordenador|dept:Operações", entrega: "E-mail diário, agrupado por cliente: compras pendentes e pedidos com prazo em risco." },
+    { alvo: "raiz", entrega: "Pedidos em risco de atraso para decisão do dono, com 5 dias ou mais de antecedência." },
+  ],
+  "Agente Financeiro": [
+    { alvo: "dept:Administrativo", entrega: "Boletos e notas por vencer e vencidos, separando cliente e fornecedor." },
+    { alvo: "raiz", entrega: "Relatório de segunda-feira: caixa, ticket médio e quanto falta vender para bater a meta." },
+  ],
+  "Agente Comercial": [
+    { alvo: "cargo:Vendedor|dept:Comercial", entrega: "Foco de vendas da semana: renovações vencidas, leads parados e clientes de maior valor." },
+    { alvo: "raiz", entrega: "Resultado comercial da semana: propostas, fechamentos e renovações." },
+  ],
+  "Bot Conta Azul": [
+    { alvo: "dept:Administrativo", entrega: "Vendas, cobranças, contas a pagar e saldos atualizados toda madrugada, sem digitar nada." },
+  ],
+  "Bot de Status de Clientes": [
+    { alvo: "dept:Comercial", entrega: "Cada cliente marcado como ativo ou inativo: ativo é só quem teve venda faturada nos últimos 6 meses." },
+  ],
+  "Bot de Renovações": [
+    { alvo: "cargo:Vendedor|dept:Comercial", entrega: "Uma renovação aberta para cada serviço faturado, com contagem regressiva de 6 meses; as vencidas ficam no topo piscando em vermelho." },
+  ],
+  "Bot de Custo de Deslocamento": [
+    { alvo: "dept:Operações", entrega: "Combustível, alimentação e pedágio divididos por igual entre os clientes atendidos no dia." },
+    { alvo: "dept:Administrativo", entrega: "Custo real de deslocamento por cliente para a conta de lucro." },
+  ],
+  "Bot AppSheet": [
+    { alvo: "dept:Técnica", entrega: "Serviço (DTE) e vistoria (DTS) criados no AppSheet já com o cliente certo, sem digitar o nome." },
+    { alvo: "cargo:Coordenador|dept:Operações", entrega: "Ordem de serviço gerada a partir do agendamento do painel." },
+  ],
+  "Bot do Portal do Cliente": [
+    { alvo: "dept:Comercial", entrega: "Portal do cliente em dia com o sistema interno: agendamentos, chamados, certificados e histórico." },
+    { alvo: "dept:Administrativo", entrega: "Nota fiscal e boletos do cliente disponíveis no portal." },
+  ],
+};
+
+export function conexoesDe(m: Pick<Membro, "nome" | "conexoes">): Conexao[] {
+  return m.conexoes && m.conexoes.length > 0 ? m.conexoes : (CONEXOES_PADRAO[m.nome] ?? []);
+}
+
+export function rotuloAlvo(alvo: string): string {
+  return alvo.split("|").map(p => {
+    if (p === "raiz") return "PORTIBRAS (direção)";
+    if (p.startsWith("dept:")) return `Departamento ${p.slice(5)}`;
+    if (p.startsWith("cargo:")) return `Cargo "${p.slice(6)}"`;
+    return p;
+  }).join(" ou ");
+}
 
 const PAPEIS: Record<Resp["papel"], { nome: string; cor: string }> = {
   R: { nome: "Responsável (faz)", cor: "bg-emerald-100 text-emerald-700" },
@@ -74,7 +135,7 @@ export function PainelAgentesBots({ membros, carregando, semTabela, podeEditar, 
 
 /** Ficha de funções: função, missão, responsabilidades (RACI), obrigações e indicadores */
 export function FichaModal({ membro, podeEditar, onClose, onSalvo }: { membro: Membro; podeEditar: boolean; onClose: () => void; onSalvo: () => void }) {
-  const [m, setM] = useState<Membro>({ ...membro, responsabilidades: [...membro.responsabilidades], obrigacoes: [...membro.obrigacoes], indicadores: [...membro.indicadores] });
+  const [m, setM] = useState<Membro>({ ...membro, responsabilidades: [...membro.responsabilidades], obrigacoes: [...membro.obrigacoes], indicadores: [...membro.indicadores], conexoes: membro.tipo === "pessoa" ? [] : conexoesDe(membro).map(c => ({ ...c })) });
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const campo = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-[#1a6b2f] disabled:bg-gray-50 disabled:text-gray-700";
@@ -82,8 +143,15 @@ export function FichaModal({ membro, podeEditar, onClose, onSalvo }: { membro: M
   async function salvar() {
     setSalvando(true); setErro(null);
     const { id, criado_em: _c, atualizado_em: _a, ...resto } = m as Membro & { criado_em?: string; atualizado_em?: string };
-    const dados = { ...resto, atualizado_em: new Date().toISOString() };
-    const { error } = id ? await supabase.from("equipe_membros").update(dados).eq("id", id) : await supabase.from("equipe_membros").insert(dados);
+    const dados: Record<string, unknown> = { ...resto, atualizado_em: new Date().toISOString() };
+    const gravar = (d: Record<string, unknown>) => id ? supabase.from("equipe_membros").update(d).eq("id", id) : supabase.from("equipe_membros").insert(d);
+    let { error } = await gravar(dados);
+    if (error && /conexoes/i.test(error.message)) {
+      // migration do mapa ainda não rodou: salva a ficha sem as conexões
+      const { conexoes: _x, ...semConexoes } = dados;
+      ({ error } = await gravar(semConexoes));
+      if (!error) { setSalvando(false); onSalvo(); onClose(); alert("Ficha salva. As conexões do mapa só serão gravadas depois de rodar a migration 20261218_organograma_mapa.sql no Supabase."); return; }
+    }
     setSalvando(false);
     if (error) { setErro(error.message); return; }
     onSalvo(); onClose();
@@ -147,6 +215,30 @@ export function FichaModal({ membro, podeEditar, onClose, onSalvo }: { membro: M
               {podeEditar && <button onClick={() => setM({ ...m, obrigacoes: [...m.obrigacoes, ""] })} className="flex items-center gap-1 text-xs font-medium text-[#1a6b2f]"><Plus className="h-3.5 w-3.5" />Adicionar obrigação</button>}
             </div>
           </section>
+
+          {m.tipo !== "pessoa" && (
+            <section>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Conexões no organograma (o que entrega a quem)</p>
+              <p className="mb-2 text-[11px] text-gray-400">Cada linha vira uma conexão no mapa do organograma. Passe o mouse na linha para ver esta entrega.</p>
+              <div className="space-y-2">
+                {(m.conexoes ?? []).map((c, i) => {
+                  const opcoes = Array.from(new Set([c.alvo, "raiz", ...DEPARTAMENTOS_BASE.map(d => `dept:${d}`)]));
+                  return (
+                    <div key={i} className="rounded-lg border border-gray-100 bg-gray-50 p-3">
+                      <div className="flex gap-2">
+                        <select disabled={!podeEditar} className={campo} value={c.alvo} onChange={e => setM({ ...m, conexoes: (m.conexoes ?? []).map((x, j) => j === i ? { ...x, alvo: e.target.value } : x) })}>
+                          {opcoes.map(o => <option key={o} value={o}>{rotuloAlvo(o)}</option>)}
+                        </select>
+                        {podeEditar && <button onClick={() => setM({ ...m, conexoes: (m.conexoes ?? []).filter((_, j) => j !== i) })} className="rounded-md p-2 text-gray-400 hover:bg-red-50 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>}
+                      </div>
+                      <input disabled={!podeEditar} placeholder="O que ele entrega nessa ligação" className={cn(campo, "mt-2")} value={c.entrega} onChange={e => setM({ ...m, conexoes: (m.conexoes ?? []).map((x, j) => j === i ? { ...x, entrega: e.target.value } : x) })} />
+                    </div>
+                  );
+                })}
+                {podeEditar && <button onClick={() => setM({ ...m, conexoes: [...(m.conexoes ?? []), { alvo: "dept:Operações", entrega: "" }] })} className="flex items-center gap-1 text-xs font-medium text-[#1a6b2f]"><Plus className="h-3.5 w-3.5" />Adicionar conexão</button>}
+              </div>
+            </section>
+          )}
 
           <section>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Indicadores que geram lucro</p>
