@@ -377,6 +377,12 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver 
 
 type VendaCA = { id: string; numero: string | number | null; valor_total: number | string | null; status: string | null; data_emissao: string | null; data_vencimento: string | null; observacao: string | null };
 
+// O status da venda vem do Conta Azul como JSON: {"nome":"FATURADO","descricao":"Faturado"}
+function statusVenda(raw: string | null): string {
+  if (!raw) return "";
+  try { const o = JSON.parse(raw); return String(o?.nome ?? raw).toUpperCase(); } catch { return String(raw).toUpperCase(); }
+}
+
 // ── Painel lateral (detalhe do cliente) ───────────────────────────────────────
 
 function PainelDetalhe({ cliente, onClose, onEdit }: {
@@ -583,20 +589,20 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
             {atendimentos.length === 0 && vendas.length === 0 && <p className="py-8 text-center text-sm text-gray-400">Nenhum atendimento registrado</p>}
             {vendas.length > 0 && (
               <p className="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                Vendas no Conta Azul · {vendas.length} · {vendas.reduce((t, v) => t + (Number(v.valor_total) || 0), 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                Faturado no Conta Azul · {vendas.filter(v => statusVenda(v.status) === "FATURADO").length} vendas · {vendas.filter(v => statusVenda(v.status) === "FATURADO").reduce((t, v) => t + (Number(v.valor_total) || 0), 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
               </p>
             )}
             {vendas.map(v => (
-              <div key={v.id} className="rounded-lg border border-emerald-100 bg-emerald-50/50 px-3 py-2.5">
+              <div key={v.id} className={cn("rounded-lg border px-3 py-2.5", statusVenda(v.status) === "FATURADO" ? "border-emerald-100 bg-emerald-50/50" : "border-gray-100 bg-gray-50 opacity-80")}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="flex-1 text-sm font-medium text-gray-800">Venda {v.numero ?? ""}</p>
                   <span className="shrink-0 text-sm font-semibold text-emerald-700">{(Number(v.valor_total) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-700">{v.status || "Venda"}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 font-medium", statusVenda(v.status) === "FATURADO" ? "bg-emerald-100 text-emerald-700" : statusVenda(v.status).includes("CANCEL") ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-700")}>{statusVenda(v.status) === "FATURADO" ? "Faturado" : statusVenda(v.status).includes("ORCAMENTO") ? "Orçamento (não conta como ativo)" : statusVenda(v.status) || "Venda"}</span>
                   {v.data_emissao && <span>{new Date(String(v.data_emissao).slice(0, 10) + "T00:00:00").toLocaleDateString("pt-BR")}</span>}
                 </div>
-                {v.observacao && <p className="mt-1 line-clamp-2 text-xs text-gray-500">{v.observacao}</p>}
+                {v.observacao && !String(v.observacao).startsWith("{") && <p className="mt-1 line-clamp-2 text-xs text-gray-500">{v.observacao}</p>}
               </div>
             ))}
             {vendas.length > 0 && atendimentos.length > 0 && <p className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Atendimentos</p>}
