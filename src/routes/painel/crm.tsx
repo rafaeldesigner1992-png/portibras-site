@@ -10,7 +10,8 @@ import {
   Loader2, Send, Pencil, Trash2, MapPin, Navigation, Bell,
   Calculator, ShoppingCart, Save, Check, AlertCircle, Clock, Download, Eye,
   ChevronDown, Package, ArrowLeft, ClipboardCheck, Upload,
-  Target, TrendingUp, Bot, ChevronUp
+  Target, TrendingUp, Bot, ChevronUp,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -286,6 +287,16 @@ const STATUS_CORES: Record<StatusProposta, string> = {
   descontinuado: "bg-red-50 text-red-600 border-red-200",
 };
 
+// Propostas que vêm do Conta Azul (sem PDF) usam storage_path "conta-azul:<id do orçamento enviado>"
+async function abrirOrcamentoCA(storagePath: string): Promise<boolean> {
+  if (!storagePath.startsWith("conta-azul:")) return false;
+  const id = storagePath.slice("conta-azul:".length);
+  const { data } = await supabase.from("crm_orcamentos_enviados").select("ca_venda_id").eq("id", id).maybeSingle();
+  if (data?.ca_venda_id) window.open(`https://app.contaazul.com/sales/quotes/${data.ca_venda_id}`, "_blank", "noopener");
+  else alert("Este orçamento ainda não está ligado a uma venda do Conta Azul.");
+  return true;
+}
+
 // ─── Detalhe de uma Proposta ──────────────────────────────────────────────────
 function PropostaDetalhe({
   proposta,
@@ -370,6 +381,7 @@ function PropostaDetalhe({
   }
 
   async function baixarDoStorage() {
+    if (await abrirOrcamentoCA(proposta.storage_path)) return;
     setBaixandoStorage(true);
     try {
       const { data, error } = await supabase.storage
@@ -1353,7 +1365,7 @@ function PropostasTab({
                     <ChevronRight className="h-4 w-4 text-gray-300" />
                   </div>
                 </div>
-                {p.conteudo && (
+                {p.conteudo && p.conteudo.parcela != null && (
                   <p className="text-xs text-gray-400 mt-2">
                     {p.conteudo.portas} portas · {p.conteudo.parcela.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/mês
                   </p>
@@ -1380,6 +1392,7 @@ function PropostaItem({ proposta }: { proposta: PropostaSalva }) {
   });
 
   async function baixar() {
+    if (await abrirOrcamentoCA(proposta.storage_path)) return;
     setBaixando(true);
     try {
       const { data, error } = await supabase.storage
@@ -1400,6 +1413,7 @@ function PropostaItem({ proposta }: { proposta: PropostaSalva }) {
   }
 
   async function visualizar() {
+    if (await abrirOrcamentoCA(proposta.storage_path)) return;
     setBaixando(true);
     try {
       const { data } = await supabase.storage
@@ -2698,6 +2712,8 @@ function CrmPage() {
   const [cardAberto, setCardAberto] = useState<Lead | null>(null);
   // Botão "Salvar alterações" do card (orçamentos enviados)
   const salvarOrcRef = useRef<(() => Promise<void>) | null>(null);
+  const atualizarOrcRef = useRef<(() => Promise<string>) | null>(null);
+  const [atualizandoCard, setAtualizandoCard] = useState(false);
   const [orcPendentes, setOrcPendentes] = useState(0);
   const [salvandoCard, setSalvandoCard] = useState(false);
   const [abaCard, setAbaCard] = useState<"historico" | "orcamento" | "manutencao" | "propostas" | "estrategista">("historico");
@@ -4206,8 +4222,26 @@ function CrmPage() {
                 </div>
               )}
 
-              {/* Salvar alterações — fixo no canto inferior esquerdo */}
-              <div className="sticky bottom-0 mt-auto border-t border-gray-100 bg-[#0a110d] p-3">
+              {/* Salvar / Atualizar — fixos no canto inferior esquerdo */}
+              <div className="sticky bottom-0 mt-auto space-y-2 border-t border-gray-100 bg-[#0a110d] p-3">
+                <button
+                  disabled={atualizandoCard || salvandoCard}
+                  onClick={async () => {
+                    setAtualizandoCard(true);
+                    try {
+                      const msg = await atualizarOrcRef.current?.();
+                      await carregarConversas(cardAberto.id);
+                      await carregarPropostas(cardAberto.id);
+                      setToast({ msg: msg || "Tudo atualizado e gravado no Histórico e nas Propostas", tipo: "sucesso" });
+                    } catch (e) { setToast({ msg: `Erro ao atualizar: ${(e as Error).message}`, tipo: "erro" }); }
+                    finally { setAtualizandoCard(false); }
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-sky-500/60 bg-sky-500/10 px-3 py-2.5 text-sm font-semibold text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
+                  title="Salva as edições, puxa de novo o Conta Azul e grava no Histórico e nas Propostas"
+                >
+                  {atualizandoCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                  {atualizandoCard ? "Atualizando…" : "Atualizar tudo"}
+                </button>
                 <button
                   disabled={salvandoCard || orcPendentes === 0}
                   onClick={async () => {
@@ -4332,6 +4366,7 @@ function CrmPage() {
                     leadEmpresa={cardAberto.empresa} leadNome={cardAberto.nome} leadCnpj={cardAberto.cnpj}
                     onHistorico={() => carregarConversas(cardAberto.id)}
                     salvarRef={salvarOrcRef} onPendentes={setOrcPendentes}
+                    atualizarRef={atualizarOrcRef} onPropostas={() => carregarPropostas(cardAberto.id)}
                     onValorCard={valor => {
                       setCardAberto(prev => prev ? { ...prev, valor_estimado: valor } : prev);
                       setLeads(ls => ls.map(l => l.id === cardAberto.id ? { ...l, valor_estimado: valor } : l));

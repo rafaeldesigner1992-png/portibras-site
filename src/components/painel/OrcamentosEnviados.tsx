@@ -60,7 +60,9 @@ export function enriquecer(d: DetalheCA): DetalheCA {
   out.validade = d.validade ?? txt(achar(/validade|valid/));
   out.prazo_entrega = d.prazo_entrega ?? txt(achar(/previs.*entrega|prazo.*entrega|entrega|delivery/));
   out.data_emissao = d.data_emissao ?? txt(achar(/^data_(da_)?(venda|emissao|orcamento)$|^data$|emissao/));
-  out.descricao = d.descricao ?? txt(achar(/^descricao$|^description$/)) ?? (d.observacao ?? null);
+  const descCand = campos.filter(c => /^descricao$|^description$/.test(c.k) && !/situac|status|pagamento|parcela|condicao/.test(c.caminho) && c.v)
+    .sort((a, c) => a.prof - c.prof)[0]?.v;
+  out.descricao = (d.descricao && d.descricao !== "Em andamento" ? d.descricao : null) ?? txt(descCand) ?? null;
   const vend = achar(/vendedor.*(nome|name)|^vendedor$|seller/);
   out.vendedor = d.vendedor ?? txt(vend);
   out._v = 2;
@@ -147,8 +149,11 @@ async function lerPdf(file: File): Promise<{ numero: string | null; valor: numbe
 }
 
 export function OrcamentosEnviados({
-  leadId, fechado, onValorCard, onMudou, leadEmpresa, leadNome, leadCnpj, onHistorico, salvarRef, onPendentes,
+  leadId, fechado, onValorCard, onMudou, leadEmpresa, leadNome, leadCnpj, onHistorico, salvarRef, onPendentes, atualizarRef, onPropostas,
 }: {
+  /** botão "Atualizar tudo" do card: salva, puxa o Conta Azul de novo e grava no Histórico e nas Propostas */
+  atualizarRef?: React.MutableRefObject<(() => Promise<string>) | null>;
+  onPropostas?: () => void;
   /** recarrega o Histórico do card depois de gravar uma linha nele */
   onHistorico?: () => void;
   /** o botão "Salvar" do card chama isto para gravar as edições pendentes */
@@ -342,6 +347,59 @@ export function OrcamentosEnviados({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rascunho, itens, leadId, fechado]);
   useEffect(() => { if (salvarRef) salvarRef.current = salvarTudo; }, [salvarRef, salvarTudo]);
+
+  /** Salva edições, cruza com o Conta Azul, puxa os detalhes de novo, e grava no Histórico e nas Propostas */
+  const atualizarTudo = useCallback(async (): Promise<string> => {
+    await salvarTudo();
+    await supabase.rpc("fn_vincular_orcamentos_ca");
+    let { data: lista } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false });
+    let atuais = (lista ?? []) as OrcEnviado[];
+    // puxa de novo cada orçamento ligado ao Conta Azul
+    let puxados = 0;
+    for (const o of atuais) {
+      if (!o.ca_venda_id) continue;
+      const { data } = await supabase.functions.invoke("detalhe-venda-conta-azul", { body: { venda_id: o.ca_venda_id, orcamento_row_id: o.id } });
+      if (data?.ok) puxados++;
+    }
+    if (puxados) await supabase.rpc("fn_vincular_orcamentos_ca");
+    ({ data: lista } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false }));
+    atuais = ((lista ?? []) as OrcEnviado[]).map(o => o.detalhe ? { ...o, detalhe: enriquecer(o.detalhe) } : o);
+    for (const o of atuais.filter(x => x.detalhe)) await supabase.from("crm_orcamentos_enviados").update({ detalhe: o.detalhe }).eq("id", o.id);
+
+    // Propostas: uma por orçamento (PDF anexado ou registro do Conta Azul)
+    const { data: props } = await supabase.from("crm_propostas").select("id, storage_path").eq("lead_id", leadId).eq("tipo", "orcamento");
+    let novasProp = 0;
+    for (const o of atuais) {
+      const path = o.arquivo_path ?? `conta-azul:${o.id}`;
+      const nome = o.arquivo_nome ?? `Orçamento nº ${o.numero ?? "—"} — ${brl(o.valor)} (Conta Azul)`;
+      const status = o.escolhido ? "fechado" : "enviado";
+      const existente = (props ?? []).find(x => x.storage_path === path);
+      if (existente) await supabase.from("crm_propostas").update({ nome_arquivo: nome, status }).eq("id", existente.id);
+      else { const { error } = await supabase.from("crm_propostas").insert({ lead_id: leadId, tipo: "orcamento", nome_arquivo: nome, storage_path: path, status, conteudo: null }); if (!error) novasProp++; }
+    }
+
+    // Histórico: uma linha por orçamento, só quando o conteúdo mudou
+    const { data: conv } = await supabase.from("crm_conversas").select("texto").eq("lead_id", leadId).like("texto", "📋 Orçamento%").limit(200);
+    const jaTem = new Set((conv ?? []).map(c => c.texto as string));
+    let novasHist = 0;
+    for (const o of atuais) {
+      const d = o.detalhe;
+      const partes = [`📋 Orçamento nº ${o.numero ?? "—"}${o.ca_venda_id ? " (Conta Azul)" : ""}${o.escolhido ? " — ESCOLHIDO" : ""}`,
+        o.ca_status ? `Status: ${statusLegivel(o.ca_status)}` : null,
+        d?.total_bruto != null ? `Total bruto: ${brl(d.total_bruto)}` : null,
+        d?.desconto ? `Desconto: ${brl(d.desconto)}` : null,
+        `Total: ${brl(d?.total_liquido ?? o.valor)}`,
+        d?.pagamento?.observacoes ? `Pagamento: ${d.pagamento.observacoes}` : null,
+        d?.itens?.length ? `Materiais: ${d.itens.map(i => `${i.quantidade}× ${i.nome} (${brl(i.valor_unitario)})`).join("; ")}` : null,
+      ].filter(Boolean).join("\n");
+      if (!jaTem.has(partes)) { await supabase.from("crm_conversas").insert({ lead_id: leadId, texto: partes, autor: "Sistema" }); novasHist++; }
+    }
+    await carregar();
+    onHistorico?.(); onPropostas?.(); onMudou?.();
+    return `Atualizado: ${atuais.length} orçamento(s) · ${puxados} puxado(s) do Conta Azul · ${novasHist} novo(s) no Histórico · ${novasProp} nova(s) em Propostas`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leadId, salvarTudo]);
+  useEffect(() => { if (atualizarRef) atualizarRef.current = atualizarTudo; }, [atualizarRef, atualizarTudo]);
 
   async function escolher(o: OrcEnviado) {
     setErro("");
@@ -548,6 +606,7 @@ function DetalheOrcamento({ o, puxando, onAtualizar }: { o: OrcEnviado; puxando:
         <p><span className="text-gray-400">Vendedor: </span><b className="text-gray-700">{d.vendedor ?? "—"}</b></p>
       </div>
       {par.length > 0 && <p className="text-gray-500"><span className="text-gray-400">Parcelas: </span>{par.map(p => `${p.numero}ª ${brl(p.valor)} (${dt(p.vencimento)})`).join(" · ")}</p>}
+      <button onClick={() => { void navigator.clipboard?.writeText(JSON.stringify(d.bruto, null, 1)); }} className="text-[10px] font-semibold text-gray-400 hover:text-sky-700">Copiar dados brutos</button>
       <details className="text-[10px] text-gray-400"><summary className="cursor-pointer">Dados brutos do Conta Azul</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-white p-2">{JSON.stringify(d.bruto, null, 1)}</pre></details>
       <button onClick={onAtualizar} disabled={puxando} className="font-semibold text-sky-700 hover:underline disabled:opacity-50">{puxando ? "Atualizando…" : "Atualizar do Conta Azul"}</button>
     </div>
