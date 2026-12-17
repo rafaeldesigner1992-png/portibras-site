@@ -443,6 +443,10 @@ export function OrcamentosEnviados({
             className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50", buscaAberta ? "border-sky-400 bg-sky-50 text-sky-700" : "border-sky-300 text-sky-600 hover:bg-sky-50")}>
             <Link2 className="h-3.5 w-3.5" /> Buscar no Conta Azul
           </button>
+          <a href="https://pro.contaazul.com/#/ca/vendas/servicos/orcamentos" target="_blank" rel="noopener noreferrer" title="Abrir os orçamentos no Conta Azul"
+            className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50">
+            Abrir Conta Azul ↗
+          </a>
           <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={e => adicionar(e.target.files)} />
           <button onClick={() => inputRef.current?.click()} disabled={enviando || tabelaFalta}
             className="flex items-center gap-1.5 rounded-lg border border-[#1a6b2f] px-2.5 py-1.5 text-xs font-semibold text-[#1a6b2f] hover:bg-green-50 disabled:opacity-50">

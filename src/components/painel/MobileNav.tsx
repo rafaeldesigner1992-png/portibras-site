@@ -38,7 +38,7 @@ const BARRA_ITENS = [
 const MENU_ITENS = [
   { modulo: "dashboard",   label: "Dashboard",         href: "/painel",               icon: LayoutDashboard },
   { modulo: "dashboard",   label: "Metas & KPIs",      href: "/painel/metas",         icon: Target },
-  { modulo: "crm",         label: "CRM Comercial",     href: "/painel/crm",           icon: Users },
+  { modulo: "crm",         label: "CRM",     href: "/painel/crm",           icon: Users },
   { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },
   { modulo: "crm",         label: "Clientes",          href: "/painel/clientes",      icon: Building2 },
   { modulo: "contratos",   label: "Contratos",         href: "/painel/contratos",     icon: FileText },

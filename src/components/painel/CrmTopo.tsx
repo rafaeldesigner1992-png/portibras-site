@@ -1,0 +1,169 @@
+import { useEffect, useState } from "react";
+import { ArrowRight, ExternalLink, Search, Clock } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+
+export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** 3.100 → "3,1 mil" · 1.250.000 → "1,25 mi" (cabe em botões estreitos) */
+export function brlCurto(v: number) {
+  if (v >= 1_000_000) return `R$ ${(v / 1_000_000).toFixed(2).replace(".", ",")} mi`;
+  if (v >= 10_000) return `R$ ${Math.round(v / 1000)} mil`;
+  if (v >= 1_000) return `R$ ${(v / 1000).toFixed(1).replace(".", ",")} mil`;
+  return `R$ ${Math.round(v)}`;
+}
+
+// ─── Tempo do card ────────────────────────────────────────────────────────────
+export function tempoDesde(iso: string, ate?: string | null) {
+  const ms = (ate ? new Date(ate).getTime() : Date.now()) - new Date(iso).getTime();
+  if (!isFinite(ms) || ms < 0) return "agora";
+  const min = Math.floor(ms / 60000), h = Math.floor(min / 60), d = Math.floor(h / 24);
+  if (d >= 1) return `${d} dia${d > 1 ? "s" : ""}`;
+  if (h >= 1) return `${h} h`;
+  return `${Math.max(min, 1)} min`;
+}
+
+/** Quando o card nasceu e há quanto tempo está em tratamento (base das métricas comerciais) */
+export function TempoDoCard({ criadoEm, fechadoEm, etapa }: { criadoEm: string; fechadoEm?: string | null; etapa: string }) {
+  const encerrado = etapa === "fechado" || etapa === "perdido";
+  const fim = encerrado ? (fechadoEm ?? null) : null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
+      <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />Criado em {new Date(criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+      <span className="rounded-full bg-[#1a6b2f]/10 px-2 py-0.5 font-semibold text-[#1a6b2f]">
+        {encerrado ? (fim ? `Tratado em ${tempoDesde(criadoEm, fim)}` : "Encerrado") : `Em tratamento há ${tempoDesde(criadoEm)}`}
+      </span>
+    </div>
+  );
+}
+
+// ─── Campo de busca em pílula com brilho ──────────────────────────────────────
+export function CampoBusca({ valor, onChange, placeholder = "Buscar cliente…" }: { valor: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <label className="crm-busca group relative flex h-12 min-w-0 flex-1 items-center rounded-full px-5">
+      <input type="text" value={valor} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+        className="min-w-0 flex-1 text-[15px] font-medium outline-none" />
+      <Search className="h-5 w-5 flex-shrink-0" style={{ color: "#374151" }} />
+    </label>
+  );
+}
+
+// ─── Barra de etapas em segmentos ─────────────────────────────────────────────
+export interface SegEtapa { id: string; nome: string; qtd: number; orc: number; man: number; ponto: string }
+export function BarraEtapas({ etapas, ativa, onEscolher }: { etapas: SegEtapa[]; ativa: string; onEscolher: (id: string) => void }) {
+  return (
+    <div className="crm-segmentos flex items-stretch gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {etapas.map(e => {
+        const on = ativa === e.id;
+        return (
+          <button key={e.id} type="button" onClick={() => onEscolher(on ? "todas" : e.id)}
+            className={cn("crm-seg flex min-w-[8.5rem] flex-col justify-center rounded-full px-4 py-2 text-left transition-all duration-300",
+              on ? "crm-seg-on flex-[1.7]" : "flex-1 hover:bg-black/5")}>
+            <span className="flex items-center gap-2 whitespace-nowrap text-[13px] font-bold leading-tight">
+              <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: on ? "#fff" : e.ponto }} />
+              <span className="tabular-nums">{e.qtd}</span><span className="opacity-60">-</span><span>{e.nome}</span>
+            </span>
+            <span className={cn("mt-0.5 whitespace-nowrap text-[10px] tabular-nums", on ? "text-white/85" : "text-gray-400")}>
+              {e.orc > 0 || e.man > 0 ? <>ORC {e.orc > 0 ? brlCurto(e.orc) : "—"} · Manut. {e.man > 0 ? brlCurto(e.man) : "—"}</> : "ORC — · Manut. —"}
+            </span>
+          </button>
+        );
+      })}
+      <button type="button" onClick={() => onEscolher("todas")} title="Mostrar todas as etapas" aria-label="Mostrar todas as etapas"
+        className={cn("flex w-11 flex-shrink-0 items-center justify-center rounded-full text-gray-700 transition hover:bg-black/5", ativa === "todas" && "opacity-40")}>
+        <ArrowRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+// ─── Mostrador de eficiência comercial ────────────────────────────────────────
+export interface PartesEficiencia { meta: number | null; conversao: number | null; velocidade: number | null }
+export function calcularEficiencia(p: PartesEficiencia) {
+  const itens = [{ v: p.meta, w: 50 }, { v: p.conversao, w: 30 }, { v: p.velocidade, w: 20 }].filter(i => i.v !== null) as { v: number; w: number }[];
+  if (!itens.length) return null;
+  const pesoTotal = itens.reduce((s, i) => s + i.w, 0);
+  return Math.round(itens.reduce((s, i) => s + i.v * i.w, 0) / pesoTotal);
+}
+
+export function MostradorEficiencia({ pct, partes }: { pct: number | null; partes: PartesEficiencia }) {
+  const v = pct ?? 0;
+  const cor = v >= 75 ? "52,211,120" : v >= 50 ? "250,190,40" : v >= 30 ? "255,130,40" : "255,70,50";
+  const estado = pct === null ? "Sem dados" : v >= 75 ? "Excelente" : v >= 50 ? "Boa" : v >= 30 ? "Atenção" : "Crítica";
+  const N = 48, cx = 60, cy = 68, r1 = 39, r2 = 46, ini = -135, fim = 135;
+  const acesos = Math.round((v / 100) * N);
+  const ang = (i: number) => ((ini + (i / (N - 1)) * (fim - ini)) * Math.PI) / 180;
+  const agulha = ((ini + (v / 100) * (fim - ini)) * Math.PI) / 180;
+  const dica = `Eficiência comercial = 50% meta do mês (${partes.meta === null ? "sem dado" : Math.round(partes.meta) + "%"}) + 30% taxa de fechamento (${partes.conversao === null ? "sem dado" : Math.round(partes.conversao) + "%"}) + 20% rapidez de tratamento (${partes.velocidade === null ? "sem dado" : Math.round(partes.velocidade) + "%"})`;
+  return (
+    <div title={dica} className="relative h-[136px] w-[136px] flex-shrink-0 overflow-hidden rounded-[34px] bg-[#09090b] text-white shadow-xl ring-1 ring-white/10"
+      style={{ backgroundImage: `radial-gradient(120% 62% at 50% 118%, rgba(${cor},.95) 0%, rgba(${cor},.35) 38%, transparent 70%)` }}>
+      <p className="absolute inset-x-0 top-2 text-center text-[9px] font-semibold uppercase tracking-[.22em] text-white/80">Eficiência</p>
+      <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full">
+        {Array.from({ length: N }, (_, i) => {
+          const a = ang(i), maior = i % 8 === 0;
+          const ra = maior ? r1 - 3 : r1 + 1;
+          return <line key={i} x1={cx + ra * Math.sin(a)} y1={cy - ra * Math.cos(a)} x2={cx + r2 * Math.sin(a)} y2={cy - r2 * Math.cos(a)}
+            stroke={i < acesos ? `rgb(${cor})` : "rgba(255,255,255,.22)"} strokeWidth={maior ? 1.6 : 1} strokeLinecap="round" />;
+        })}
+        {pct !== null && <line x1={cx + 27 * Math.sin(agulha)} y1={cy - 27 * Math.cos(agulha)} x2={cx + 37 * Math.sin(agulha)} y2={cy - 37 * Math.cos(agulha)} stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pt-3">
+        <p className="leading-none"><span className="text-[34px] font-extrabold tabular-nums tracking-tight">{pct === null ? "—" : v}</span>{pct !== null && <span className="ml-0.5 align-top text-sm font-semibold text-white/70">%</span>}</p>
+      </div>
+      <p className="absolute inset-x-0 bottom-2 text-center text-[10px] font-semibold uppercase tracking-widest text-white/90">{estado}</p>
+    </div>
+  );
+}
+
+// ─── Orçamentos em aberto no Conta Azul ───────────────────────────────────────
+export const URL_ORCAMENTOS_CA = "https://pro.contaazul.com/#/ca/vendas/servicos/orcamentos";
+type VendaCA = { valor_total: number | null; status: string | null; data_emissao: string | null };
+const statusDe = (s: string | null) => {
+  if (!s) return { nome: "", desc: "" };
+  try { const j = JSON.parse(s); return { nome: String(j.NOME ?? j.nome ?? "").toUpperCase(), desc: String(j.DESCRICAO ?? j.descricao ?? "").toUpperCase() }; }
+  catch { return { nome: s.toUpperCase(), desc: "" }; }
+};
+
+export function OrcamentosAbertosCA() {
+  const [dados, setDados] = useState<{ antN: number; antV: number; mesN: number; mesV: number } | null>(null);
+  const [erro, setErro] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const todas: VendaCA[] = [];
+      for (let de = 0; de < 10000; de += 1000) {
+        const { data, error } = await supabase.from("ca_vendas").select("valor_total, status, data_emissao").ilike("status", "%ORCAMENTO%").range(de, de + 999);
+        if (error) { if (vivo) setErro(true); return; }
+        todas.push(...((data ?? []) as VendaCA[]));
+        if (!data || data.length < 1000) break;
+      }
+      const inicioMes = new Date().toISOString().slice(0, 8) + "01";
+      const r = { antN: 0, antV: 0, mesN: 0, mesV: 0 };
+      for (const v of todas) {
+        const s = statusDe(v.status);
+        if (s.nome !== "ORCAMENTO" || /CANCEL|REJEIT|RECUS|PERDID|APROVAD|CONVERT|EXPIRAD|VENCID/.test(s.desc)) continue;
+        const doMes = (v.data_emissao ?? "") >= inicioMes;
+        if (doMes) { r.mesN++; r.mesV += v.valor_total ?? 0; } else { r.antN++; r.antV += v.valor_total ?? 0; }
+      }
+      if (vivo) setDados(r);
+    })();
+    return () => { vivo = false; };
+  }, []);
+
+  if (erro) return null;
+  return (
+    <a href={URL_ORCAMENTOS_CA} target="_blank" rel="noopener noreferrer" title="Abrir os orçamentos no Conta Azul"
+      className="group inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-gray-100 bg-white px-4 py-2 text-xs shadow-sm transition hover:border-[#1a6b2f]/40">
+      <span className="font-semibold uppercase tracking-wider text-gray-400">Orçamentos em aberto · Conta Azul</span>
+      {dados ? (
+        <span className="flex flex-wrap items-center gap-x-2 text-gray-700">
+          <span>Meses anteriores <b className="tabular-nums text-gray-900">{brl(dados.antV)}</b> <span className="text-gray-400">({dados.antN})</span></span>
+          <span className="text-gray-300">-</span>
+          <span>Neste mês <b className="tabular-nums text-gray-900">{brl(dados.mesV)}</b> <span className="text-gray-400">({dados.mesN})</span></span>
+        </span>
+      ) : <span className="text-gray-400">carregando…</span>}
+      <ExternalLink className="h-3.5 w-3.5 text-[#1a6b2f] transition group-hover:translate-x-0.5" />
+    </a>
+  );
+}

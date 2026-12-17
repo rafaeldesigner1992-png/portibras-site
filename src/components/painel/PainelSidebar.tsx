@@ -44,7 +44,7 @@ const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom d
 const MENU = [
   { modulo: "dashboard",   label: "Dashboard",        href: "/painel",               icon: LayoutDashboard },
   { modulo: "dashboard",   label: "Metas & KPIs",     href: "/painel/metas",         icon: Target },
-  { modulo: "crm",         label: "CRM Comercial",    href: "/painel/crm",           icon: Users },
+  { modulo: "crm",         label: "CRM",    href: "/painel/crm",           icon: Users },
   { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },
   { modulo: "crm",         label: "Clientes",          href: "/painel/clientes",      icon: Building2 },
   { modulo: "crm",         label: "Fluxo dos Cards",   href: "/painel/fluxo",         icon: Workflow },
