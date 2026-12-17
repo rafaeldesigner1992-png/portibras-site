@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { supabase, PERFIS } from "@/lib/supabase";
 import type { Usuario, Perfil } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
-import { UserPlus, Search, MoreVertical, Check, X } from "lucide-react";
+import { UserPlus, Search, MoreVertical, Check, X, ClipboardList } from "lucide-react";
+import { FichaModal, PainelAgentesBots, novaFichaPessoa, useMembros, type Membro } from "@/components/painel/EquipeFichas";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel/pessoas")({
@@ -24,6 +25,9 @@ function PessoasPage() {
   const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
+  const [aba, setAba] = useState<"pessoas" | "agentes">("pessoas");
+  const [ficha, setFicha] = useState<Membro | null>(null);
+  const { membros, carregando: carregandoMembros, semTabela, recarregar: recarregarMembros } = useMembros();
 
   // Form
   const [form, setForm] = useState({
@@ -139,9 +143,9 @@ function PessoasPage() {
       {/* Cabeçalho */}
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Gestão de Pessoas</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Gestão de Equipe</h1>
           <p className="mt-1 text-sm text-gray-500">
-            {usuarios.length} colaborador{usuarios.length !== 1 ? "es" : ""} cadastrado{usuarios.length !== 1 ? "s" : ""}
+            {usuarios.length} pessoa{usuarios.length !== 1 ? "s" : ""} · {membros.filter(m => m.tipo === "agente").length} agentes de IA · {membros.filter(m => m.tipo === "bot").length} bots
           </p>
         </div>
         {podeGerenciar && (
@@ -155,6 +159,22 @@ function PessoasPage() {
         )}
       </div>
 
+      {/* Abas */}
+      <div className="mb-5 flex gap-1 border-b border-gray-200">
+        {([["pessoas", "Pessoas"], ["agentes", "Agentes e bots"]] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setAba(id)}
+            className={cn("-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors", aba === id ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-transparent text-gray-500 hover:text-gray-700")}>
+            {label}
+            <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">{id === "pessoas" ? usuarios.length : membros.filter(m => m.tipo !== "pessoa").length}</span>
+          </button>
+        ))}
+      </div>
+
+      {aba === "agentes" && (
+        <PainelAgentesBots membros={membros} carregando={carregandoMembros} semTabela={semTabela} podeEditar={!!podeGerenciar} onAbrir={setFicha} />
+      )}
+      {ficha && <FichaModal membro={ficha} podeEditar={!!podeGerenciar} onClose={() => setFicha(null)} onSalvo={() => { recarregarMembros(); setSucesso("Ficha salva!"); setTimeout(() => setSucesso(null), 3000); }} />}
+
       {/* Sucesso */}
       {sucesso && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
@@ -163,6 +183,7 @@ function PessoasPage() {
         </div>
       )}
 
+      {aba === "pessoas" && (<>
       {/* Busca */}
       <div className="mb-6 relative">
         <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -193,6 +214,7 @@ function PessoasPage() {
                 <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Nome</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">E-mail</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Perfil</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Função</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Status</th>
                 {podeGerenciar && <th className="px-6 py-3" />}
               </tr>
@@ -213,6 +235,18 @@ function PessoasPage() {
                     <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", PERFIS[u.perfil]?.cor)}>
                       {PERFIS[u.perfil]?.label}
                     </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <button
+                      onClick={() => {
+                        const m = membros.find(x => x.usuario_id === u.id);
+                        setFicha(m ?? novaFichaPessoa(u.nome, u.id));
+                      }}
+                      className="flex items-center gap-1.5 text-left text-xs text-gray-600 hover:text-[#1a6b2f]"
+                    >
+                      <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-[220px] truncate">{membros.find(x => x.usuario_id === u.id)?.funcao || "Definir função e indicadores"}</span>
+                    </button>
                   </td>
                   <td className="px-6 py-4">
                     <span className={cn(
@@ -246,6 +280,8 @@ function PessoasPage() {
           </table>
         )}
       </div>
+
+      </>)}
 
       {/* Modal Criar / Editar */}
       {modal && (
