@@ -20,6 +20,7 @@ export interface Usuario {
   perfil: Perfil;
   ativo: boolean;
   criado_em: string;
+  foto_url?: string | null;
 }
 
 export const PERFIS: Record<Perfil, { label: string; cor: string }> = {
