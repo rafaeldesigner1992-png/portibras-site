@@ -253,6 +253,7 @@ async function syncContasPagar(token: string) {
     vencimento: c.data_vencimento ?? c.vencimento ?? c.dueDate ?? c.due_date ?? null,
     status: c.status ?? c.situacao ?? "pending",
     pago_em: c.data_pagamento ?? c.paymentDate ?? c.paid_at ?? null,
+    competencia: c.data_competencia ?? c.competencia ?? c.dataCompetencia ?? c.competence_date ?? null,
     valor_pago: Number(c.pago ?? c.valor_pago ?? c.paidValue ?? c.amountPaid ?? 0),
     categoria: c.categorias?.[0]?.nome ?? c.categoria?.nome ?? c.category?.name ?? null,
     sincronizado_em: new Date().toISOString(),

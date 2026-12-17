@@ -394,6 +394,7 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
   const [atendimentos, setAtendimentos] = useState<AtendimentoResumido[]>([]);
   const [aba, setAba] = useState<"dados"|"crm"|"atendimentos">("dados");
   const [vendas, setVendas] = useState<VendaCA[]>([]);
+  const [custos, setCustos] = useState<{ dia: string; valor: number; total_dia: number; n_clientes: number }[]>([]);
   const [criandoLead, setCriandoLead] = useState(false);
   const navigate = useNavigate();
   const st = STATUS_CLIENTE[cliente.status];
@@ -455,6 +456,12 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
     supabase.from("atendimentos").select("id,titulo,classificacao,status,data_agendada,responsaveis")
       .eq("cliente_id", cliente.id).order("data_agendada", { ascending: false })
       .then(({ data }) => setAtendimentos(data || []));
+
+    // Custo de deslocamento rateado (combustível, alimentação, pedágio) dos dias em que o cliente foi atendido
+    supabase.from("custo_atendimento_dia").select("dia,valor,total_dia,n_clientes").eq("cliente_id", cliente.id)
+      .order("dia", { ascending: false })
+      .then(({ data }) => setCustos(((data ?? []) as { dia: string; valor: number | string; total_dia: number | string; n_clientes: number }[])
+        .map(c => ({ ...c, valor: Number(c.valor), total_dia: Number(c.total_dia) }))));
 
     // Vendas do Conta Azul: casa por ID do CA, CNPJ (com ou sem máscara) ou nome exato
     (async () => {
@@ -587,6 +594,20 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
         {aba === "atendimentos" && (
           <div className="space-y-2">
             {atendimentos.length === 0 && vendas.length === 0 && <p className="py-8 text-center text-sm text-gray-400">Nenhum atendimento registrado</p>}
+            {custos.length > 0 && (
+              <div className="rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Custo de deslocamento</p>
+                  <p className="text-sm font-bold text-amber-800">{custos.reduce((t, c) => t + c.valor, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+                </div>
+                <p className="mt-0.5 text-[11px] text-amber-700/80">Combustível, alimentação e pedágio do dia, divididos igualmente entre os clientes atendidos.</p>
+                <div className="mt-1.5 space-y-0.5 text-xs text-gray-600">
+                  {custos.slice(0, 6).map(c => (
+                    <div key={c.dia} className="flex justify-between"><span>{new Date(c.dia + "T00:00:00").toLocaleDateString("pt-BR")} · {c.n_clientes} cliente{c.n_clientes !== 1 ? "s" : ""}</span><span className="tabular-nums">{c.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span></div>
+                  ))}
+                </div>
+              </div>
+            )}
             {vendas.length > 0 && (
               <p className="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                 Faturado no Conta Azul · {vendas.filter(v => statusVenda(v.status) === "FATURADO").length} vendas · {vendas.filter(v => statusVenda(v.status) === "FATURADO").reduce((t, v) => t + (Number(v.valor_total) || 0), 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
