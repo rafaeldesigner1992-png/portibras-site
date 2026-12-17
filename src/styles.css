@@ -896,17 +896,17 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 @keyframes festa-sai { to { opacity: 0; transform: translate(-50%, -20px) scale(.95); } }
 @media (prefers-reduced-motion: reduce) { .confete { display: none; } }
 
-/* Faixa do topo do painel: cor de contraste escolhida, lisa e nítida (sem vidro nem desfoque) */
+/* Faixa do topo do painel: começa na cor do tema (preto/branco) e ganha a cor escolhida para a direita. Lisa e nítida. */
 .topo-vidro {
-  background: linear-gradient(90deg, var(--ac), var(--ac-2));
+  --topo-base: #ffffff;
+  background: linear-gradient(90deg, var(--topo-base) 0%, var(--topo-base) 18%, color-mix(in srgb, var(--ac) 55%, var(--topo-base)) 52%, var(--ac) 100%);
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  border-bottom: 0; box-shadow: none;
+  border-bottom: 0; box-shadow: none; filter: none;
 }
-.topo-logo {
-  background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  filter: none !important; opacity: 1 !important; box-shadow: none !important;
-}
-.topo-logo img { filter: none !important; opacity: 1 !important; image-rendering: auto; }
+.painel-dark .topo-vidro { --topo-base: #060908; }
+.topo-logo, .topo-logo img { background: none !important; box-shadow: none !important; filter: none; opacity: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* no tema escuro a logo vira branca para aparecer sobre o preto */
+.painel-dark .topo-logo img { filter: brightness(0) invert(1); }
 .topo-chip {
   display: inline-flex; align-items: center; gap: .3rem; flex-shrink: 0; white-space: nowrap;
   border-radius: 999px; padding: .15rem .65rem; font-size: 11px; font-weight: 600; color: #fff;
