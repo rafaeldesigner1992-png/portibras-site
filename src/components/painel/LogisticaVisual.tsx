@@ -159,3 +159,31 @@ export function EtapasEntrega({ passos, onAbrir }: { passos: PassoEntrega[]; onA
     </ol>
   );
 }
+
+// ─── Cor do card conforme o percentual de entrega ─────────────────────────────
+// 0% = tom quente (laranja/vermelho) → 50% = âmbar → 100% = verde. Mudança sutil: só um véu no topo e na borda.
+export function corDaEntrega(pct: number) {
+  const t = Math.max(0, Math.min(100, pct)) / 100;
+  const h = Math.round(14 + t * 136); // 14 (laranja-avermelhado) → 150 (verde)
+  return {
+    h,
+    fundo: `radial-gradient(520px 300px at 85% -6%, hsla(${h},75%,48%,.20), transparent 70%), linear-gradient(180deg, hsla(${h},70%,42%,.13) 0%, hsla(${h},70%,42%,.05) 34%, transparent 62%)`,
+    borda: `hsla(${h},60%,55%,.38)`,
+    texto: `hsl(${h},70%,62%)`,
+  };
+}
+
+// ─── Tile estilo bento (botão clicável com número grande) ─────────────────────
+export function TileDado({ titulo, valor, sub, destaque, onClick, className }: { titulo: string; valor: string; sub?: string; destaque?: string; onClick?: () => void; className?: string }) {
+  const Comp = onClick ? "button" : "div";
+  return (
+    <Comp type={onClick ? "button" : undefined} onClick={onClick}
+      className={cn("flex flex-col justify-between rounded-3xl border border-gray-100 bg-gray-50 p-4 text-left transition-colors", onClick && "hover:border-gray-300 hover:bg-gray-100", className)}>
+      <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">{titulo}</span>
+      <span className="mt-2 block">
+        <span className="block text-xl font-extrabold leading-none tabular-nums text-gray-900" style={destaque ? { color: destaque } : undefined}>{valor}</span>
+        {sub && <span className="mt-1 block text-[11px] text-gray-400">{sub}</span>}
+      </span>
+    </Comp>
+  );
+}

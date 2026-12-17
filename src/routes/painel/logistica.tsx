@@ -2,7 +2,7 @@ import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
 import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
 import { AgenteLogistica } from "@/components/painel/AgenteLogistica";
-import { useSinaisConversa, SinalConversa, PilulaProgresso, MedidorEntrega, EtapasEntrega, type PassoEntrega } from "@/components/painel/LogisticaVisual";
+import { useSinaisConversa, SinalConversa, PilulaProgresso, MedidorEntrega, EtapasEntrega, TileDado, corDaEntrega, type PassoEntrega } from "@/components/painel/LogisticaVisual";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -2804,6 +2804,32 @@ function LogisticaPage() {
     t.status === "aberto" || t.status === "em_andamento" || t.status === "aguardando"
   );
 
+  /** Etapas e % de entrega do card aberto (usado no medidor e na cor do card) */
+  function calcEntrega() {
+    if (!pedidoAberto) return null;
+    const ck = (aba: "info" | "aquisicao" | "tarefas") =>
+      checksAbas.filter(c => c.aba === aba).sort((a, b) => new Date(b.checked_em).getTime() - new Date(a.checked_em).getTime())[0]?.checked === true;
+    const recebidos = aquisicoes.filter(a => a.status === "recebido").length;
+    const tFeitas = tarefas.filter(t => t.concluida).length;
+    const semCobranca = pedidoAberto.tipo_cobranca === "sem_cobranca";
+    const pgto = pedidoAberto.pagamento_status;
+    const cobrancaOk = semCobranca || pgto === "pago" || (!pgto && ["em_execucao", "concluido"].includes(pedidoAberto.etapa));
+    const fmtBRL = (v?: number | null) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const passos: PassoEntrega[] = [
+      { id: "info", titulo: "Dados do pedido conferidos", detalhe: ck("info") ? "Informações revisadas" : "Conferir cliente, endereço, valores e etapa", fracao: ck("info") ? 1 : 0, aba: "info" },
+      { id: "aq", titulo: "Material adquirido", detalhe: aquisicoes.length ? `${recebidos} de ${aquisicoes.length} itens recebidos` : ck("aquisicao") ? "Sem compras para este serviço" : "Lançar o que precisa ser comprado", fracao: aquisicoes.length ? recebidos / aquisicoes.length : ck("aquisicao") ? 1 : 0, aba: "aquisicao" },
+      { id: "cob", titulo: "Cobrança resolvida", detalhe: semCobranca ? "Sem cobrança neste pedido" : pgto === "pago" ? "Pagamento confirmado no Conta Azul" : pgto === "parcial" ? `Recebido ${fmtBRL(pedidoAberto.pago_valor)} de ${fmtBRL(pedidoAberto.cobrado_valor)}` : pgto === "atrasado" ? "Cobrança vencida sem pagamento" : pedidoAberto.ca_venda_numero ? "Aguardando pagamento no Conta Azul" : pedidoAberto.tipo_cobranca === "antes" ? "Cobrar antes de executar" : "Cobrar após executar", fracao: cobrancaOk ? 1 : pgto === "parcial" && pedidoAberto.cobrado_valor ? (pedidoAberto.pago_valor ?? 0) / pedidoAberto.cobrado_valor : 0, aba: "info" },
+      { id: "tar", titulo: "Tarefas do serviço executadas", detalhe: tarefas.length ? `${tFeitas} de ${tarefas.length} tarefas` : "Montar a lista de tarefas (ou gerar pelo Plano ✨)", fracao: tarefas.length ? tFeitas / tarefas.length : 0, aba: "tarefas", itens: tarefas.map(t => ({ texto: t.descricao, feito: t.concluida })) },
+      { id: "fim", titulo: "Serviço concluído", detalhe: pedidoAberto.etapa === "concluido" ? "Pedido concluído" : "Mover o card para Concluído", fracao: pedidoAberto.etapa === "concluido" ? 1 : 0 },
+    ];
+    const total = passos.length;
+    const feitos = passos.filter(p => p.fracao >= 1).length;
+    const pctEnt = pedidoAberto.etapa === "concluido" ? 100 : Math.round((passos.reduce((s, p) => s + Math.min(1, p.fracao), 0) / total) * 100);
+    return { passos, total, feitos, pctEnt, fmtBRL, pgto, recebidos, tFeitas, semCobranca };
+  }
+  const entrega = calcEntrega();
+  const corEntrega = corDaEntrega(entrega?.pctEnt ?? 0);
+
   return (
     <div className="p-8">
       {/* Header */}
@@ -3491,7 +3517,7 @@ function LogisticaPage() {
             {/* Painel lateral do card */}
             {pedidoAberto && (
               <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/30" onClick={e => e.target === e.currentTarget && setPedidoAberto(null)}>
-                <div className="relative h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col">
+                <div className="relative h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col transition-[border-color] duration-500" style={{ backgroundImage: corEntrega.fundo, borderColor: corEntrega.borda }}>
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 shrink-0">
                     <div>
@@ -3516,117 +3542,89 @@ function LogisticaPage() {
                     </div>
                   </div>
 
-                  {/* Abas internas */}
-                  <div className="flex overflow-x-auto border-b border-gray-100 shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {([{ key: "entrega", label: "Entrega" }, { key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Conversa" }, { key: "plano", label: "Plano ✨" }] as const).map(t => {
-                      // Último check desta aba (apenas para info/aquisicao/tarefas)
-                      const ultimoCheck = t.key !== "entrega" && t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" ? checksAbas
-                        .filter(c => c.aba === (t.key as "info" | "aquisicao" | "tarefas"))
-                        .sort((a, b) => new Date(b.checked_em).getTime() - new Date(a.checked_em).getTime())[0] : undefined;
-                      const estaChecked = ultimoCheck?.checked === true;
-                      const carregandoEsteCheck = salvandoCheck === (t.key as "info" | "aquisicao" | "tarefas" | null);
-
+                  {/* Abas internas — botões em duas fileiras */}
+                  {(() => {
+                    const ABAS = [{ key: "entrega", label: "Entrega" }, { key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Conversa" }, { key: "plano", label: "Plano ✨" }] as const;
+                    const sinalAba = sinalDe(pedidoAberto.id, (pedidoAberto as PedidoLogistico & { cnpj?: string | null }).cnpj);
+                    const pendAq = aquisicoes.filter(a => a.status === "pendente").length;
+                    const botao = (t: typeof ABAS[number]) => {
+                      const ativo = abaPedido === t.key;
+                      const comCheck = t.key === "info" || t.key === "aquisicao" || t.key === "tarefas";
+                      const estaChecked = comCheck && checksAbas
+                        .filter(c => c.aba === t.key)
+                        .sort((x, y) => new Date(y.checked_em).getTime() - new Date(x.checked_em).getTime())[0]?.checked === true;
+                      const carregandoCheck = comCheck && salvandoCheck === t.key;
+                      const alternar = () => toggleCheckAba(t.key as "info" | "aquisicao" | "tarefas");
+                      const pctTar = tarefas.length ? Math.round((tarefas.filter(x => x.concluida).length / tarefas.length) * 100) : null;
                       return (
-                      <div key={t.key} className="flex items-stretch">
-                        {/* Botão de check — apenas para abas info/aquisicao/tarefas */}
-                        {t.key !== "entrega" && t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" && (
-                          <button
-                            onClick={e => { e.stopPropagation(); toggleCheckAba(t.key as "info" | "aquisicao" | "tarefas"); }}
-                            disabled={!!carregandoEsteCheck}
-                            title={estaChecked ? "Marcar como pendente" : "Marcar aba como revisada"}
-                            className={cn(
-                              "flex items-center justify-center pl-3 pr-1 py-2.5 transition-colors group/check",
-                              abaPedido === t.key ? "text-[#1a6b2f]" : "text-gray-300 hover:text-gray-500"
-                            )}
-                          >
-                            <span className={cn(
-                              "h-3.5 w-3.5 rounded-full border-2 flex items-center justify-center transition-all",
-                              estaChecked
-                                ? "border-blue-500 bg-blue-500"
-                                : "border-gray-300 bg-white group-hover/check:border-blue-300",
-                              carregandoEsteCheck && "opacity-50"
-                            )}>
+                        <button key={t.key} type="button" onClick={() => setAbaPedido(t.key)}
+                          className={cn(
+                            "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all",
+                            ativo ? "border-transparent bg-[#1a6b2f] text-white shadow-md shadow-black/30" : "border-gray-100 bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                          )}>
+                          {comCheck && (
+                            <span role="button" tabIndex={0} aria-label={estaChecked ? "Marcar como pendente" : "Marcar aba como revisada"}
+                              title={estaChecked ? "Marcar como pendente" : "Marcar aba como revisada"}
+                              onClick={e => { e.stopPropagation(); if (!carregandoCheck) alternar(); }}
+                              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (!carregandoCheck) alternar(); } }}
+                              className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-all",
+                                estaChecked ? "border-blue-500 bg-blue-500" : ativo ? "border-white/60 hover:border-white" : "border-gray-300 hover:border-blue-300",
+                                carregandoCheck && "opacity-50")}>
                               {estaChecked && (
-                                <svg className="h-2 w-2 text-white" fill="none" viewBox="0 0 8 8">
-                                  <path d="M1.5 4L3.5 6L6.5 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                                </svg>
+                                <svg className="h-2 w-2 text-white" fill="none" viewBox="0 0 8 8"><path d="M1.5 4L3.5 6L6.5 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                               )}
                             </span>
-                          </button>
-                        )}
-                        {(t.key === "entrega" || t.key === "custos" || t.key === "atendimento" || t.key === "plano") && <span className="pl-3" />}
-
-                        {/* Label da aba — abre a aba */}
-                        <button
-                          onClick={() => setAbaPedido(t.key)}
-                          className={cn(
-                            "flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-4 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors",
-                            abaPedido === t.key ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-transparent text-gray-400 hover:text-gray-700"
                           )}
-                        >
-                          {t.key === "aquisicao" && aquisicoes.filter(a => a.status === "pendente").length > 0 && (
-                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[9px] font-bold text-white">
-                              {aquisicoes.filter(a => a.status === "pendente").length}
-                            </span>
+                          {t.key === "atendimento" && sinalAba && <span className={cn("h-2 w-2 shrink-0 rounded-full", sinalAba.nivel === "vermelho" ? "animate-pulse bg-red-500" : "bg-orange-500")} />}
+                          <span className="truncate">{t.label}</span>
+                          {t.key === "aquisicao" && pendAq > 0 && (
+                            <span className="absolute -right-1 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[9px] font-bold text-white">{pendAq}</span>
                           )}
-                          {t.key === "tarefas" && tarefas.length > 0 && (() => {
-                            const done = tarefas.filter(x => x.concluida).length;
-                            const pct = Math.round((done / tarefas.length) * 100);
-                            return (
-                              <span className={cn(
-                                "inline-flex h-4 items-center justify-center rounded-full px-1.5 text-[9px] font-bold",
-                                pct === 100 ? "bg-emerald-500 text-white" : "bg-blue-100 text-blue-700"
-                              )}>
-                                {pct}%
-                              </span>
-                            );
-                          })()}
+                          {t.key === "tarefas" && pctTar !== null && (
+                            <span className={cn("absolute -right-1 -top-1.5 inline-flex h-4 items-center justify-center rounded-full px-1.5 text-[9px] font-bold", pctTar === 100 ? "bg-emerald-500 text-white" : "bg-blue-500 text-white")}>{pctTar}%</span>
+                          )}
                           {t.key === "custos" && custosPedido.length > 0 && (
-                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-white">
-                              {custosPedido.length}
-                            </span>
+                            <span className="absolute -right-1 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">{custosPedido.length}</span>
                           )}
-                          {t.key === "atendimento" && (() => { const sg = sinalDe(pedidoAberto.id, (pedidoAberto as PedidoLogistico & { cnpj?: string | null }).cnpj); return sg ? <span className={cn("h-2 w-2 rounded-full", sg.nivel === "vermelho" ? "animate-pulse bg-red-500" : "bg-orange-500")} /> : null; })()}
-                          {t.label}
                         </button>
-                      </div>
                       );
-                    })}
-                  </div>
+                    };
+                    return (
+                      <div className="shrink-0 space-y-2 border-b border-gray-100 px-4 py-3">
+                        {[ABAS.slice(0, 3), ABAS.slice(3)].map((linha, i) => <div key={i} className="flex gap-2">{linha.map(botao)}</div>)}
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex-1 overflow-y-auto p-5 space-y-4">
                     {/* ─ ABA ENTREGA: medidor + etapas ─ */}
                     {abaPedido === "entrega" && (() => {
-                      const ck = (aba: "info" | "aquisicao" | "tarefas") =>
-                        checksAbas.filter(c => c.aba === aba).sort((a, b) => new Date(b.checked_em).getTime() - new Date(a.checked_em).getTime())[0]?.checked === true;
-                      const recebidos = aquisicoes.filter(a => a.status === "recebido").length;
-                      const tFeitas = tarefas.filter(t => t.concluida).length;
-                      const semCobranca = pedidoAberto.tipo_cobranca === "sem_cobranca";
-                      const pgto = pedidoAberto.pagamento_status;
-                      const cobrancaOk = semCobranca || pgto === "pago" || (!pgto && ["em_execucao", "concluido"].includes(pedidoAberto.etapa));
-                      const fmtBRL = (v?: number | null) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-                      const passos: PassoEntrega[] = [
-                        { id: "info", titulo: "Dados do pedido conferidos", detalhe: ck("info") ? "Informações revisadas" : "Conferir cliente, endereço, valores e etapa", fracao: ck("info") ? 1 : 0, aba: "info" },
-                        { id: "aq", titulo: "Material adquirido", detalhe: aquisicoes.length ? `${recebidos} de ${aquisicoes.length} itens recebidos` : ck("aquisicao") ? "Sem compras para este serviço" : "Lançar o que precisa ser comprado", fracao: aquisicoes.length ? recebidos / aquisicoes.length : ck("aquisicao") ? 1 : 0, aba: "aquisicao" },
-                        { id: "cob", titulo: "Cobrança resolvida", detalhe: semCobranca ? "Sem cobrança neste pedido" : pgto === "pago" ? "Pagamento confirmado no Conta Azul" : pgto === "parcial" ? `Recebido ${fmtBRL(pedidoAberto.pago_valor)} de ${fmtBRL(pedidoAberto.cobrado_valor)}` : pgto === "atrasado" ? "Cobrança vencida sem pagamento" : pedidoAberto.ca_venda_numero ? "Aguardando pagamento no Conta Azul" : pedidoAberto.tipo_cobranca === "antes" ? "Cobrar antes de executar" : "Cobrar após executar", fracao: cobrancaOk ? 1 : pgto === "parcial" && pedidoAberto.cobrado_valor ? (pedidoAberto.pago_valor ?? 0) / pedidoAberto.cobrado_valor : 0, aba: "info" },
-                        { id: "tar", titulo: "Tarefas do serviço executadas", detalhe: tarefas.length ? `${tFeitas} de ${tarefas.length} tarefas` : "Montar a lista de tarefas (ou gerar pelo Plano ✨)", fracao: tarefas.length ? tFeitas / tarefas.length : 0, aba: "tarefas", itens: tarefas.map(t => ({ texto: t.descricao, feito: t.concluida })) },
-                        { id: "fim", titulo: "Serviço concluído", detalhe: pedidoAberto.etapa === "concluido" ? "Pedido concluído" : "Mover o card para Concluído", fracao: pedidoAberto.etapa === "concluido" ? 1 : 0 },
-                      ];
-                      const total = passos.length;
-                      const feitos = passos.filter(p => p.fracao >= 1).length;
-                      const pctEnt = pedidoAberto.etapa === "concluido" ? 100 : Math.round((passos.reduce((s, p) => s + Math.min(1, p.fracao), 0) / total) * 100);
+                      const { passos, total, feitos, pctEnt, fmtBRL, pgto, recebidos, tFeitas, semCobranca } = entrega!;
                       return (
                         <>
-                          <div className="rounded-2xl border border-gray-100 bg-gradient-to-b from-gray-50 to-white px-4 pb-3 pt-4">
-                            <p className="mb-1 text-center text-[10px] font-semibold uppercase tracking-widest text-gray-400">Entrega do serviço</p>
-                            <MedidorEntrega pct={pctEnt} feitas={feitos} total={total} />
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            <div className="col-span-2 rounded-3xl border border-gray-100 bg-gradient-to-b from-gray-50 to-white px-4 pb-3 pt-4 sm:row-span-2">
+                              <p className="mb-1 text-center text-[10px] font-semibold uppercase tracking-widest text-gray-400">Entrega do serviço</p>
+                              <MedidorEntrega pct={pctEnt} feitas={feitos} total={total} />
+                            </div>
+                            <TileDado titulo="Etapas" valor={`${feitos}/${total}`} sub="concluídas" destaque={corEntrega.texto} />
+                            <TileDado titulo="Cobrança"
+                              valor={semCobranca ? "Sem cobrança" : pgto === "pago" ? "Pago" : pgto === "parcial" ? "Parcial" : pgto === "atrasado" ? "Atrasado" : pedidoAberto.ca_venda_numero ? "Aguardando" : pedidoAberto.tipo_cobranca === "antes" ? "Cobrar antes" : "Cobrar após"}
+                              sub={pedidoAberto.ca_venda_numero ? `Venda ${pedidoAberto.ca_venda_numero}` : "Conta Azul"}
+                              destaque={pgto === "pago" ? "#34d399" : pgto === "atrasado" ? "#f87171" : pgto === "parcial" ? "#38bdf8" : undefined}
+                              onClick={() => setAbaPedido("info")} />
                           </div>
-                          <div>
+                          <div className="grid grid-cols-3 gap-3">
+                            <TileDado titulo="Material" valor={aquisicoes.length ? `${recebidos}/${aquisicoes.length}` : "—"} sub="itens recebidos" onClick={() => setAbaPedido("aquisicao")} />
+                            <TileDado titulo="Tarefas" valor={tarefas.length ? `${tFeitas}/${tarefas.length}` : "—"} sub="executadas" onClick={() => setAbaPedido("tarefas")} />
+                            <TileDado titulo="Valor" valor={pedidoAberto.valor_venda ? fmtBRL(pedidoAberto.valor_venda) : "—"} sub="do pedido" onClick={() => setAbaPedido("info")} />
+                          </div>
+                          <div className="rounded-3xl border border-gray-100 bg-gray-50 p-4">
                             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Etapas · o que falta e o que já foi feito</p>
                             <EtapasEntrega passos={passos} onAbrir={aba => setAbaPedido(aba as typeof abaPedido)} />
                           </div>
                           {pedidoAberto.ca_venda_numero && (
-                            <div className="rounded-xl border border-gray-100 p-3">
+                            <div className="rounded-3xl border border-gray-100 bg-gray-50 p-4">
                               <div className="mb-2 flex items-center justify-between">
                                 <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Cobranças · Conta Azul (venda {pedidoAberto.ca_venda_numero})</p>
                                 {pedidoAberto.pagamento_status && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", pgto === "pago" ? "bg-emerald-100 text-emerald-700" : pgto === "atrasado" ? "bg-red-100 text-red-600" : pgto === "parcial" ? "bg-sky-100 text-sky-700" : "bg-gray-100 text-gray-500")}>{pgto === "pago" ? "PAGO" : pgto === "parcial" ? "PARCIAL" : pgto === "atrasado" ? "ATRASADO" : "AGUARDANDO"}</span>}
