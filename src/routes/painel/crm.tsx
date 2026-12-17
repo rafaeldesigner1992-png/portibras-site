@@ -2,7 +2,7 @@ import { chaveCliente } from "@/lib/fluxoCards";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import { OrcamentosEnviados } from "@/components/painel/OrcamentosEnviados";
+import { OrcamentosEnviados, importarItensOrcamentoParaPedido } from "@/components/painel/OrcamentosEnviados";
 import jsPDF from "jspdf";
 import {
   Plus, Search, Phone, Mail, X, LayoutList, Columns,
@@ -3834,6 +3834,10 @@ function CrmPage() {
   const [clienteNaoEncontrado, setClienteNaoEncontrado] = useState(false);
 
   const [cardAberto, setCardAberto] = useState<Lead | null>(null);
+  // Botão "Salvar alterações" do card (orçamentos enviados)
+  const salvarOrcRef = useRef<(() => Promise<void>) | null>(null);
+  const [orcPendentes, setOrcPendentes] = useState(0);
+  const [salvandoCard, setSalvandoCard] = useState(false);
   const [abaCard, setAbaCard] = useState<"historico" | "orcamento" | "manutencao" | "propostas" | "estrategista">("historico");
 
   // ── Orçamento Conta Azul ───────────────────────────────────────────────────
@@ -4075,6 +4079,7 @@ function CrmPage() {
         !p.arquivado && p.etapa !== "cancelado" && (p.ciclo ?? 1) === cicloLead) as { id: string } | undefined;
 
       if (pedidoExistente?.id) {
+        await importarItensOrcamentoParaPedido(lead.id, pedidoExistente.id);
         // Já existe — apenas atualiza o estado local e encerra
         const updatedLead2 = { ...lead, etapa: "fechado" as Etapa, data_fechamento: agora, valor_estimado: valorVenda || lead.valor_estimado };
         if (cardAberto?.id === lead.id) setCardAberto(updatedLead2);
@@ -4128,6 +4133,12 @@ function CrmPage() {
           }));
           await supabase.from("logistica_aquisicoes").insert(itensAquis);
         }
+      }
+
+      // 4c. Materiais do orçamento escolhido (puxados do Conta Azul) → Aquisição do pedido, se ainda vazia
+      {
+        const { data: pedNovo } = await supabase.from("logistica_pedidos").select("id").eq("crm_lead_id", lead.id).eq("arquivado", false).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+        if (pedNovo?.id) await importarItensOrcamentoParaPedido(lead.id, pedNovo.id);
       }
 
       // 5. Atualiza estado local
@@ -5219,7 +5230,7 @@ function CrmPage() {
           <div className="flex flex-1 min-h-0 overflow-hidden">
 
             {/* Coluna esquerda — info do lead */}
-            <div className="w-72 flex-shrink-0 border-r border-gray-100 overflow-y-auto bg-gray-50/40">
+            <div className="w-72 flex-shrink-0 border-r border-gray-100 overflow-y-auto bg-gray-50/40 flex flex-col">
               {/* Dados de contato */}
               <div className="px-5 py-4 border-b border-gray-100 space-y-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Contato</p>
@@ -5332,6 +5343,24 @@ function CrmPage() {
                   <p className="text-sm text-gray-600 whitespace-pre-wrap">{cardAberto.observacoes}</p>
                 </div>
               )}
+
+              {/* Salvar alterações — fixo no canto inferior esquerdo */}
+              <div className="sticky bottom-0 mt-auto border-t border-gray-100 bg-[#0a110d] p-3">
+                <button
+                  disabled={salvandoCard || orcPendentes === 0}
+                  onClick={async () => {
+                    setSalvandoCard(true);
+                    try { await salvarOrcRef.current?.(); setToast({ msg: "Alterações salvas", tipo: "sucesso" }); }
+                    catch (e) { setToast({ msg: `Erro ao salvar: ${(e as Error).message}`, tipo: "erro" }); }
+                    finally { setSalvandoCard(false); }
+                  }}
+                  className={cn("flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
+                    orcPendentes > 0 ? "bg-[#1a6b2f] text-white hover:bg-[#155824]" : "border border-gray-200 text-gray-400")}
+                >
+                  {salvandoCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  {orcPendentes > 0 ? `Salvar alterações (${orcPendentes})` : "Tudo salvo"}
+                </button>
+              </div>
             </div>
 
             {/* Coluna direita — abas */}
@@ -5439,6 +5468,8 @@ function CrmPage() {
                     leadId={cardAberto.id}
                     fechado={cardAberto.etapa === "fechado"}
                     leadEmpresa={cardAberto.empresa} leadNome={cardAberto.nome} leadCnpj={cardAberto.cnpj}
+                    onHistorico={() => carregarConversas(cardAberto.id)}
+                    salvarRef={salvarOrcRef} onPendentes={setOrcPendentes}
                     onValorCard={valor => {
                       setCardAberto(prev => prev ? { ...prev, valor_estimado: valor } : prev);
                       setLeads(ls => ls.map(l => l.id === cardAberto.id ? { ...l, valor_estimado: valor } : l));

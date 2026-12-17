@@ -8,6 +8,40 @@ export interface OrcEnviado {
   arquivo_nome: string | null; arquivo_path: string | null;
   ca_venda_id: string | null; ca_status: string | null; ca_cliente: string | null;
   escolhido: boolean; escolhido_em: string | null; criado_em: string;
+  detalhe?: DetalheCA | null;
+}
+
+export interface DetalheCA {
+  numero?: string | null; situacao?: unknown; total?: number | null; data_emissao?: string | null;
+  validade?: string | null; prazo_entrega?: string | null; observacao?: string | null;
+  pagamento?: { forma?: string | null; condicao?: string | null; parcelas?: { numero: number | string; vencimento: string | null; valor: number | null }[]; ultimo_vencimento?: string | null };
+  itens?: { nome: string; descricao?: string | null; quantidade: number; unidade?: string | null; valor_unitario: number | null; valor_total: number | null }[];
+  bruto?: unknown;
+}
+
+/** O status do Conta Azul chega como JSON {"NOME":"ORCAMENTO","DESCRICAO":"EM ANDAMENTO"}: mostra só o nome legível */
+export function statusLegivel(s: string | null | undefined): string {
+  if (!s) return "";
+  try {
+    const j = JSON.parse(s);
+    const nome = String(j.NOME ?? j.nome ?? "").toUpperCase();
+    const desc = String(j.DESCRICAO ?? j.descricao ?? "").toLowerCase();
+    return desc ? `${nome} · ${desc}` : nome;
+  } catch { return s.toUpperCase(); }
+}
+
+/** Importa os materiais do orçamento escolhido (vindos do Conta Azul) para a Aquisição do pedido, se ela ainda estiver vazia */
+export async function importarItensOrcamentoParaPedido(leadId: string, pedidoId: string): Promise<number> {
+  const { data: o } = await supabase.from("crm_orcamentos_enviados").select("numero, detalhe").eq("lead_id", leadId).eq("escolhido", true).maybeSingle();
+  const itens = (o?.detalhe as DetalheCA | null)?.itens ?? [];
+  if (!itens.length) return 0;
+  const { count } = await supabase.from("logistica_aquisicoes").select("id", { count: "exact", head: true }).eq("pedido_id", pedidoId);
+  if (count && count > 0) return 0;
+  const { error } = await supabase.from("logistica_aquisicoes").insert(itens.map(it => ({
+    pedido_id: pedidoId, nome: it.nome || "Item", quantidade: it.quantidade || 1, unidade: it.unidade || "un",
+    custo_unitario: it.valor_unitario, status: "pendente", observacoes: `Vindo do orçamento ${o?.numero ?? ""} (Conta Azul)`,
+  })));
+  return error ? 0 : itens.length;
 }
 
 const brl = (v: number | null | undefined) => v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
@@ -42,8 +76,13 @@ async function lerPdf(file: File): Promise<{ numero: string | null; valor: numbe
 }
 
 export function OrcamentosEnviados({
-  leadId, fechado, onValorCard, onMudou, leadEmpresa, leadNome, leadCnpj,
+  leadId, fechado, onValorCard, onMudou, leadEmpresa, leadNome, leadCnpj, onHistorico, salvarRef, onPendentes,
 }: {
+  /** recarrega o Histórico do card depois de gravar uma linha nele */
+  onHistorico?: () => void;
+  /** o botão "Salvar" do card chama isto para gravar as edições pendentes */
+  salvarRef?: React.MutableRefObject<(() => Promise<void>) | null>;
+  onPendentes?: (n: number) => void;
   leadId: string;
   leadEmpresa?: string; leadNome?: string; leadCnpj?: string;
   fechado: boolean;
@@ -57,6 +96,28 @@ export function OrcamentosEnviados({
   const [erro, setErro] = useState("");
   const [tabelaFalta, setTabelaFalta] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [rascunho, setRascunho] = useState<Record<string, { numero?: string; valor?: string }>>({});
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
+  const [puxando, setPuxando] = useState<Record<string, boolean>>({});
+  const tentouDetalhe = useRef<Set<string>>(new Set());
+
+  async function historico(texto: string) {
+    await supabase.from("crm_conversas").insert({ lead_id: leadId, texto, autor: "Sistema" });
+    onHistorico?.();
+  }
+
+  /** Puxa do Conta Azul tudo da venda: materiais, valor unitário, prazo, pagamento, total */
+  async function puxarDetalhe(o: { id: string; ca_venda_id: string | null }, avisar = false) {
+    if (!o.ca_venda_id) return;
+    setPuxando(p => ({ ...p, [o.id]: true }));
+    const { data, error } = await supabase.functions.invoke("detalhe-venda-conta-azul", { body: { venda_id: o.ca_venda_id, orcamento_row_id: o.id } });
+    setPuxando(p => ({ ...p, [o.id]: false }));
+    if (error || !data?.ok) {
+      if (avisar) setErro(`Não consegui puxar os detalhes do Conta Azul: ${data?.error ?? error?.message ?? "erro"}. (A função detalhe-venda-conta-azul precisa estar publicada.)`);
+      return;
+    }
+    await carregar();
+  }
 
   // ── Buscar orçamentos em aberto no Conta Azul e vincular ao card ──
   type VendaCA = { id: string; numero: string | null; cliente_nome: string; cliente_documento: string | null; valor_total: number; status: string; data_emissao: string | null };
@@ -66,35 +127,44 @@ export function OrcamentosEnviados({
   const [buscando, setBuscando] = useState(false);
   const [vinculando, setVinculando] = useState<string | null>(null);
 
-  async function buscarCA(t: string) {
+  async function buscarCA(t: string, cnpj?: string) {
     setBuscando(true); setErro("");
-    const digitos = t.replace(/\D/g, "");
-    let q = supabase.from("ca_vendas").select("id, numero, cliente_nome, cliente_documento, valor_total, status, data_emissao")
-      .or("status.ilike.%orcamento%,status.ilike.%orçamento%").order("data_emissao", { ascending: false }).limit(60);
-    const termoLimpo = t.trim().replace(/[%,()]/g, " ");
-    if (digitos.length >= 11) q = q.ilike("cliente_documento", `%${digitos}%`);
-    else if (/^\d{1,9}$/.test(termoLimpo)) q = q.ilike("numero", `%${termoLimpo}%`);
-    else if (termoLimpo) q = q.ilike("cliente_nome", `%${termoLimpo}%`);
-    const { data, error } = await q;
+    const digitos = (cnpj ?? t).replace(/\D/g, "");
+    const porCnpj = digitos.length >= 11;
+    const { data, error } = await supabase.rpc("fn_buscar_orcamentos_ca", { p_termo: porCnpj ? "" : t.trim(), p_cnpj: porCnpj ? digitos : "" });
+    if (error) {
+      // migration de busca ainda não rodou: cai na busca simples por nome
+      let q = supabase.from("ca_vendas").select("id, numero, cliente_nome, cliente_documento, valor_total, status, data_emissao")
+        .or("status.ilike.%orcamento%,status.ilike.%orçamento%").order("data_emissao", { ascending: false }).limit(60);
+      const nome = t.trim().replace(/[%,()]/g, " ");
+      if (nome && !porCnpj) q = q.ilike("cliente_nome", `%${nome}%`);
+      const r = await q; setBuscando(false);
+      if (r.error) { setErro(`Erro ao buscar no Conta Azul: ${r.error.message}`); return; }
+      setResultados((r.data ?? []) as VendaCA[]);
+      if (porCnpj) setErro("A busca por CNPJ precisa da migration 20261218_orcamentos_detalhe.sql. Enquanto isso, busque pelo nome.");
+      return;
+    }
     setBuscando(false);
-    if (error) { setErro(`Erro ao buscar no Conta Azul: ${error.message}`); return; }
     setResultados((data ?? []) as VendaCA[]);
   }
 
   function abrirBusca() {
     const inicial = (leadCnpj && leadCnpj.replace(/\D/g, "").length >= 11) ? leadCnpj : (leadEmpresa || leadNome || "");
     setTermo(inicial); setBuscaAberta(v => !v);
-    if (!buscaAberta) void buscarCA(inicial);
+    if (!buscaAberta) void buscarCA(inicial, leadCnpj);
   }
 
   async function vincularVenda(v: VendaCA) {
     setVinculando(v.id); setErro("");
-    const { error } = await supabase.from("crm_orcamentos_enviados").insert({
+    const { data: novo, error } = await supabase.from("crm_orcamentos_enviados").insert({
       lead_id: leadId, numero: (v.numero ?? "").replace(/\D/g, "").replace(/^0+/, "") || null, valor: v.valor_total,
       arquivo_nome: null, arquivo_path: null, ca_venda_id: v.id, ca_status: v.status, ca_cliente: v.cliente_nome,
-    });
+    }).select().single();
     setVinculando(null);
     if (error) { setErro(`Erro ao vincular: ${error.message}`); return; }
+    await historico(`📎 Orçamento nº ${v.numero ?? "—"} do Conta Azul vinculado ao card — ${brl(v.valor_total)} (${statusLegivel(v.status)})`);
+    tentouDetalhe.current.add(novo.id);
+    await puxarDetalhe({ id: novo.id, ca_venda_id: v.id }, true);
     await carregar();
     const { data } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false });
     if (data && !fechado) await sincronizarValorCard(data as OrcEnviado[]);
@@ -108,6 +178,14 @@ export function OrcamentosEnviados({
     setItens((data ?? []) as OrcEnviado[]);
     setCarregando(false);
   }, [leadId]);
+
+  // Orçamentos ligados ao Conta Azul que ainda não têm os detalhes: puxa uma vez, sozinho
+  useEffect(() => {
+    itens.forEach(o => {
+      if (o.ca_venda_id && !o.detalhe && !tentouDetalhe.current.has(o.id)) { tentouDetalhe.current.add(o.id); void puxarDetalhe(o); }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itens]);
 
   useEffect(() => { setCarregando(true); setItens([]); void carregar(); }, [carregar]);
 
@@ -146,18 +224,42 @@ export function OrcamentosEnviados({
       await vincular();
       const { data } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false });
       if (data && !fechado) await sincronizarValorCard(data as OrcEnviado[]);
+      await historico(`📄 ${files.length > 1 ? `${files.length} orçamentos (PDF) anexados` : `Orçamento (PDF) anexado: ${files[0].name}`}`);
     } finally { setEnviando(false); if (inputRef.current) inputRef.current.value = ""; }
   }
 
-  async function salvarCampo(o: OrcEnviado, campo: "numero" | "valor", v: string) {
-    const novo = campo === "valor" ? (v.trim() ? Number(v.replace(/\./g, "").replace(",", ".")) : null) : (v.replace(/\D/g, "").replace(/^0+/, "") || null);
-    if (campo === "valor" && novo != null && Number.isNaN(novo)) return;
-    if ((o[campo] ?? null) === novo) return;
-    await supabase.from("crm_orcamentos_enviados").update({ [campo]: novo, ...(campo === "numero" ? { ca_venda_id: null, ca_status: null } : {}) }).eq("id", o.id);
+  function editar(id: string, campo: "numero" | "valor", v: string) {
+    setRascunho(r => ({ ...r, [id]: { ...r[id], [campo]: v } }));
+  }
+
+  const nPendentes = Object.keys(rascunho).length;
+  useEffect(() => { onPendentes?.(nPendentes); }, [nPendentes, onPendentes]);
+
+  /** Grava as edições de Nº e valor dos orçamentos (botão "Salvar" do card) */
+  const salvarTudo = useCallback(async () => {
+    const ids = Object.keys(rascunho);
+    if (!ids.length) return;
+    for (const id of ids) {
+      const o = itens.find(x => x.id === id); if (!o) continue;
+      const r = rascunho[id];
+      const upd: Record<string, unknown> = {};
+      if (r.numero !== undefined) {
+        const n = r.numero.replace(/\D/g, "").replace(/^0+/, "") || null;
+        if (n !== (o.numero ?? null)) { upd.numero = n; upd.ca_venda_id = null; upd.ca_status = null; upd.detalhe = null; tentouDetalhe.current.delete(id); }
+      }
+      if (r.valor !== undefined) {
+        const val = r.valor.trim() ? Number(r.valor.replace(/\./g, "").replace(",", ".")) : null;
+        if (val === null || !Number.isNaN(val)) { if (val !== (o.valor ?? null)) upd.valor = val; }
+      }
+      if (Object.keys(upd).length) await supabase.from("crm_orcamentos_enviados").update(upd).eq("id", id);
+    }
+    setRascunho({});
     await vincular();
     const { data } = await supabase.from("crm_orcamentos_enviados").select("*").eq("lead_id", leadId).order("criado_em", { ascending: false });
     if (data && !fechado) await sincronizarValorCard(data as OrcEnviado[]);
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rascunho, itens, leadId, fechado]);
+  useEffect(() => { if (salvarRef) salvarRef.current = salvarTudo; }, [salvarRef, salvarTudo]);
 
   async function escolher(o: OrcEnviado) {
     setErro("");
@@ -166,7 +268,10 @@ export function OrcamentosEnviados({
     if (!o.escolhido) {
       const { error } = await supabase.from("crm_orcamentos_enviados").update({ escolhido: true, escolhido_em: new Date().toISOString() }).eq("id", o.id);
       if (error) setErro(error.message);
-      else if (o.valor && o.valor > 0) { await supabase.from("crm_leads").update({ valor_estimado: o.valor }).eq("id", leadId); onValorCard(o.valor); }
+      else {
+        if (o.valor && o.valor > 0) { await supabase.from("crm_leads").update({ valor_estimado: o.valor }).eq("id", leadId); onValorCard(o.valor); }
+        await historico(`✅ Cliente fechou com o orçamento nº ${o.numero ?? "—"} — ${brl(o.valor)}`);
+      }
     }
     await vincular();
   }
@@ -210,7 +315,7 @@ export function OrcamentosEnviados({
       {buscaAberta && (
         <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sky-700">Orçamentos em aberto no Conta Azul</p>
-          <form className="mb-2 flex gap-2" onSubmit={e => { e.preventDefault(); void buscarCA(termo); }}>
+          <form className="mb-2 flex gap-2" onSubmit={e => { e.preventDefault(); void buscarCA(termo, termo.replace(/\D/g, "").length >= 11 ? termo : (termo.trim() ? "" : leadCnpj)); }}>
             <input value={termo} onChange={e => setTermo(e.target.value)} placeholder="Nome do cliente, CNPJ ou nº do orçamento"
               className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-400" />
             <button type="submit" className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">
@@ -227,7 +332,7 @@ export function OrcamentosEnviados({
                   <li key={v.id} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-gray-800">Orçamento nº {v.numero ?? "—"} <span className="font-normal text-gray-400">· {v.cliente_nome}</span></p>
-                      <p className="text-[11px] text-gray-400">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR") : "sem data"}</p>
+                      <p className="text-[11px] text-gray-400">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR") : "sem data"} · {statusLegivel(v.status)}</p>
                     </div>
                     <span className="shrink-0 text-xs font-bold tabular-nums text-[#1a6b2f]">{brl(v.valor_total)}</span>
                     <a href={`https://app.contaazul.com/sales/quotes/${v.id}`} target="_blank" rel="noopener noreferrer" title="Abrir no Conta Azul" className="shrink-0 text-gray-400 hover:text-sky-600"><ExternalLink className="h-3.5 w-3.5" /></a>
@@ -271,25 +376,33 @@ export function OrcamentosEnviados({
                         </button>
                         {o.escolhido && <span className="rounded-full bg-[#1a6b2f] px-2 py-0.5 text-[10px] font-bold text-white">ESCOLHIDO</span>}
                         {vinculado
-                          ? <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold", fat ? "bg-emerald-100 text-emerald-700" : "bg-sky-100 text-sky-700")}><Link2 className="h-3 w-3" />Conta Azul · {fat ? "VENDA FATURADA" : (o.ca_status ?? "").toUpperCase() || "vinculado"}</span>
+                          ? <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold", fat ? "bg-emerald-100 text-emerald-700" : "bg-sky-100 text-sky-700")}><Link2 className="h-3 w-3" />Conta Azul · {fat ? "VENDA FATURADA" : statusLegivel(o.ca_status) || "vinculado"}</span>
                           : <span className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500"><Link2Off className="h-3 w-3" />{o.numero ? "Não achei no Conta Azul (ainda)" : "Sem número"}</span>}
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-3">
                         <label className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Nº
-                          <input defaultValue={o.numero ?? ""} key={`n${o.id}${o.numero}`} onBlur={e => salvarCampo(o, "numero", e.target.value)} inputMode="numeric"
+                          <input value={rascunho[o.id]?.numero ?? o.numero ?? ""} onChange={e => editar(o.id, "numero", e.target.value)} inputMode="numeric"
                             className="ml-1 w-20 rounded-md border border-gray-200 px-2 py-1 text-xs font-semibold normal-case text-gray-800 outline-none focus:border-[#1a6b2f]" />
                         </label>
                         {vinculado ? (
                           <span className="text-sm font-bold tabular-nums text-[#1a6b2f]" title="Valor vindo do Conta Azul">{brl(o.valor)}</span>
                         ) : (
                           <label className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Valor
-                            <input defaultValue={o.valor != null ? String(o.valor).replace(".", ",") : ""} key={`v${o.id}${o.valor}`} onBlur={e => salvarCampo(o, "valor", e.target.value)} inputMode="decimal" placeholder="0,00"
+                            <input value={rascunho[o.id]?.valor ?? (o.valor != null ? String(o.valor).replace(".", ",") : "")} onChange={e => editar(o.id, "valor", e.target.value)} inputMode="decimal" placeholder="0,00"
                               className="ml-1 w-28 rounded-md border border-gray-200 px-2 py-1 text-xs font-semibold normal-case text-gray-800 outline-none focus:border-[#1a6b2f]" />
                           </label>
                         )}
                         {o.ca_cliente && <span className="truncate text-[11px] text-gray-400">{o.ca_cliente}</span>}
                         <button onClick={() => remover(o)} className="ml-auto text-gray-300 hover:text-red-500" title="Remover"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
+                      {vinculado && (
+                        <div className="mt-2">
+                          <button onClick={() => setAbertos(a => ({ ...a, [o.id]: !a[o.id] }))} className="flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:underline">
+                            {puxando[o.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : abertos[o.id] ? "▾" : "▸"} Detalhes do orçamento (materiais, prazo, pagamento)
+                          </button>
+                          {abertos[o.id] && <DetalheOrcamento o={o} puxando={!!puxando[o.id]} onAtualizar={() => puxarDetalhe(o, true)} />}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </li>
@@ -310,6 +423,45 @@ export function OrcamentosEnviados({
       {itens.length > 0 && (
         <button onClick={vincular} className="mt-2 text-[11px] font-semibold text-[#1a6b2f] hover:underline">Conferir de novo no Conta Azul</button>
       )}
+    </div>
+  );
+}
+
+function DetalheOrcamento({ o, puxando, onAtualizar }: { o: OrcEnviado; puxando: boolean; onAtualizar: () => void }) {
+  const d = o.detalhe;
+  if (!d) return <p className="mt-2 text-xs text-gray-400">{puxando ? "Buscando no Conta Azul…" : "Ainda não puxei os detalhes. "}{!puxando && <button onClick={onAtualizar} className="font-semibold text-sky-700 hover:underline">Puxar agora</button>}</p>;
+  const dt = (x?: string | null) => x ? new Date(x).toLocaleDateString("pt-BR") : "—";
+  const par = d.pagamento?.parcelas ?? [];
+  return (
+    <div className="mt-2 space-y-3 rounded-lg border border-gray-100 bg-gray-50/60 p-3 text-xs">
+      {d.itens && d.itens.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead><tr className="text-[10px] uppercase tracking-wide text-gray-400"><th className="pb-1 font-semibold">Material / serviço</th><th className="pb-1 text-right font-semibold">Qtd</th><th className="pb-1 text-right font-semibold">Valor unit.</th><th className="pb-1 text-right font-semibold">Total</th></tr></thead>
+            <tbody>
+              {d.itens.map((it, i) => (
+                <tr key={i} className="border-t border-gray-100">
+                  <td className="py-1 pr-2 text-gray-700">{it.nome}{it.descricao ? <span className="block text-[10px] text-gray-400">{it.descricao}</span> : null}</td>
+                  <td className="py-1 text-right tabular-nums text-gray-600">{it.quantidade}{it.unidade ? ` ${it.unidade}` : ""}</td>
+                  <td className="py-1 text-right tabular-nums text-gray-600">{brl(it.valor_unitario)}</td>
+                  <td className="py-1 text-right font-semibold tabular-nums text-gray-800">{brl(it.valor_total)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr className="border-t border-gray-200"><td colSpan={3} className="pt-1 text-right font-semibold text-gray-500">Total do orçamento</td><td className="pt-1 text-right font-bold tabular-nums text-[#1a6b2f]">{brl(d.total ?? o.valor)}</td></tr></tfoot>
+          </table>
+        </div>
+      ) : <p className="text-gray-400">O Conta Azul não devolveu itens para este orçamento.</p>}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+        <p><span className="text-gray-400">Forma de pagamento: </span><b className="text-gray-700">{d.pagamento?.forma ?? d.pagamento?.condicao ?? "—"}</b></p>
+        <p><span className="text-gray-400">Prazo de entrega: </span><b className="text-gray-700">{dt(d.prazo_entrega)}</b></p>
+        <p><span className="text-gray-400">Validade da proposta: </span><b className="text-gray-700">{dt(d.validade)}</b></p>
+        <p><span className="text-gray-400">Emissão: </span><b className="text-gray-700">{dt(d.data_emissao)}</b></p>
+      </div>
+      {par.length > 0 && <p className="text-gray-500"><span className="text-gray-400">Parcelas: </span>{par.map(p => `${p.numero}ª ${brl(p.valor)} (${dt(p.vencimento)})`).join(" · ")}</p>}
+      {d.observacao && <p className="whitespace-pre-wrap text-gray-500"><span className="text-gray-400">Observação: </span>{d.observacao}</p>}
+      <details className="text-[10px] text-gray-400"><summary className="cursor-pointer">Dados brutos do Conta Azul</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-white p-2">{JSON.stringify(d.bruto, null, 1)}</pre></details>
+      <button onClick={onAtualizar} disabled={puxando} className="font-semibold text-sky-700 hover:underline disabled:opacity-50">{puxando ? "Atualizando…" : "Atualizar do Conta Azul"}</button>
     </div>
   );
 }
