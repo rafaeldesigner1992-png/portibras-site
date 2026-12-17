@@ -90,19 +90,19 @@ export function TopoPainel() {
   return (
     <div className="topo-vidro relative z-40 flex h-10 flex-shrink-0 items-center gap-2 px-3 text-white md:gap-3 md:px-4">
       {/* Logo da empresa (reduzida para caber na faixa) */}
-      <span className="flex h-7 flex-shrink-0 items-center rounded-lg bg-white px-2 shadow-sm ring-1 ring-black/5">
+      <span className="flex h-7 flex-shrink-0 items-center rounded-lg px-2 shadow-sm ring-1 ring-black/5" style={{ background: "#fff" }}>
         <img src="/logo-portibras.png" alt="PORTIBRAS" className="h-5 w-auto object-contain" />
       </span>
 
       {/* Dias que faltam para acabar o ano */}
-      <span className="topo-chip" title={`Hoje é ${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}`}>
+      <span className="topo-chip max-md:!hidden" title={`Hoje é ${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}`}>
         <CalendarClock className="h-3.5 w-3.5" />
         {dias === 0 ? `Último dia de ${ano}!` : <><b>{dias}</b>&nbsp;{dias === 1 ? "dia" : "dias"}<span className="max-sm:hidden">&nbsp;para acabar {ano}</span></>}
       </span>
 
       {/* Previsão do tempo de hoje */}
       {clima && (
-        <span className="topo-chip" title={`${clima.local}: ${clima.texto}. Mín ${clima.min}° · Máx ${clima.max}° · chance de chuva ${clima.chuva}%`}>
+        <span className="topo-chip max-md:!hidden" title={`${clima.local}: ${clima.texto}. Mín ${clima.min}° · Máx ${clima.max}° · chance de chuva ${clima.chuva}%`}>
           <span className="text-sm leading-none">{clima.emoji}</span>
           <b>{clima.agora}°</b>
           <span className="max-lg:hidden">{clima.min}°/{clima.max}° · 💧{clima.chuva}%</span>

@@ -9,6 +9,7 @@ import {
   ClipboardList, Activity, Target, Clock, ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export const Route = createFileRoute("/painel/")({
   component: DashboardPage,
@@ -123,6 +124,7 @@ const PADROES: Record<string, React.CSSProperties> = {
 
 function ClientesIndicadores({ loading, d }: { loading: boolean; d: DashboardData | null }) {
   const [cresceu, setCresceu] = useState(false);
+  const celular = useMediaQuery("(max-width: 639px)");
   useEffect(() => { if (!loading) { const t = setTimeout(() => setCresceu(true), 60); return () => clearTimeout(t); } }, [loading]);
   const total = d?.totalClientes ?? 0;
   const itens: { v: number; label: string; ajuda: string; padrao: string }[] = [
@@ -134,29 +136,29 @@ function ClientesIndicadores({ loading, d }: { loading: boolean; d: DashboardDat
     { v: d?.clientesParaRenovar ?? 0, label: "Para renovação", ajuda: "Renovação em aberto (inclui vencidas)", padrao: "ondas" },
   ];
   return (
-    <div className="rounded-3xl bg-[#050706] p-5 text-white shadow-sm sm:p-7">
-      <h2 className="mb-6 text-lg font-light tracking-wide text-white/90">Indicadores de clientes</h2>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="rounded-3xl bg-[#050706] p-4 text-white shadow-sm sm:p-7">
+      <h2 className="mb-4 text-base font-light tracking-wide text-white/90 sm:mb-6 sm:text-lg">Indicadores de clientes</h2>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-6">
         {itens.map((it) => {
           const pct = total > 0 ? it.v / total : 0;
-          const altura = cresceu ? Math.max(48, Math.round(pct * 170)) : 0;
+          const altura = cresceu ? (celular ? Math.max(30, Math.round(pct * 96)) : Math.max(48, Math.round(pct * 170))) : 0;
           return (
             <div key={it.label} className="flex min-w-0 flex-col justify-end">
               <div className="flex items-baseline gap-1">
-                <span className="text-5xl font-extralight tabular-nums leading-none sm:text-6xl">{loading ? "—" : it.v}</span>
-                {!loading && it.label !== "Clientes totais" && <span className="text-base font-light text-white/70">{Math.round(pct * 100)}%</span>}
+                <span className="text-3xl font-extralight tabular-nums leading-none sm:text-6xl">{loading ? "—" : it.v}</span>
+                {!loading && it.label !== "Clientes totais" && <span className="text-xs font-light text-white/70 sm:text-base">{Math.round(pct * 100)}%</span>}
               </div>
-              <p className="mt-1.5 text-sm font-light leading-tight text-white/60">{it.label}</p>
-              <div className="mt-3 flex h-[170px] items-end">
-                <div className="w-full rounded-[22px] transition-[height] duration-[900ms] ease-out" style={{ ...PADROES[it.padrao], height: altura }} />
+              <p className="mt-1 text-xs font-light leading-tight text-white/60 sm:mt-1.5 sm:text-sm">{it.label}</p>
+              <div className="mt-2 flex h-[96px] items-end sm:mt-3 sm:h-[170px]">
+                <div className="w-full rounded-[16px] transition-[height] duration-[900ms] ease-out" style={{ ...PADROES[it.padrao], height: altura }} />
               </div>
-              <p className="mt-2 text-[11px] leading-snug text-white/35">{it.ajuda}</p>
+              <p className="mt-1.5 text-[10px] leading-snug text-white/35 sm:mt-2 sm:text-[11px]">{it.ajuda}</p>
             </div>
           );
         })}
       </div>
       {!loading && (
-        <p className="mt-6 text-xs leading-relaxed text-white/40">
+        <p className="mt-4 text-[10px] leading-relaxed text-white/40 sm:mt-6 sm:text-xs">
           Ativo = venda FATURADA no Conta Azul nos últimos 6 meses (ou marcado com "Manter este status"). Orçamento não conta. Os números são os mesmos do Banco de Clientes. Fechados no CRM em 6 meses: {d?.fechados6m}.
         </p>
       )}
@@ -238,6 +240,7 @@ function DashboardPage() {
 
   const agora = new Date();
   const hora = agora.getHours();
+  const celularCab = useMediaQuery("(max-width: 639px)");
   const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
   const mesAtual = new Date(agora.getFullYear(), agora.getMonth(), 1).toISOString().slice(0, 10);
   const seisAno = new Date(agora.getTime() - 180 * 86400000).toISOString().slice(0, 10);
@@ -494,15 +497,15 @@ function DashboardPage() {
   const ETAPA_ORDER = ["prospecto", "contato", "proposta", "negociacao"];
 
   return (
-    <div className="p-5 max-w-7xl mx-auto space-y-7">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:space-y-7 sm:p-5">
       {/* ── Cabeçalho ── */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
             {saudacao}, {usuario?.nome?.split(" ")[0] ?? ""}! 👋
           </h1>
           <p className="mt-0.5 text-sm text-gray-500">
-            {agora.toLocaleDateString("pt-BR", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+            {agora.toLocaleDateString("pt-BR", celularCab ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
           </p>
           {ultimaAtualizacao && (
             <p className="mt-0.5 text-xs text-gray-400">
@@ -513,7 +516,7 @@ function DashboardPage() {
         <button onClick={carregarDados} disabled={loading}
           className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50">
           <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-          Atualizar
+          <span className="max-sm:hidden">Atualizar</span>
         </button>
       </div>
 
