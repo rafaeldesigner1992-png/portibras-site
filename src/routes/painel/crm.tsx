@@ -3520,6 +3520,7 @@ type Renovacao = {
   vence_em: string;
   status: string;
   observacoes: string | null;
+  origem?: string | null;
 };
 
 const STATUS_REN = [
@@ -3579,17 +3580,33 @@ function AbaRenovacoes() {
     await supabase.from("crm_renovacoes").update({ observacoes: obs }).eq("id", id);
   }
 
-  const filtradas = filtroStatus === "todos" ? renovacoes : renovacoes.filter(r => r.status === filtroStatus);
+  const abertas = (r: Renovacao) => r.status === "pendente" || r.status === "contatado";
+  // vencidas e em aberto no topo (mais atrasadas primeiro), depois as que vão vencer (mais próximas primeiro), por fim renovadas/perdidas
+  const ordenar = (a: Renovacao, b: Renovacao) => {
+    const ra = abertas(a) ? (diasParaVencer(a.vence_em) < 0 ? 0 : 1) : 2;
+    const rb = abertas(b) ? (diasParaVencer(b.vence_em) < 0 ? 0 : 1) : 2;
+    return ra !== rb ? ra - rb : a.vence_em.localeCompare(b.vence_em);
+  };
+  const filtradas = (filtroStatus === "todos" ? renovacoes : renovacoes.filter(r => r.status === filtroStatus)).slice().sort(ordenar);
+  const totalVencidas = renovacoes.filter(r => abertas(r) && diasParaVencer(r.vence_em) < 0).length;
+  const totalProximas = renovacoes.filter(r => abertas(r) && diasParaVencer(r.vence_em) >= 0 && diasParaVencer(r.vence_em) <= 30).length;
 
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
 
   return (
     <div className="flex flex-col gap-4">
+      <style>{`@keyframes ptpisca{0%,100%{opacity:1}50%{opacity:.2}}.pt-pisca{animation:ptpisca 1s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.pt-pisca{animation:none}}`}</style>
       {aviso && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{aviso}</p>}
+      {totalVencidas > 0 && (
+        <div className="pt-pisca flex items-center gap-3 rounded-xl border border-red-300 bg-red-600 px-4 py-3 text-white shadow-lg">
+          <span className="text-xl">🚨</span>
+          <p className="text-sm font-bold">{totalVencidas} cliente{totalVencidas !== 1 ? "s" : ""} com renovação VENCIDA — passou de 6 meses. Ligue agora!{totalProximas > 0 ? ` (+${totalProximas} vencem em até 30 dias)` : ""}</p>
+        </div>
+      )}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Renovações de Garantia</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Certificados emitidos — vencimento em 6 meses</p>
+          <p className="text-sm text-gray-500 mt-0.5">Clientes com serviço faturado — renovação em 6 meses, com contagem regressiva</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           {["todos", ...STATUS_REN.map(s => s.value)].map(s => {
@@ -3617,7 +3634,7 @@ function AbaRenovacoes() {
         <div className="flex flex-col items-center py-16 text-center text-gray-400 gap-2">
           <span className="text-4xl">🔄</span>
           <p className="font-medium">Nenhuma renovação encontrada</p>
-          <p className="text-sm">Ao gerar um certificado na Logística, ele aparece aqui automaticamente.</p>
+          <p className="text-sm">Clientes com venda faturada no Conta Azul e certificados da Logística aparecem aqui automaticamente.</p>
         </div>
       ) : (
         <div className="grid gap-3">
@@ -3633,12 +3650,17 @@ function AbaRenovacoes() {
             return (
               <div key={r.id} className={cn(
                 "rounded-xl border bg-white p-4 shadow-sm flex flex-col gap-3",
-                vencido ? "border-red-200" : urgente ? "border-orange-200" : "border-gray-200"
+                vencido && abertas(r) ? "border-red-400 bg-red-50/40 ring-1 ring-red-300" : vencido ? "border-red-200" : urgente ? "border-orange-200" : "border-gray-200"
               )}>
+                {vencido && abertas(r) && (
+                  <div className="pt-pisca -mt-1 flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
+                    🚨 Renovação vencida há {Math.abs(dias)} dia{Math.abs(dias) !== 1 ? "s" : ""} — contatar o cliente
+                  </div>
+                )}
                 {/* Cabeçalho */}
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div>
-                    <p className="font-semibold text-gray-900">{cliente}</p>
+                    <p className="font-semibold text-gray-900">{cliente}{r.origem === "conta_azul" && <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 align-middle text-[10px] font-medium text-sky-700">Conta Azul</span>}</p>
                     {r.cliente_endereco && <p className="text-xs text-gray-500 mt-0.5">📍 {r.cliente_endereco}</p>}
                   </div>
                   <span className={cn("px-2 py-0.5 rounded-full text-xs font-medium", statusInfo.cor)}>
@@ -3663,6 +3685,14 @@ function AbaRenovacoes() {
                     </p>
                   </div>
                 </div>
+
+                {/* Contagem regressiva: 180 dias de garantia */}
+                {abertas(r) && (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div className={cn("h-full rounded-full", vencido ? "bg-red-500" : urgente ? "bg-orange-400" : "bg-green-500")}
+                      style={{ width: `${Math.min(100, Math.max(4, ((180 - dias) / 180) * 100))}%` }} />
+                  </div>
+                )}
 
                 {/* Contato */}
                 <div className="flex gap-4 text-xs text-gray-600 flex-wrap">

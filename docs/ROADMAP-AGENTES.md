@@ -54,3 +54,8 @@ Um e-mail só, três seções: boletos (quantos, médias, ticket médio, quem fo
 - Pagamento do sinal só é detectado automaticamente se o boleto for baixado no Conta Azul; sem baixa, o agente pergunta no e-mail.
 - Entrega de e-mail depende do domínio verificado no Resend.
 - Custo de IA: centavos por relatório/PDF; sem custo extra para os cálculos.
+
+## Renovações automáticas (Conta Azul) — entra nos relatórios dos agentes
+- Fonte: `crm_renovacoes` (origem `conta_azul` ou certificado da Logística). Vencimento = venda faturada + 6 meses.
+- Indicadores prontos para os relatórios: renovações **vencidas** (em aberto e `vence_em < hoje`), a vencer em 30 dias, contatadas, renovadas e perdidas; valor potencial = última venda faturada do cliente.
+- Agente comercial (segunda): lista dos vencidos há mais tempo + próximos 30 dias. Sexta: quantas foram contatadas/renovadas na semana.
