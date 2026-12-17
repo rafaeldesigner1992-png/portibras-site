@@ -195,3 +195,81 @@ export function Comemoracao({ nome, valor, onFim }: { nome: string; valor?: numb
     </div>
   );
 }
+
+export type VendaFaturada = { id: string; numero: string | null; cliente_nome: string; valor_total: number; data_emissao: string | null };
+export type VendaFechada = { id: string; nome: string; empresa: string | null; valor: number; data: string };
+
+/** Faturado no mês corrente: vendas do Conta Azul com status FATURADO emitidas neste mês */
+export function useFaturadoDoMes(recarregarEm?: unknown) {
+  const [lista, setLista] = useState<VendaFaturada[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const d = new Date();
+      const inicio = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+      const fim = new Date(d.getFullYear(), d.getMonth() + 1, 1).toISOString();
+      const acc: VendaFaturada[] = [];
+      for (let de = 0; de < 5000; de += 1000) {
+        const { data, error } = await supabase.from("ca_vendas").select("id, numero, cliente_nome, valor_total, status, data_emissao")
+          .ilike("status", "%FATURADO%").gte("data_emissao", inicio).lt("data_emissao", fim).order("data_emissao", { ascending: false }).range(de, de + 999);
+        if (error) { if (vivo) setLista([]); return; }
+        for (const v of (data ?? []) as (VendaFaturada & { status: string | null })[]) {
+          const s = statusDe(v.status);
+          if (s.nome !== "FATURADO" || /CANCEL/.test(s.desc)) continue;
+          acc.push({ id: v.id, numero: v.numero, cliente_nome: v.cliente_nome, valor_total: Number(v.valor_total) || 0, data_emissao: v.data_emissao });
+        }
+        if (!data || data.length < 1000) break;
+      }
+      if (vivo) setLista(acc);
+    })();
+    return () => { vivo = false; };
+  }, [recarregarEm]);
+  return lista;
+}
+
+/** Pop-up com as vendas do mês: faturadas (Conta Azul) e vendidas (cards fechados no CRM) */
+export function ModalVendasMes({ aba, onAba, faturadas, vendidas, onFechar }: {
+  aba: "faturado" | "vendido"; onAba: (a: "faturado" | "vendido") => void;
+  faturadas: VendaFaturada[]; vendidas: VendaFechada[]; onFechar: () => void;
+}) {
+  const totF = faturadas.reduce((a, v) => a + v.valor_total, 0);
+  const totV = vendidas.reduce((a, v) => a + v.valor, 0);
+  const mes = new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const dia = (iso: string | null) => iso ? new Date(iso).toLocaleDateString("pt-BR") : "—";
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onFechar}>
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+          <div>
+            <h3 className="text-base font-bold capitalize text-gray-900">Vendas de {mes}</h3>
+            <p className="text-xs text-gray-400">Faturado = emitido e faturado no Conta Azul · Vendido = cards fechados no CRM</p>
+          </div>
+          <button onClick={onFechar} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100" aria-label="Fechar">✕</button>
+        </div>
+        <div className="flex gap-2 px-5 pt-3">
+          {([["faturado", "Faturado", totF, faturadas.length], ["vendido", "Vendido", totV, vendidas.length]] as const).map(([k, rot, tot, n]) => (
+            <button key={k} onClick={() => onAba(k)}
+              className={cn("flex-1 rounded-2xl border px-4 py-2 text-left transition", aba === k ? "border-[#1a6b2f] bg-green-50" : "border-gray-200 hover:bg-gray-50")}>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">{rot} · {n}</p>
+              <p className="text-lg font-bold tabular-nums text-[#1a6b2f]">{brl(tot)}</p>
+            </button>
+          ))}
+        </div>
+        <ul className="mt-3 flex-1 divide-y divide-gray-100 overflow-y-auto px-5 pb-4">
+          {aba === "faturado" ? (faturadas.length ? faturadas.map(v => (
+            <li key={v.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <div className="min-w-0"><p className="truncate font-medium text-gray-800">{v.cliente_nome || "—"}</p>
+                <p className="text-xs text-gray-400">Venda nº {v.numero ?? "—"} · {dia(v.data_emissao)}</p></div>
+              <span className="shrink-0 font-bold tabular-nums text-emerald-600">{brl(v.valor_total)}</span>
+            </li>)) : <li className="py-8 text-center text-sm text-gray-400">Nenhuma venda faturada neste mês ainda.</li>)
+          : (vendidas.length ? vendidas.map(v => (
+            <li key={v.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <div className="min-w-0"><p className="truncate font-medium text-gray-800">{v.empresa || v.nome}</p>
+                <p className="text-xs text-gray-400">{v.empresa ? `${v.nome} · ` : ""}fechado em {dia(v.data)}</p></div>
+              <span className="shrink-0 font-bold tabular-nums text-emerald-600">{v.valor ? brl(v.valor) : "—"}</span>
+            </li>)) : <li className="py-8 text-center text-sm text-gray-400">Nenhum card fechado neste mês ainda.</li>)}
+        </ul>
+      </div>
+    </div>
+  );
+}
