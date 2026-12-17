@@ -206,8 +206,9 @@ export function useFaturadoDoMes(recarregarEm?: unknown) {
     let vivo = true;
     (async () => {
       const d = new Date();
-      const inicio = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
-      const fim = new Date(d.getFullYear(), d.getMonth() + 1, 1).toISOString();
+      // O Conta Azul grava a data da venda à meia-noite UTC: o corte do mês precisa ser em UTC, senão as vendas do dia 1 ficam de fora
+      const inicio = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString();
+      const fim = new Date(Date.UTC(d.getFullYear(), d.getMonth() + 1, 1)).toISOString();
       const acc: VendaFaturada[] = [];
       for (let de = 0; de < 5000; de += 1000) {
         const { data, error } = await supabase.from("ca_vendas").select("id, numero, cliente_nome, valor_total, status, data_emissao")
