@@ -2,6 +2,7 @@ import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
 import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
 import { AgenteLogistica } from "@/components/painel/AgenteLogistica";
+import { useSinaisConversa, SinalConversa, PilulaProgresso, MedidorEntrega, EtapasEntrega, type PassoEntrega } from "@/components/painel/LogisticaVisual";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -946,7 +947,9 @@ function LogisticaPage() {
   // progresso por pedido: { aquisicao: bool, tarefas: bool }
   const [progressoCards, setProgressoCards] = useState<Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }>>({});
   const [pedidoAberto, setPedidoAberto] = useState<PedidoLogistico | null>(null);
-  const [abaPedido, setAbaPedido] = useState<"info" | "aquisicao" | "tarefas" | "custos" | "atendimento" | "plano">("info");
+  const [abaPedido, setAbaPedido] = useState<"entrega" | "info" | "aquisicao" | "tarefas" | "custos" | "atendimento" | "plano">("entrega");
+  // Sinal laranja/vermelho de conversa ativa com o cliente (portal)
+  const { sinalDe } = useSinaisConversa(true);
 
   // ── Custos do pedido ────────────────────────────────────────────────────────
   const [custosPedido, setCustosPedido] = useState<PedidoCusto[]>([]);
@@ -2000,7 +2003,7 @@ function LogisticaPage() {
 
   async function abrirPedido(p: PedidoLogistico) {
     setPedidoAberto(p);
-    setAbaPedido("info");
+    setAbaPedido("entrega");
     setAquisicoes([]);
     setTarefas([]);
     setChecksAbas([]);
@@ -3124,50 +3127,29 @@ function LogisticaPage() {
                         const tTotal = prog?.tarefasTotal ?? 0;
                         const tConc  = prog?.tarefasConcluidas ?? 0;
                         const pct = tTotal > 0 ? Math.round((tConc / tTotal) * 100) : null;
+                        const sinalK = sinalDe(p.id, (p as PedidoLogistico & { cnpj?: string | null }).cnpj);
 
                         return (
                           <div
                             key={p.id}
-                            className="group rounded-xl border border-gray-200 bg-white p-3 shadow-sm hover:border-[#1a6b2f]/30 hover:shadow-md transition-all cursor-pointer"
+                            className={cn("group rounded-xl border bg-white p-3 shadow-sm hover:shadow-md transition-all cursor-pointer",
+                              sinalK?.nivel === "vermelho" ? "border-red-300 ring-1 ring-red-200" : sinalK ? "border-orange-300 ring-1 ring-orange-200" : "border-gray-200 hover:border-[#1a6b2f]/30")}
                             onClick={() => abrirPedido(p)}
                           >
-                            {/* Tipo + dias */}
-                            <div className="flex items-center justify-between mb-1.5">
+                            {/* Tipo + sinal de conversa + dias */}
+                            <div className="flex items-center justify-between gap-1 mb-1.5">
                               <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[9px] font-semibold text-gray-500">{tipo}</span>
+                              <SinalConversa sinal={sinalK} className="ml-auto" />
                               <span className={cn("text-[9px] font-medium", dias > 7 ? "text-orange-500" : "text-gray-300")}>
                                 {dias === 0 ? "hoje" : `${dias}d`}
                               </span>
                             </div>
 
-                            {/* Nome cliente + % tarefas em destaque */}
-                            <div className="flex items-start justify-between gap-1 mb-2">
-                              <p className="text-xs font-semibold text-gray-900 leading-tight line-clamp-2 flex-1">{cliente}</p>
-                              {pct !== null && (
-                                <span className={cn(
-                                  "flex-shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none",
-                                  pct === 100 ? "bg-green-100 text-green-700" :
-                                  pct >= 50   ? "bg-blue-50 text-blue-600" :
-                                               "bg-orange-50 text-orange-600"
-                                )}>
-                                  {pct}%
-                                </span>
-                              )}
-                            </div>
+                            {/* Nome do cliente */}
+                            <p className="mb-2 text-xs font-semibold leading-tight text-gray-900 line-clamp-2">{cliente}</p>
 
-                            {/* Barra de progresso de tarefas */}
-                            {tTotal > 0 && (
-                              <div className="mb-2">
-                                <div className="h-1 w-full rounded-full bg-gray-100 overflow-hidden">
-                                  <div
-                                    className={cn("h-full rounded-full transition-all duration-500",
-                                      pct === 100 ? "bg-green-500" : pct! >= 50 ? "bg-blue-500" : "bg-orange-400"
-                                    )}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                                <p className="mt-0.5 text-[9px] text-gray-400 tabular-nums">{tConc}/{tTotal} tarefas</p>
-                              </div>
-                            )}
+                            {/* Progresso do serviço: "x de y" + barra + % */}
+                            {tTotal > 0 && pct !== null && <PilulaProgresso feitas={tConc} total={tTotal} pct={pct} className="mb-2" />}
 
                             {/* Valor */}
                             {p.valor_venda != null && (
@@ -3488,12 +3470,15 @@ function LogisticaPage() {
             {/* Painel lateral do card */}
             {pedidoAberto && (
               <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/30" onClick={e => e.target === e.currentTarget && setPedidoAberto(null)}>
-                <div className="relative h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">
+                <div className="relative h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col">
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 shrink-0">
                     <div>
                       <p className="font-semibold text-gray-900">{pedidoAberto.cliente_empresa || pedidoAberto.cliente_nome || "Pedido"}</p>
-                      <p className="text-xs text-gray-400">{pedidoAberto.tipo_servico === "manutencao" ? "Manutenção" : "Orçamento"}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <p className="text-xs text-gray-400">{pedidoAberto.tipo_servico === "manutencao" ? "Manutenção" : "Orçamento"}</p>
+                        <SinalConversa grande sinal={sinalDe(pedidoAberto.id, (pedidoAberto as PedidoLogistico & { cnpj?: string | null }).cnpj)} />
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       {isAdmin && (
@@ -3511,10 +3496,10 @@ function LogisticaPage() {
                   </div>
 
                   {/* Abas internas */}
-                  <div className="flex border-b border-gray-100 shrink-0">
-                    {([{ key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Atendimento" }, { key: "plano", label: "Plano ✨" }] as const).map(t => {
+                  <div className="flex overflow-x-auto border-b border-gray-100 shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {([{ key: "entrega", label: "Entrega" }, { key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Conversa" }, { key: "plano", label: "Plano ✨" }] as const).map(t => {
                       // Último check desta aba (apenas para info/aquisicao/tarefas)
-                      const ultimoCheck = t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" ? checksAbas
+                      const ultimoCheck = t.key !== "entrega" && t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" ? checksAbas
                         .filter(c => c.aba === (t.key as "info" | "aquisicao" | "tarefas"))
                         .sort((a, b) => new Date(b.checked_em).getTime() - new Date(a.checked_em).getTime())[0] : undefined;
                       const estaChecked = ultimoCheck?.checked === true;
@@ -3523,7 +3508,7 @@ function LogisticaPage() {
                       return (
                       <div key={t.key} className="flex items-stretch">
                         {/* Botão de check — apenas para abas info/aquisicao/tarefas */}
-                        {t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" && (
+                        {t.key !== "entrega" && t.key !== "custos" && t.key !== "atendimento" && t.key !== "plano" && (
                           <button
                             onClick={e => { e.stopPropagation(); toggleCheckAba(t.key as "info" | "aquisicao" | "tarefas"); }}
                             disabled={!!carregandoEsteCheck}
@@ -3548,13 +3533,13 @@ function LogisticaPage() {
                             </span>
                           </button>
                         )}
-                        {(t.key === "custos" || t.key === "atendimento" || t.key === "plano") && <span className="pl-3" />}
+                        {(t.key === "entrega" || t.key === "custos" || t.key === "atendimento" || t.key === "plano") && <span className="pl-3" />}
 
                         {/* Label da aba — abre a aba */}
                         <button
                           onClick={() => setAbaPedido(t.key)}
                           className={cn(
-                            "flex items-center gap-1.5 pr-4 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors",
+                            "flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-4 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors",
                             abaPedido === t.key ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-transparent text-gray-400 hover:text-gray-700"
                           )}
                         >
@@ -3580,6 +3565,7 @@ function LogisticaPage() {
                               {custosPedido.length}
                             </span>
                           )}
+                          {t.key === "atendimento" && (() => { const sg = sinalDe(pedidoAberto.id, (pedidoAberto as PedidoLogistico & { cnpj?: string | null }).cnpj); return sg ? <span className={cn("h-2 w-2 rounded-full", sg.nivel === "vermelho" ? "animate-pulse bg-red-500" : "bg-orange-500")} /> : null; })()}
                           {t.label}
                         </button>
                       </div>
@@ -3588,6 +3574,38 @@ function LogisticaPage() {
                   </div>
 
                   <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                    {/* ─ ABA ENTREGA: medidor + etapas ─ */}
+                    {abaPedido === "entrega" && (() => {
+                      const ck = (aba: "info" | "aquisicao" | "tarefas") =>
+                        checksAbas.filter(c => c.aba === aba).sort((a, b) => new Date(b.checked_em).getTime() - new Date(a.checked_em).getTime())[0]?.checked === true;
+                      const recebidos = aquisicoes.filter(a => a.status === "recebido").length;
+                      const tFeitas = tarefas.filter(t => t.concluida).length;
+                      const semCobranca = pedidoAberto.tipo_cobranca === "sem_cobranca";
+                      const cobrancaOk = semCobranca || ["em_execucao", "concluido"].includes(pedidoAberto.etapa) || pedidoAberto.etapa === "aguard_cobranca";
+                      const passos: PassoEntrega[] = [
+                        { id: "info", titulo: "Dados do pedido conferidos", detalhe: ck("info") ? "Informações revisadas" : "Conferir cliente, endereço, valores e etapa", fracao: ck("info") ? 1 : 0, aba: "info" },
+                        { id: "aq", titulo: "Material adquirido", detalhe: aquisicoes.length ? `${recebidos} de ${aquisicoes.length} itens recebidos` : ck("aquisicao") ? "Sem compras para este serviço" : "Lançar o que precisa ser comprado", fracao: aquisicoes.length ? recebidos / aquisicoes.length : ck("aquisicao") ? 1 : 0, aba: "aquisicao" },
+                        { id: "cob", titulo: "Cobrança resolvida", detalhe: semCobranca ? "Sem cobrança neste pedido" : pedidoAberto.tipo_cobranca === "antes" ? "Cobrar antes de executar" : "Cobrar após executar", fracao: cobrancaOk ? 1 : 0, aba: "info" },
+                        { id: "tar", titulo: "Tarefas do serviço executadas", detalhe: tarefas.length ? `${tFeitas} de ${tarefas.length} tarefas` : "Montar a lista de tarefas (ou gerar pelo Plano ✨)", fracao: tarefas.length ? tFeitas / tarefas.length : 0, aba: "tarefas", itens: tarefas.map(t => ({ texto: t.descricao, feito: t.concluida })) },
+                        { id: "fim", titulo: "Serviço concluído", detalhe: pedidoAberto.etapa === "concluido" ? "Pedido concluído" : "Mover o card para Concluído", fracao: pedidoAberto.etapa === "concluido" ? 1 : 0 },
+                      ];
+                      const total = passos.length;
+                      const feitos = passos.filter(p => p.fracao >= 1).length;
+                      const pctEnt = pedidoAberto.etapa === "concluido" ? 100 : Math.round((passos.reduce((s, p) => s + Math.min(1, p.fracao), 0) / total) * 100);
+                      return (
+                        <>
+                          <div className="rounded-2xl border border-gray-100 bg-gradient-to-b from-gray-50 to-white px-4 pb-3 pt-4">
+                            <p className="mb-1 text-center text-[10px] font-semibold uppercase tracking-widest text-gray-400">Entrega do serviço</p>
+                            <MedidorEntrega pct={pctEnt} feitas={feitos} total={total} />
+                          </div>
+                          <div>
+                            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Etapas · o que falta e o que já foi feito</p>
+                            <EtapasEntrega passos={passos} onAbrir={aba => setAbaPedido(aba as typeof abaPedido)} />
+                          </div>
+                        </>
+                      );
+                    })()}
+
                     {/* ─ ABA INFORMAÇÕES ─ */}
                     {abaPedido === "info" && (
                       <>

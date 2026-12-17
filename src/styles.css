@@ -748,3 +748,6 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 @keyframes mapa-pulso { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .mapa-pulso { animation: mapa-pulso 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .mapa-fluxo, .mapa-pulso { animation: none; } }
+
+.gauge-tick-off { stroke: #e5e7eb; }
+.painel-dark .gauge-tick-off { stroke: #1f2a22; }
