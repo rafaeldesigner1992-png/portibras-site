@@ -95,9 +95,9 @@ export function MostradorEficiencia({ pct, partes }: { pct: number | null; parte
   const agulha = ((ini + (v / 100) * (fim - ini)) * Math.PI) / 180;
   const dica = `Eficiência comercial = 50% meta do mês (${partes.meta === null ? "sem dado" : Math.round(partes.meta) + "%"}) + 30% taxa de fechamento (${partes.conversao === null ? "sem dado" : Math.round(partes.conversao) + "%"}) + 20% rapidez de tratamento (${partes.velocidade === null ? "sem dado" : Math.round(partes.velocidade) + "%"})`;
   return (
-    <div title={dica} className="relative h-[136px] w-[136px] flex-shrink-0 overflow-hidden rounded-[34px] bg-[#09090b] text-white shadow-xl ring-1 ring-white/10"
+    <div title={dica} className="relative h-[118px] w-[118px] flex-shrink-0 overflow-hidden rounded-[30px] bg-[#09090b] text-white shadow-xl ring-1 ring-white/10"
       style={{ backgroundImage: `radial-gradient(120% 62% at 50% 118%, rgba(${cor},.95) 0%, rgba(${cor},.35) 38%, transparent 70%)` }}>
-      <p className="absolute inset-x-0 top-2 text-center text-[9px] font-semibold uppercase tracking-[.22em] text-white/80">Eficiência</p>
+      <p className="absolute inset-x-0 top-1.5 text-center text-[8px] font-semibold uppercase tracking-[.22em] text-white/80">Eficiência</p>
       <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full">
         {Array.from({ length: N }, (_, i) => {
           const a = ang(i), maior = i % 8 === 0;
@@ -107,10 +107,10 @@ export function MostradorEficiencia({ pct, partes }: { pct: number | null; parte
         })}
         {pct !== null && <line x1={cx + 27 * Math.sin(agulha)} y1={cy - 27 * Math.cos(agulha)} x2={cx + 37 * Math.sin(agulha)} y2={cy - 37 * Math.cos(agulha)} stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center pt-3">
-        <p className="leading-none"><span className="text-[34px] font-extrabold tabular-nums tracking-tight">{pct === null ? "—" : v}</span>{pct !== null && <span className="ml-0.5 align-top text-sm font-semibold text-white/70">%</span>}</p>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pt-2.5">
+        <p className="leading-none"><span className="text-[28px] font-extrabold tabular-nums tracking-tight">{pct === null ? "—" : v}</span>{pct !== null && <span className="ml-0.5 align-top text-sm font-semibold text-white/70">%</span>}</p>
       </div>
-      <p className="absolute inset-x-0 bottom-2 text-center text-[10px] font-semibold uppercase tracking-widest text-white/90">{estado}</p>
+      <p className="absolute inset-x-0 bottom-1.5 text-center text-[9px] font-semibold uppercase tracking-widest text-white/90">{estado}</p>
     </div>
   );
 }
@@ -154,7 +154,7 @@ export function OrcamentosAbertosCA() {
   if (erro) return null;
   return (
     <a href={URL_ORCAMENTOS_CA} target="_blank" rel="noopener noreferrer" title="Abrir os orçamentos no Conta Azul"
-      className="group inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-gray-100 bg-white px-4 py-2 text-xs shadow-sm transition hover:border-[#1a6b2f]/40">
+      className="group inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-gray-100 bg-white px-4 py-1.5 text-xs shadow-sm transition hover:border-[#1a6b2f]/40">
       <span className="font-semibold uppercase tracking-wider text-gray-400">Orçamentos em aberto · Conta Azul</span>
       {dados ? (
         <span className="flex flex-wrap items-center gap-x-2 text-gray-700">

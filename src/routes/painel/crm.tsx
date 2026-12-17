@@ -3592,9 +3592,9 @@ function CrmPage() {
       {/* Painel principal */}
       <div className="flex flex-col flex-1 min-w-0 p-6 overflow-auto">
         {/* Cabeçalho: título + abas à esquerda · meta, realizado e eficiência no canto superior direito */}
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h1 className="text-3xl font-bold text-gray-900">CRM</h1>
+            <h1 className="text-3xl font-bold leading-none text-gray-900">CRM</h1>
             <p className="mt-0.5 text-sm text-gray-500">
               {abaPrincipal === "pipeline" ? `${leads.length} lead${leads.length !== 1 ? "s" : ""} na pipeline` : "Renovações de garantia"}
             </p>
@@ -3605,8 +3605,8 @@ function CrmPage() {
           </div>
 
           <div className="ml-auto flex flex-wrap items-stretch justify-end gap-3">
-            <div className="flex min-w-[17rem] flex-col justify-between gap-2">
-              <div className="rounded-3xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
+            <div className="flex min-w-[17rem] flex-col justify-between gap-1.5">
+              <div className="rounded-3xl border border-gray-100 bg-white px-4 py-2 shadow-sm">
                 {carregandoMeta || !metaBPO ? (
                   <p className="flex items-center gap-2 py-2 text-sm text-gray-400">{carregandoMeta ? <><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</> : "Meta do mês indisponível"}</p>
                 ) : (
@@ -3626,7 +3626,7 @@ function CrmPage() {
                         <Bot className="h-3.5 w-3.5" /> BPO
                       </button>
                     </div>
-                    <div className="mt-2 flex items-center gap-2">
+                    <div className="mt-1.5 flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
                         <div className={cn("h-full rounded-full transition-all duration-700", metaPctNum! >= 100 ? "bg-emerald-500" : "bg-[#1a6b2f]")} style={{ width: `${metaPctNum}%` }} />
                       </div>
