@@ -1,6 +1,34 @@
 -- Liga cada pedido da Logística (e cada renovação) ao CNPJ do cliente. Não apaga nem altera nenhum outro dado.
 -- Execute no Supabase Dashboard > SQL Editor. Pode rodar mais de uma vez.
 
+-- 0) Garante a tabela de renovações (se a migration antiga 20261106 nunca foi rodada, ela é criada aqui; se já existe, nada muda).
+create table if not exists public.crm_renovacoes (
+  id              uuid primary key default gen_random_uuid(),
+  pedido_id       uuid references public.logistica_pedidos(id) on delete set null,
+  cliente_nome    text,
+  cliente_empresa text,
+  cliente_telefone text,
+  cliente_email   text,
+  cliente_endereco text,
+  emitido_em      date not null default current_date,
+  vence_em        date not null,
+  status          text not null default 'pendente',  -- pendente | contatado | renovado | perdido
+  observacoes     text,
+  criado_em       timestamptz not null default now(),
+  atualizado_em   timestamptz not null default now()
+);
+alter table public.crm_renovacoes enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_renovacoes' and policyname = 'renovacoes_all') then
+    create policy "renovacoes_all" on public.crm_renovacoes for all using (auth.role() = 'authenticated');
+  end if;
+end $$;
+create or replace function public.touch_renovacao() returns trigger language plpgsql as $f$
+begin new.atualizado_em = now(); return new; end; $f$;
+drop trigger if exists trg_touch_renovacao on public.crm_renovacoes;
+create trigger trg_touch_renovacao before update on public.crm_renovacoes
+  for each row execute function public.touch_renovacao();
+
 alter table public.logistica_pedidos add column if not exists cnpj text;
 alter table public.crm_renovacoes    add column if not exists cnpj text;
 create index if not exists logp_cnpj_idx on public.logistica_pedidos (cnpj);
@@ -48,9 +76,15 @@ create trigger trg_renov_cnpj before insert or update on public.crm_renovacoes
   for each row execute function public.renovacao_preenche_cnpj();
 
 -- Preenche os pedidos e renovações que já existem (sem mexer na data de atualização dos cards).
-alter table public.logistica_pedidos disable trigger trg_logp_ts;
-update public.logistica_pedidos set cnpj = public.resolver_cnpj_pedido(crm_lead_id, cliente_empresa, cliente_nome) where cnpj is null;
-alter table public.logistica_pedidos enable trigger trg_logp_ts;
+do $$ begin
+  if exists (select 1 from pg_trigger where tgname = 'trg_logp_ts' and tgrelid = 'public.logistica_pedidos'::regclass) then
+    alter table public.logistica_pedidos disable trigger trg_logp_ts;
+  end if;
+  update public.logistica_pedidos set cnpj = public.resolver_cnpj_pedido(crm_lead_id, cliente_empresa, cliente_nome) where cnpj is null;
+  if exists (select 1 from pg_trigger where tgname = 'trg_logp_ts' and tgrelid = 'public.logistica_pedidos'::regclass) then
+    alter table public.logistica_pedidos enable trigger trg_logp_ts;
+  end if;
+end $$;
 update public.crm_renovacoes set cnpj = coalesce((select p.cnpj from public.logistica_pedidos p where p.id = pedido_id),
   public.resolver_cnpj_pedido(null, cliente_empresa, cliente_nome)) where cnpj is null;
 
