@@ -1130,13 +1130,17 @@ function ClientesPage() {
                 filtroStatus === s ? "bg-[#1a6b2f] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               )}>
               {s === "todos" ? "Todos" : STATUS_CLIENTE[s]?.label || s}
+              <span className={cn("ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums", filtroStatus === s ? "bg-white/25 text-white" : "bg-white text-gray-700")}>
+                {s === "todos" ? clientes.length : clientes.filter(c => c.status === s).length}
+              </span>
             </button>
           ))}
           <button onClick={() => setFiltroStatus("duplicados")}
             className={cn("flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
               filtroStatus === "duplicados" ? "bg-amber-500 text-white"
                 : duplicados.size > 0 ? "bg-amber-100 text-amber-800 hover:bg-amber-200" : "bg-gray-100 text-gray-600 hover:bg-gray-200")}>
-            <AlertTriangle className="h-3 w-3" /> Duplicados{duplicados.size > 0 ? ` (${duplicados.size})` : ""}
+            <AlertTriangle className="h-3 w-3" /> Duplicados
+            <span className={cn("ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums", filtroStatus === "duplicados" ? "bg-white/25 text-white" : "bg-white text-gray-700")}>{duplicados.size}</span>
           </button>
           </div>
         </div>
