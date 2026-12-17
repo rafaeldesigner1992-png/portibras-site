@@ -37,7 +37,6 @@ import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTema, ACENTOS } from "@/lib/tema";
-import { useFotoUsuario } from "@/lib/fotoUsuario";
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 
@@ -257,19 +256,6 @@ export function PainelSidebar() {
 
   const { escuro, modo, acento, setModo, setAcento, alternarModo } = useTema();
   const [paletaAberta, setPaletaAberta] = useState(false);
-  const { foto, salvar: salvarFoto, remover: removerFoto } = useFotoUsuario(usuario?.id, usuario?.foto_url);
-  const [fotoMenu, setFotoMenu] = useState(false);
-  const [fotoMsg, setFotoMsg] = useState<string | null>(null);
-  const fotoInput = useRef<HTMLInputElement>(null);
-  async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    setFotoMenu(false);
-    const r = await salvarFoto(f);
-    setFotoMsg(!r.ok ? (r.erro ?? "Não consegui salvar a foto.") : r.noCadastro ? "Foto atualizada ✓" : "Foto salva neste navegador (rode a migração para valer em todos os aparelhos).");
-    setTimeout(() => setFotoMsg(null), 5000);
-  }
   const itensVisiveis = MENU.filter((item) => temAcesso(item.modulo));
   const FERRAMENTAS = new Set(["/painel/hunter", "/painel/script-vendas", "/painel/marketing", "/painel/portal", "/painel/pessoas", "/painel/organograma"]);
   const principais = itensVisiveis.filter(i => !FERRAMENTAS.has(i.href));
@@ -292,7 +278,7 @@ export function PainelSidebar() {
   return (
     <>
       {compacto && aberto && <div className="fixed inset-0 z-30 bg-black/40" onClick={() => setAberto(false)} />}
-      <div className={cn("relative h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-shrink-0 p-3 pr-0", compacto && "w-[84px]")}>
+      <div className={cn("relative h-full flex-shrink-0 p-3 pr-0", compacto && "w-[84px]")}>
       <aside
         className={cn(
           "sb relative flex h-full flex-col rounded-[28px] p-3 transition-[width] duration-300 ease-in-out flex-shrink-0",
@@ -303,40 +289,9 @@ export function PainelSidebar() {
       >
         {/* Aba para recolher / abrir, na borda do painel */}
         <button onClick={alternar} title={recolhido ? "Abrir menu" : "Recolher menu"} aria-label={recolhido ? "Abrir menu" : "Recolher menu"}
-          className="sb-card absolute -right-3 top-[3.9rem] z-10 flex h-7 w-6 items-center justify-center rounded-lg text-gray-500 shadow-md transition hover:text-gray-900">
+          className="sb-card absolute -right-3 top-6 z-10 flex h-7 w-6 items-center justify-center rounded-lg text-gray-500 shadow-md transition hover:text-gray-900">
           {recolhido ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
-
-        {/* Logo da empresa */}
-        <div className={cn("mb-3 flex items-center justify-center rounded-2xl bg-white shadow-sm ring-1 ring-black/5", recolhido ? "mx-auto h-11 w-11" : "px-3 py-2")}>
-          <img src={recolhido ? "/logo-portibras-icone.png" : "/logo-portibras.png"} alt="PORTIBRAS" className={recolhido ? "h-8 w-8 object-contain" : "h-9 w-full object-contain"} />
-        </div>
-
-        {/* Perfil + foto */}
-        <input ref={fotoInput} type="file" accept="image/*" className="hidden" onChange={escolherFoto} />
-        <div className={cn("relative flex items-center gap-3 pb-3", recolhido ? "justify-center" : "px-1")}>
-          <button type="button" onClick={() => setFotoMenu(v => !v)} title="Foto do perfil" aria-label="Alterar foto do perfil"
-            className="group relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full text-base font-bold text-white shadow-lg ring-2 ring-white/60 transition active:scale-95"
-            style={{ background: "linear-gradient(135deg, var(--ac), var(--ac-2))" }}>
-            {foto ? <img src={foto} alt={usuario?.nome ?? "Foto"} className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center">{(usuario?.nome ?? "P").charAt(0).toUpperCase()}</span>}
-            <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100"><Camera className="h-4 w-4" /></span>
-          </button>
-          {!recolhido && (
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] text-gray-500">{saudacao()} 👋</p>
-              <p className="truncate text-base font-bold leading-tight text-gray-900">{usuario?.nome ?? "PORTIBRAS"}</p>
-            </div>
-          )}
-          {fotoMenu && <div className="fixed inset-0 z-40" onClick={() => setFotoMenu(false)} />}
-          {fotoMenu && (
-            <div className="sb-card absolute left-0 top-[calc(100%-4px)] z-50 w-48 rounded-2xl p-1.5 shadow-2xl" style={{ background: "var(--pd-solid)" }}>
-              <button type="button" onClick={() => { setFotoMenu(false); fotoInput.current?.click(); }} className="sb-item w-full !py-2 text-xs"><Camera className="h-4 w-4" />{foto ? "Trocar foto" : "Adicionar foto"}</button>
-              {foto && <button type="button" onClick={() => { setFotoMenu(false); void removerFoto(); }} className="sb-item w-full !py-2 text-xs hover:!text-red-500"><X className="h-4 w-4" />Remover foto</button>}
-            </div>
-          )}
-        </div>
-        {fotoMsg && <p className="mb-2 rounded-xl bg-black/5 px-2.5 py-1.5 text-[10px] leading-snug text-gray-600">{fotoMsg}</p>}
-        <div className="mb-2 h-px bg-gray-200/70" />
 
         <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {!recolhido && <p className="sb-label mb-1.5 px-2">Menu: {principais.length}</p>}

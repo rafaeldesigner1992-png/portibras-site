@@ -68,17 +68,20 @@ function PainelLayout() {
   if (!usuario) return null;
 
   return (
-    <div data-acento={acento} className={cn("painel-tema painel-shell flex h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-hidden bg-gray-50", escuro && "painel-dark")}>
-      {/* Sidebar — tablet (só ícones) e computador */}
-      <div className="hidden md:flex">
-        <PainelSidebar />
-      </div>
-      {/* painel-main: base das regras responsivas em styles.css */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopoPainel />
-        <main ref={mainRef} className="painel-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
-          <Outlet />
-        </main>
+    <div data-acento={acento} className={cn("painel-tema painel-shell flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col overflow-hidden bg-gray-50", escuro && "painel-dark")}>
+      {/* Faixa do topo: logo, dias do ano, tempo, perfil e usuários online */}
+      <TopoPainel />
+      <div className="flex min-h-0 flex-1">
+        {/* Sidebar — tablet (só ícones) e computador */}
+        <div className="hidden md:flex">
+          <PainelSidebar />
+        </div>
+        {/* painel-main: base das regras responsivas em styles.css */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main ref={mainRef} className="painel-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+            <Outlet />
+          </main>
+        </div>
       </div>
       {/* Barra flutuante — apenas no celular */}
       <MobileNav />

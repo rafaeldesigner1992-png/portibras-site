@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, MessageCircle } from "lucide-react";
+import { Bell, Camera, CalendarClock, MessageCircle, Users, X } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useFotoUsuario } from "@/lib/fotoUsuario";
+import { useClimaHoje, diasParaFimDoAno } from "@/lib/clima";
+import { usePresenca } from "@/lib/presenca";
 import { enviarAvisosPendentes, ponte } from "@/lib/portalPonte";
 import { cn } from "@/lib/utils";
 import { tocarAlerta } from "@/lib/somAlerta";
@@ -57,8 +61,26 @@ export function TopoPainel() {
     return () => { document.title = base; };
   }, [lista.length]);
 
-  if (!permitido) return null;
+  const { usuario } = useAuth();
+  const clima = useClimaHoje();
+  const online = usePresenca(usuario?.id, usuario?.nome);
+  const [dias, setDias] = useState(() => diasParaFimDoAno());
+  useEffect(() => { const t = setInterval(() => setDias(diasParaFimDoAno()), 60 * 1000); return () => clearInterval(t); }, []);
+  const { foto, salvar: salvarFoto, remover: removerFoto } = useFotoUsuario(usuario?.id, usuario?.foto_url);
+  const [perfilAberto, setPerfilAberto] = useState(false);
+  const [fotoMsg, setFotoMsg] = useState<string | null>(null);
+  const fotoInput = useRef<HTMLInputElement>(null);
+  async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    setPerfilAberto(false);
+    const r = await salvarFoto(f);
+    setFotoMsg(!r.ok ? (r.erro ?? "Não consegui salvar a foto.") : r.noCadastro ? "Foto atualizada ✓" : "Foto salva neste navegador (rode a migração para valer em todos os aparelhos).");
+    setTimeout(() => setFotoMsg(null), 5000);
+  }
   const n = lista.length;
+  const ano = new Date().getFullYear();
 
   function abrirConversas() {
     setAberto(false);
@@ -66,21 +88,79 @@ export function TopoPainel() {
   }
 
   return (
-    <div className="relative z-40 flex h-10 flex-shrink-0 items-center justify-end gap-3 border-b border-white/10 bg-black/30 px-3 backdrop-blur-xl md:px-5">
-      {n > 0 && (
-        <button type="button" onClick={abrirConversas}
-          className={cn("flex min-w-0 items-center gap-2 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-300", novo && "animate-pulse")}>
-          <span className="relative flex h-2 w-2 flex-shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" /></span>
-          <span className="truncate">{n === 1 ? "1 cliente aguardando atendimento" : `${n} clientes aguardando atendimento`}</span>
-        </button>
-      )}
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-label={n ? `${n} clientes aguardando` : "Avisos de clientes"} aria-expanded={aberto}
-        className="relative flex h-8 w-8 items-center justify-center rounded-full text-gray-600 transition hover:bg-white/10">
-        <Bell className={cn("h-[18px] w-[18px]", n > 0 && "text-amber-300")} />
-        {n > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{n > 9 ? "9+" : n}</span>}
-      </button>
+    <div className="topo-vidro relative z-40 flex h-10 flex-shrink-0 items-center gap-2 px-3 text-white md:gap-3 md:px-4">
+      {/* Logo da empresa (reduzida para caber na faixa) */}
+      <span className="flex h-7 flex-shrink-0 items-center rounded-lg bg-white px-2 shadow-sm ring-1 ring-black/5">
+        <img src="/logo-portibras.png" alt="PORTIBRAS" className="h-5 w-auto object-contain" />
+      </span>
 
-      {aberto && (
+      {/* Dias que faltam para acabar o ano */}
+      <span className="topo-chip" title={`Hoje é ${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}`}>
+        <CalendarClock className="h-3.5 w-3.5" />
+        {dias === 0 ? `Último dia de ${ano}!` : <><b>{dias}</b>&nbsp;{dias === 1 ? "dia" : "dias"}<span className="max-sm:hidden">&nbsp;para acabar {ano}</span></>}
+      </span>
+
+      {/* Previsão do tempo de hoje */}
+      {clima && (
+        <span className="topo-chip" title={`${clima.local}: ${clima.texto}. Mín ${clima.min}° · Máx ${clima.max}° · chance de chuva ${clima.chuva}%`}>
+          <span className="text-sm leading-none">{clima.emoji}</span>
+          <b>{clima.agora}°</b>
+          <span className="max-lg:hidden">{clima.min}°/{clima.max}° · 💧{clima.chuva}%</span>
+          <span className="max-xl:hidden opacity-80">· {clima.local}</span>
+        </span>
+      )}
+
+      <div className="ml-auto flex min-w-0 items-center gap-2 md:gap-3">
+        {permitido && n > 0 && (
+          <button type="button" onClick={abrirConversas}
+            className={cn("flex min-w-0 items-center gap-2 rounded-full bg-white/90 px-3 py-0.5 text-xs font-semibold text-amber-700 shadow-sm", novo && "animate-pulse")}>
+            <span className="relative flex h-2 w-2 flex-shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" /></span>
+            <span className="truncate max-md:hidden">{n === 1 ? "1 cliente aguardando atendimento" : `${n} clientes aguardando atendimento`}</span>
+            <span className="md:hidden">{n}</span>
+          </button>
+        )}
+
+        {/* Usuários online agora */}
+        {online.length > 0 && (
+          <span className="topo-chip" title={`Online agora: ${online.join(", ")}`}>
+            <Users className="h-3.5 w-3.5" />
+            <b>{online.length}</b><span className="max-sm:hidden">&nbsp;online</span>
+          </span>
+        )}
+
+        {/* Perfil: foto + nome */}
+        <input ref={fotoInput} type="file" accept="image/*" className="hidden" onChange={escolherFoto} />
+        <div className="relative flex-shrink-0">
+          <button type="button" onClick={() => setPerfilAberto(v => !v)} title="Foto do perfil" aria-label="Perfil e foto" aria-expanded={perfilAberto}
+            className="flex items-center gap-2 rounded-full py-0.5 pl-0.5 pr-1 transition hover:bg-white/15 md:pr-2.5">
+            <span className="group relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-white/25 text-xs font-bold text-white ring-2 ring-white/70">
+              {foto ? <img src={foto} alt={usuario?.nome ?? "Foto"} className="h-full w-full object-cover" /> : (usuario?.nome ?? "P").charAt(0).toUpperCase()}
+            </span>
+            <span className="max-w-[9rem] truncate text-xs font-semibold max-md:hidden">{usuario?.nome ?? "PORTIBRAS"}</span>
+          </button>
+          {perfilAberto && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setPerfilAberto(false)} />
+              <div className="absolute right-0 top-9 z-50 w-48 rounded-2xl border border-black/5 p-1.5 text-gray-800 shadow-2xl" style={{ background: "var(--pd-solid, #fff)" }}>
+                <p className="truncate px-3 pb-1 pt-1.5 text-xs font-bold md:hidden">{usuario?.nome}</p>
+                <button type="button" onClick={() => { setPerfilAberto(false); fotoInput.current?.click(); }} className="sb-item w-full !py-2 text-xs"><Camera className="h-4 w-4" />{foto ? "Trocar foto" : "Adicionar foto"}</button>
+                {foto && <button type="button" onClick={() => { setPerfilAberto(false); void removerFoto(); }} className="sb-item w-full !py-2 text-xs hover:!text-red-500"><X className="h-4 w-4" />Remover foto</button>}
+              </div>
+            </>
+          )}
+        </div>
+
+        {permitido && (
+          <button type="button" onClick={() => setAberto((v) => !v)} aria-label={n ? `${n} clientes aguardando` : "Avisos de clientes"} aria-expanded={aberto}
+            className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/15">
+            <Bell className={cn("h-[18px] w-[18px]", n > 0 && "text-amber-200")} />
+            {n > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{n > 9 ? "9+" : n}</span>}
+          </button>
+        )}
+      </div>
+      {fotoMsg && <p className="absolute right-3 top-11 z-50 max-w-xs rounded-xl bg-black/80 px-3 py-1.5 text-[11px] leading-snug text-white shadow-lg">{fotoMsg}</p>}
+
+      {permitido && aberto && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setAberto(false)} />
           <div className="absolute right-2 top-11 z-50 w-[min(24rem,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-white/10 bg-[#101612]/95 text-white shadow-2xl backdrop-blur-xl">
