@@ -14,9 +14,71 @@ export interface OrcEnviado {
 export interface DetalheCA {
   numero?: string | null; situacao?: unknown; total?: number | null; data_emissao?: string | null;
   validade?: string | null; prazo_entrega?: string | null; observacao?: string | null;
-  pagamento?: { forma?: string | null; condicao?: string | null; parcelas?: { numero: number | string; vencimento: string | null; valor: number | null }[]; ultimo_vencimento?: string | null };
+  pagamento?: { forma?: string | null; observacoes?: string | null; condicao?: string | null; parcelas?: { numero: number | string; vencimento: string | null; valor: number | null }[]; ultimo_vencimento?: string | null };
   itens?: { nome: string; descricao?: string | null; quantidade: number; unidade?: string | null; valor_unitario: number | null; valor_total: number | null }[];
   bruto?: unknown;
+  descricao?: string | null; vendedor?: string | null;
+  total_bruto?: number | null; desconto?: number | null; total_liquido?: number | null;
+  _v?: number;
+}
+
+// ─── Lê do JSON bruto do Conta Azul o que o mapeamento direto não pegou ─────────
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function varrer(o: unknown, caminho = "", prof = 0, saida: { k: string; caminho: string; v: unknown; prof: number }[] = []) {
+  if (prof > 6 || o == null) return saida;
+  if (Array.isArray(o)) { o.slice(0, 40).forEach((x, i) => varrer(x, `${caminho}[${i}]`, prof + 1, saida)); return saida; }
+  if (typeof o === "object") {
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      const cam = caminho ? `${caminho}.${k}` : k;
+      if (v !== null && typeof v === "object") varrer(v, cam, prof + 1, saida);
+      else saida.push({ k: semAcento(k), caminho: semAcento(cam), v, prof });
+    }
+  }
+  return saida;
+}
+const comoNum = (v: unknown) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+
+/** Completa o detalhe com desconto, total bruto/líquido, observações de pagamento, prazo, validade, descrição e vendedor */
+export function enriquecer(d: DetalheCA): DetalheCA {
+  const b = d.bruto as { venda?: unknown } | undefined;
+  const vendaRaw = (b && typeof b === "object" && "venda" in b ? (b as { venda: unknown }).venda : null) ?? null;
+  const campos = varrer(vendaRaw);
+  const achar = (re: RegExp, evitarItens = true) => campos
+    .filter(c => re.test(c.k) && !(evitarItens && /item|produto|servico\[/.test(c.caminho)) && c.v !== "" && c.v !== null)
+    .sort((a, c) => a.prof - c.prof)[0]?.v;
+  const txt = (v: unknown) => (v == null || v === "" ? null : String(v));
+
+  const out: DetalheCA = { ...d, pagamento: { ...(d.pagamento ?? {}) } };
+  const formaLimpa = out.pagamento!.forma && out.pagamento!.forma !== "null" ? out.pagamento!.forma : null;
+  out.pagamento!.forma = formaLimpa ?? txt(achar(/forma.*pag|tipo.*pag|metodo.*pag/)) ?? null;
+  out.pagamento!.observacoes = txt(out.pagamento!.observacoes) ?? txt(achar(/observ.*pag|pag.*observ|notes?.*pay|obs.*pag/)) ?? null;
+  const desc = comoNum(d.desconto ?? achar(/^(valor_)?desconto/));
+  const bruto = comoNum(d.total_bruto ?? achar(/bruto|gross/));
+  const liq = comoNum(d.total_liquido ?? achar(/liquido|net/)) ?? d.total ?? null;
+  out.desconto = desc; out.total_bruto = bruto; out.total_liquido = liq;
+  if (out.total == null && liq != null) out.total = liq;
+  out.validade = d.validade ?? txt(achar(/validade|valid/));
+  out.prazo_entrega = d.prazo_entrega ?? txt(achar(/previs.*entrega|prazo.*entrega|entrega|delivery/));
+  out.data_emissao = d.data_emissao ?? txt(achar(/^data_(da_)?(venda|emissao|orcamento)$|^data$|emissao/));
+  out.descricao = d.descricao ?? txt(achar(/^descricao$|^description$/)) ?? (d.observacao ?? null);
+  const vend = achar(/vendedor.*(nome|name)|^vendedor$|seller/);
+  out.vendedor = d.vendedor ?? txt(vend);
+  out._v = 2;
+  return out;
+}
+
+/** Resumo em texto das condições do orçamento, para o card do pedido */
+export function resumoCondicoes(numero: string | null | undefined, d: DetalheCA): string {
+  const f = (v?: number | null) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const linhas = [`— Orçamento nº ${numero ?? ""} (Conta Azul) —`];
+  if (d.descricao) linhas.push(`Descrição: ${d.descricao}`);
+  if (d.pagamento?.observacoes) linhas.push(`Pagamento: ${d.pagamento.observacoes}`);
+  else if (d.pagamento?.forma) linhas.push(`Pagamento: ${d.pagamento.forma}`);
+  if (d.total_bruto != null) linhas.push(`Total bruto: ${f(d.total_bruto)}`);
+  if (d.desconto) linhas.push(`Desconto: ${f(d.desconto)}`);
+  if (d.total_liquido != null) linhas.push(`Total líquido: ${f(d.total_liquido)}`);
+  if (d.prazo_entrega) linhas.push(`Previsão de entrega: ${d.prazo_entrega}${/^\d{1,3}$/.test(String(d.prazo_entrega)) ? " dias" : ""}`);
+  return linhas.join("\n");
 }
 
 /** O status do Conta Azul chega como JSON {"NOME":"ORCAMENTO","DESCRICAO":"EM ANDAMENTO"}: mostra só o nome legível */
@@ -33,7 +95,16 @@ export function statusLegivel(s: string | null | undefined): string {
 /** Importa os materiais do orçamento escolhido (vindos do Conta Azul) para a Aquisição do pedido, se ela ainda estiver vazia */
 export async function importarItensOrcamentoParaPedido(leadId: string, pedidoId: string): Promise<number> {
   const { data: o } = await supabase.from("crm_orcamentos_enviados").select("numero, detalhe").eq("lead_id", leadId).eq("escolhido", true).maybeSingle();
-  const itens = (o?.detalhe as DetalheCA | null)?.itens ?? [];
+  const det = o?.detalhe ? enriquecer(o.detalhe as DetalheCA) : null;
+  // condições (pagamento, desconto, prazo) vão para as observações do pedido, uma vez só
+  if (det) {
+    const { data: ped } = await supabase.from("logistica_pedidos").select("observacoes_crm").eq("id", pedidoId).maybeSingle();
+    const atual = (ped?.observacoes_crm as string | null) ?? "";
+    if (!atual.includes(`Orçamento nº ${o?.numero ?? ""} (Conta Azul)`)) {
+      await supabase.from("logistica_pedidos").update({ observacoes_crm: [atual, resumoCondicoes(o?.numero, det)].filter(Boolean).join("\n\n") }).eq("id", pedidoId);
+    }
+  }
+  const itens = det?.itens ?? [];
   if (!itens.length) return 0;
   const { count } = await supabase.from("logistica_aquisicoes").select("id", { count: "exact", head: true }).eq("pedido_id", pedidoId);
   if (count && count > 0) return 0;
@@ -178,6 +249,17 @@ export function OrcamentosEnviados({
     setItens((data ?? []) as OrcEnviado[]);
     setCarregando(false);
   }, [leadId]);
+
+  // Detalhes antigos: completa com desconto/pagamento/prazo lidos do bruto e grava de volta (uma vez)
+  useEffect(() => {
+    const velhos = itens.filter(o => o.detalhe && o.detalhe._v !== 2);
+    if (!velhos.length) return;
+    (async () => {
+      for (const o of velhos) await supabase.from("crm_orcamentos_enviados").update({ detalhe: enriquecer(o.detalhe!) }).eq("id", o.id);
+      await carregar();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itens]);
 
   // Orçamentos ligados ao Conta Azul que ainda não têm os detalhes: puxa uma vez, sozinho
   useEffect(() => {
@@ -428,16 +510,18 @@ export function OrcamentosEnviados({
 }
 
 function DetalheOrcamento({ o, puxando, onAtualizar }: { o: OrcEnviado; puxando: boolean; onAtualizar: () => void }) {
-  const d = o.detalhe;
-  if (!d) return <p className="mt-2 text-xs text-gray-400">{puxando ? "Buscando no Conta Azul…" : "Ainda não puxei os detalhes. "}{!puxando && <button onClick={onAtualizar} className="font-semibold text-sky-700 hover:underline">Puxar agora</button>}</p>;
-  const dt = (x?: string | null) => x ? new Date(x).toLocaleDateString("pt-BR") : "—";
+  if (!o.detalhe) return <p className="mt-2 text-xs text-gray-400">{puxando ? "Buscando no Conta Azul…" : "Ainda não puxei os detalhes. "}{!puxando && <button onClick={onAtualizar} className="font-semibold text-sky-700 hover:underline">Puxar agora</button>}</p>;
+  const d = enriquecer(o.detalhe);
+  const dt = (x?: string | null) => { if (!x) return "—"; const t = new Date(x); return Number.isNaN(t.getTime()) ? String(x) : t.toLocaleDateString("pt-BR"); };
+  const prazo = d.prazo_entrega ? (/^\d{1,3}$/.test(String(d.prazo_entrega)) ? `${d.prazo_entrega} dias` : dt(d.prazo_entrega)) : "—";
   const par = d.pagamento?.parcelas ?? [];
   return (
     <div className="mt-2 space-y-3 rounded-lg border border-gray-100 bg-gray-50/60 p-3 text-xs">
+      {d.descricao && <p className="text-gray-600"><span className="text-gray-400">Descrição: </span>{d.descricao}</p>}
       {d.itens && d.itens.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead><tr className="text-[10px] uppercase tracking-wide text-gray-400"><th className="pb-1 font-semibold">Material / serviço</th><th className="pb-1 text-right font-semibold">Qtd</th><th className="pb-1 text-right font-semibold">Valor unit.</th><th className="pb-1 text-right font-semibold">Total</th></tr></thead>
+            <thead><tr className="text-[10px] uppercase tracking-wide text-gray-400"><th className="pb-1 font-semibold">Material / serviço</th><th className="pb-1 text-right font-semibold">Qtd</th><th className="pb-1 text-right font-semibold">Valor unit.</th><th className="pb-1 text-right font-semibold">Subtotal</th></tr></thead>
             <tbody>
               {d.itens.map((it, i) => (
                 <tr key={i} className="border-t border-gray-100">
@@ -448,18 +532,22 @@ function DetalheOrcamento({ o, puxando, onAtualizar }: { o: OrcEnviado; puxando:
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="border-t border-gray-200"><td colSpan={3} className="pt-1 text-right font-semibold text-gray-500">Total do orçamento</td><td className="pt-1 text-right font-bold tabular-nums text-[#1a6b2f]">{brl(d.total ?? o.valor)}</td></tr></tfoot>
+            <tfoot>
+              {d.total_bruto != null && <tr className="border-t border-gray-200"><td colSpan={3} className="pt-1 text-right text-gray-500">Total bruto</td><td className="pt-1 text-right tabular-nums text-gray-700">{brl(d.total_bruto)}</td></tr>}
+              {d.desconto ? <tr><td colSpan={3} className="text-right font-semibold text-amber-600">Desconto</td><td className="text-right font-semibold tabular-nums text-amber-600">− {brl(d.desconto)}</td></tr> : null}
+              <tr className="border-t border-gray-200"><td colSpan={3} className="pt-1 text-right font-semibold text-gray-500">Total líquido</td><td className="pt-1 text-right font-bold tabular-nums text-[#1a6b2f]">{brl(d.total_liquido ?? d.total ?? o.valor)}</td></tr>
+            </tfoot>
           </table>
         </div>
       ) : <p className="text-gray-400">O Conta Azul não devolveu itens para este orçamento.</p>}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-        <p><span className="text-gray-400">Forma de pagamento: </span><b className="text-gray-700">{d.pagamento?.forma ?? d.pagamento?.condicao ?? "—"}</b></p>
-        <p><span className="text-gray-400">Prazo de entrega: </span><b className="text-gray-700">{dt(d.prazo_entrega)}</b></p>
-        <p><span className="text-gray-400">Validade da proposta: </span><b className="text-gray-700">{dt(d.validade)}</b></p>
+        <p className="col-span-2"><span className="text-gray-400">Pagamento: </span><b className="text-gray-700">{d.pagamento?.observacoes ?? d.pagamento?.forma ?? "—"}</b></p>
+        <p><span className="text-gray-400">Previsão de entrega: </span><b className="text-gray-700">{prazo}</b></p>
+        <p><span className="text-gray-400">Validade: </span><b className="text-gray-700">{dt(d.validade)}</b></p>
         <p><span className="text-gray-400">Emissão: </span><b className="text-gray-700">{dt(d.data_emissao)}</b></p>
+        <p><span className="text-gray-400">Vendedor: </span><b className="text-gray-700">{d.vendedor ?? "—"}</b></p>
       </div>
       {par.length > 0 && <p className="text-gray-500"><span className="text-gray-400">Parcelas: </span>{par.map(p => `${p.numero}ª ${brl(p.valor)} (${dt(p.vencimento)})`).join(" · ")}</p>}
-      {d.observacao && <p className="whitespace-pre-wrap text-gray-500"><span className="text-gray-400">Observação: </span>{d.observacao}</p>}
       <details className="text-[10px] text-gray-400"><summary className="cursor-pointer">Dados brutos do Conta Azul</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-white p-2">{JSON.stringify(d.bruto, null, 1)}</pre></details>
       <button onClick={onAtualizar} disabled={puxando} className="font-semibold text-sky-700 hover:underline disabled:opacity-50">{puxando ? "Atualizando…" : "Atualizar do Conta Azul"}</button>
     </div>
