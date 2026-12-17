@@ -19,6 +19,7 @@ interface DashboardData {
   totalClientes: number;
   clientesAtivos: number;      // fechamento < 6 meses
   clientesInativos: number;    // sem atividade nos últimos 6 meses
+  clientesProspects: number;
   clientesReativadosPorAtividade: number; // ativos por atividade recente, apesar do cadastro dizer inativo
   fechados6m: number;          // leads fechados nos últimos 6 meses
   clientesNaLogistica: number;      // com pedido em aberto na Logística
@@ -124,12 +125,12 @@ function ClientesIndicadores({ loading, d }: { loading: boolean; d: DashboardDat
   useEffect(() => { if (!loading) { const t = setTimeout(() => setCresceu(true), 60); return () => clearTimeout(t); } }, [loading]);
   const total = d?.totalClientes ?? 0;
   const itens: { v: number; label: string; ajuda: string; padrao: string }[] = [
-    { v: total, label: "Clientes totais", ajuda: "Todos os cadastros, sem prospects", padrao: "pontos" },
-    { v: d?.clientesAtivos ?? 0, label: "Clientes ativos", ajuda: "Atividade nos últimos 6 meses", padrao: "brilho" },
-    { v: d?.clientesInativos ?? 0, label: "Clientes inativos", ajuda: "Sem atividade em 6 meses", padrao: "listras" },
+    { v: total, label: "Clientes totais", ajuda: `Mesmo número do Banco de Clientes${(d?.clientesProspects ?? 0) > 0 ? ` (inclui ${d?.clientesProspects} prospect${d?.clientesProspects !== 1 ? "s" : ""})` : ""}`, padrao: "pontos" },
+    { v: d?.clientesAtivos ?? 0, label: "Clientes ativos", ajuda: "Venda faturada nos últimos 6 meses", padrao: "brilho" },
+    { v: d?.clientesInativos ?? 0, label: "Clientes inativos", ajuda: "Sem venda faturada em 6 meses", padrao: "listras" },
     { v: d?.clientesNaLogistica ?? 0, label: "Na logística", ajuda: "Com serviço em aberto", padrao: "azul" },
     { v: d?.clientesAtivosSemServico ?? 0, label: "Ativos sem serviço em aberto", ajuda: "Oportunidade de novo serviço", padrao: "grade" },
-    { v: d?.clientesParaRenovar ?? 0, label: "Para renovação", ajuda: "Garantia a renovar (pendente)", padrao: "ondas" },
+    { v: d?.clientesParaRenovar ?? 0, label: "Para renovação", ajuda: "Renovação em aberto (inclui vencidas)", padrao: "ondas" },
   ];
   return (
     <div className="rounded-3xl bg-[#050706] p-5 text-white shadow-sm sm:p-7">
@@ -153,9 +154,9 @@ function ClientesIndicadores({ loading, d }: { loading: boolean; d: DashboardDat
           );
         })}
       </div>
-      {!loading && (d?.clientesReativadosPorAtividade ?? 0) > 0 && (
+      {!loading && (
         <p className="mt-6 text-xs leading-relaxed text-white/40">
-          Ativo = com venda, pedido na Logística, atendimento ou lead fechado nos últimos 6 meses. {d?.clientesReativadosPorAtividade} cliente(s) aparecem como ativos por atividade recente, mesmo com o cadastro marcado como inativo. Fechados no CRM em 6 meses: {d?.fechados6m}.
+          Ativo = venda FATURADA no Conta Azul nos últimos 6 meses (ou marcado com "Manter este status"). Orçamento não conta. Os números são os mesmos do Banco de Clientes. Fechados no CRM em 6 meses: {d?.fechados6m}.
         </p>
       )}
     </div>
@@ -350,45 +351,17 @@ function DashboardPage() {
       const clientesTotais = clientesRes.data ?? [];
       // Exclui prospects da contagem (são leads, não clientes ativos)
       const clientesSemProspects = clientesTotais.filter(c => c.status !== "prospect");
-      const totalClientes = clientesSemProspects.length;
-      // Um cliente é ATIVO se qualquer uma destas for verdadeira (últimos 6 meses):
-      //  • status "ativo" no cadastro (cron do Conta Azul)
-      //  • venda no Conta Azul • pedido em andamento/concluído na Logística
-      //  • atendimento na agenda • lead fechado no CRM
+      const totalClientes = clientesTotais.length;
+      // O STATUS DO CADASTRO é a fonte da verdade (é o mesmo número do Banco de Clientes).
+      // Ele é recalculado sozinho toda noite: ativo = venda FATURADA no Conta Azul nos últimos 6 meses
+      // (ou a trava "Manter este status" marcada à mão).
       const norm = (t?: string | null) =>
         (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-      const limite6m = Date.now() - 180 * 86400000;
-      const nomesEmAtividade = new Set<string>();
-      const idsEmAtividade = new Set<string>();
-      const caIdsEmAtividade = new Set<string>();
-      (caVendas6mRes.data ?? []).forEach(v => {
-        if (v.cliente_nome) nomesEmAtividade.add(norm(v.cliente_nome));
-        if (v.ca_cliente_id) caIdsEmAtividade.add(v.ca_cliente_id);
-      });
-      (pedidosAtivosRes.data ?? []).forEach(p => {
-        const recente = p.etapa !== "concluido" || (p.atualizado_em && new Date(p.atualizado_em).getTime() >= limite6m);
-        if (!recente) return;
-        if (p.cliente_empresa) nomesEmAtividade.add(norm(p.cliente_empresa));
-        if (p.cliente_nome) nomesEmAtividade.add(norm(p.cliente_nome));
-      });
-      (atendimentosRecentesRes.data ?? []).forEach(a => {
-        if (a.cliente_id) idsEmAtividade.add(a.cliente_id);
-        if (a.cliente_nome) nomesEmAtividade.add(norm(a.cliente_nome));
-      });
-      (leadsFechados6mRes.data ?? []).forEach(l => {
-        if (l.cliente_id) idsEmAtividade.add(l.cliente_id);
-        if (l.empresa) nomesEmAtividade.add(norm(l.empresa));
-        if (l.nome) nomesEmAtividade.add(norm(l.nome));
-      });
-      const comAtividade = (c: { id: string; nome?: string | null; ca_cliente_id?: string | null }) =>
-        idsEmAtividade.has(c.id) ||
-        nomesEmAtividade.has(norm(c.nome)) ||
-        (!!c.ca_cliente_id && caIdsEmAtividade.has(c.ca_cliente_id));
-      const ativosLista = clientesSemProspects.filter(c => c.status === "ativo" || comAtividade(c));
+      const ativosLista = clientesTotais.filter(c => c.status === "ativo");
       const clientesAtivos = ativosLista.length;
-      const clientesInativos = totalClientes - clientesAtivos;
-      // Quantos só aparecem como ativos por causa da atividade recente (cadastro dizia inativo)
-      const clientesReativadosPorAtividade = clientesSemProspects.filter(c => c.status !== "ativo" && comAtividade(c)).length;
+      const clientesInativos = clientesTotais.filter(c => c.status === "inativo").length;
+      const clientesProspects = clientesTotais.filter(c => c.status === "prospect").length;
+      const clientesReativadosPorAtividade = 0;
       const fechados6m = (leadsFechados6mRes.data ?? []).length;
 
       // ── Logística e renovação por cliente (liga por CNPJ; sem CNPJ, pelo nome)
@@ -399,14 +372,21 @@ function DashboardPage() {
         (!dig(p.cnpj) && (norm(c.nome) === norm(p.cliente_empresa) || norm(c.nome) === norm(p.cliente_nome)) && !!norm(c.nome));
       const pedidosL = ((pedidosAtivosRes.data ?? []) as unknown as PedidoL[]).filter(p => !p.arquivado);
       const emAberto = pedidosL.filter(p => p.etapa !== "concluido" && p.etapa !== "cancelado");
-      const idsNaLogistica = new Set(clientesSemProspects.filter(c => emAberto.some(p => casa(c, p))).map(c => c.id));
+      const idsNaLogistica = new Set(clientesTotais.filter(c => emAberto.some(p => casa(c, p))).map(c => c.id));
       const clientesNaLogistica = idsNaLogistica.size;
       const clientesAtivosSemServico = ativosLista.filter(c => !idsNaLogistica.has(c.id)).length;
       const pedidosComRenovacao = new Set(
         ((renovacoesRes.data ?? []) as { pedido_id?: string | null; status?: string; arquivado?: boolean | null }[])
           .filter(r => !r.arquivado && (r.status === "pendente" || r.status === "contatado") && r.pedido_id).map(r => r.pedido_id as string));
       const pedidosRen = pedidosL.filter(p => p.id && pedidosComRenovacao.has(p.id));
-      const clientesParaRenovar = clientesSemProspects.filter(c => pedidosRen.some(p => casa(c, p))).length;
+      const renAbertas = ((renovacoesRes.data ?? []) as { cliente_id?: string | null; cnpj?: string | null; cliente_empresa?: string | null; cliente_nome?: string | null; pedido_id?: string | null; status?: string; arquivado?: boolean | null }[])
+        .filter(r => !r.arquivado && (r.status === "pendente" || r.status === "contatado"));
+      const clientesParaRenovar = clientesTotais.filter(c =>
+        renAbertas.some(r =>
+          (r.cliente_id && r.cliente_id === c.id) ||
+          (dig(c.cnpj).length === 14 && dig(c.cnpj) === dig(r.cnpj)) ||
+          (!!norm(c.nome) && (norm(c.nome) === norm(r.cliente_empresa) || norm(c.nome) === norm(r.cliente_nome))) ||
+          (!!r.pedido_id && pedidosRen.some(p => p.id === r.pedido_id && casa(c, p))))).length;
 
       // ── CRM — leads por etapa (somente abertos)
       const leads = leadsRes.data ?? [];
@@ -467,6 +447,7 @@ function DashboardPage() {
         totalClientes,
         clientesAtivos,
         clientesInativos,
+        clientesProspects,
         clientesReativadosPorAtividade,
         fechados6m,
         clientesNaLogistica,
