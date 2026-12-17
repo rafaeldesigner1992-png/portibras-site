@@ -120,49 +120,41 @@ async function fetchAllPages(baseUrl: string, token: string, pageSize = 200): Pr
 // ─── Sync: Vendas de Serviço ──────────────────────────────────────────────────
 // Busca Vendas de Serviço do Conta Azul (tipo_negociacao=Venda, tipo_item=Servico)
 // Período: 2 anos para trás (cobre histórico para cálculo de 6 meses sem venda)
+const errosSync: string[] = [];
+
+// Busca por JANELAS de 90 dias (a API pode recusar períodos longos) e guarda o motivo de qualquer falha.
 async function syncVendas(token: string) {
-  let vendas: unknown[] = [];
+  const vendas: unknown[] = [];
   try {
     const hoje = new Date();
-    // Busca 2 anos de histórico para cobrir regra dos 6 meses + margem
-    const inicio = new Date(hoje.getFullYear() - 2, 0, 1).toISOString().slice(0, 10);
-    const fim = hoje.toISOString().slice(0, 10);
-
-    // Tenta com filtro de tipo de item (Servico) — reduz o volume e é mais preciso
-    // Se a API não suportar o filtro, cai para busca geral
-    let data: unknown;
-    try {
-      data = await apiCA(
-        `/v1/venda/busca?data_inicio=${inicio}&data_fim=${fim}&tipo_negociacao=Venda&pagina=1&tamanho_pagina=500`,
-        token
-      );
-    } catch {
-      data = await apiCA(
-        `/v1/venda/busca?data_inicio=${inicio}&data_fim=${fim}&pagina=1&tamanho_pagina=500`,
-        token
-      );
-    }
-    vendas = Array.isArray(data) ? data : (data as any)?.content ?? (data as any)?.items ?? (data as any)?.vendas ?? (data as any)?.data ?? [];
-
-    // Pagina se necessário (mais de 500 registros)
-    const totalItens: number = (data as any)?.itens_totais ?? (data as any)?.total ?? vendas.length;
-    if (totalItens > 500) {
-      let pagina = 2;
-      while (vendas.length < totalItens && pagina <= 20) {
-        const extra = await apiCA(
-          `/v1/venda/busca?data_inicio=${inicio}&data_fim=${fim}&tipo_negociacao=Venda&pagina=${pagina}&tamanho_pagina=500`,
-          token
-        );
-        const items: unknown[] = Array.isArray(extra) ? extra : (extra as any)?.content ?? (extra as any)?.items ?? (extra as any)?.data ?? [];
-        if (items.length === 0) break;
+    const dia = (d: Date) => d.toISOString().slice(0, 10);
+    let ini = new Date(hoje.getFullYear() - 2, 0, 1);
+    while (ini <= hoje) {
+      const fimJ = new Date(Math.min(ini.getTime() + 89 * 86400000, hoje.getTime()));
+      for (let pagina = 1; pagina <= 20; pagina++) {
+        let data: unknown;
+        try {
+          data = await apiCA(`/v1/venda/busca?data_inicio=${dia(ini)}&data_fim=${dia(fimJ)}&tipo_negociacao=Venda&pagina=${pagina}&tamanho_pagina=100`, token);
+        } catch (e1) {
+          try {
+            data = await apiCA(`/v1/venda/busca?data_inicio=${dia(ini)}&data_fim=${dia(fimJ)}&pagina=${pagina}&tamanho_pagina=100`, token);
+          } catch (e2) {
+            errosSync.push(`vendas ${dia(ini)}→${dia(fimJ)}: ${String((e2 as Error).message).slice(0, 300)}`);
+            break;
+          }
+        }
+        const items: unknown[] = Array.isArray(data) ? data : (data as any)?.itens ?? (data as any)?.content ?? (data as any)?.items ?? (data as any)?.vendas ?? (data as any)?.data ?? [];
         vendas.push(...items);
-        pagina++;
+        if (items.length < 100) break;
       }
+      ini = new Date(fimJ.getTime() + 86400000);
     }
   } catch (e) {
     console.error("Erro ao buscar vendas:", e);
+    errosSync.push(`vendas: ${String((e as Error).message).slice(0, 300)}`);
     return 0;
   }
+  if (vendas.length === 0) errosSync.push("vendas: a API respondeu sem nenhuma venda no período");
 
   if (vendas.length === 0) return 0;
 
@@ -504,6 +496,7 @@ serve(async (req) => {
       });
     }
 
+    errosSync.length = 0;
     const [nVendas, nCobrancas, nContratos, nSaldos, nContasPagar, nNFSe] = await Promise.all([
       syncVendas(token),
       syncCobrancas(token),
@@ -519,7 +512,7 @@ serve(async (req) => {
     );
 
     return new Response(
-      JSON.stringify({ ok: true, vendas: nVendas, cobrancas: nCobrancas, contratos: nContratos, saldos: nSaldos, contas_pagar: nContasPagar, nfse: nNFSe }),
+      JSON.stringify({ ok: true, erros: errosSync, vendas: nVendas, cobrancas: nCobrancas, contratos: nContratos, saldos: nSaldos, contas_pagar: nContasPagar, nfse: nNFSe }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err: any) {

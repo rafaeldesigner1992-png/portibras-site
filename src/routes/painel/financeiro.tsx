@@ -714,9 +714,12 @@ function FinanceiroPage() {
   async function sincronizarCA() {
     setSincronizando(true);
     try {
-      await supabase.functions.invoke("sync-conta-azul");
+      const { data: r, error: e0 } = await supabase.functions.invoke("sync-conta-azul");
       await carregarDadosCA();
       await verificarCA();
+      const res = (r ?? {}) as { vendas?: number; cobrancas?: number; contas_pagar?: number; nfse?: number; erros?: string[] };
+      if (e0) alert("O Conta Azul não respondeu: " + (e0.message ?? "erro desconhecido"));
+      else alert(`Sincronização concluída.\nVendas: ${res.vendas ?? 0} · Cobranças: ${res.cobrancas ?? 0} · Contas a pagar: ${res.contas_pagar ?? 0} · NFS-e: ${res.nfse ?? 0}` + (res.erros?.length ? "\n\nAvisos:\n" + res.erros.slice(0, 4).join("\n") : ""));
     } catch (e) {
       console.error("Erro ao sincronizar:", e);
     }
