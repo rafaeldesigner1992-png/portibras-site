@@ -196,10 +196,10 @@ export function Comemoracao({ nome, valor, onFim }: { nome: string; valor?: numb
   );
 }
 
-export type VendaFaturada = { id: string; numero: string | null; cliente_nome: string; valor_total: number; data_emissao: string | null };
+export type VendaFaturada = { id: string; numero: string | null; cliente_nome: string; valor_total: number; data_emissao: string | null; situacao?: string };
 export type VendaFechada = { id: string; nome: string; empresa: string | null; valor: number; data: string };
 
-/** Faturado no mês corrente: vendas do Conta Azul com status FATURADO emitidas neste mês */
+/** Realizado do mês: vendas do Conta Azul emitidas neste mês (faturadas, aprovadas e parcelas de contrato), sem orçamentos/cancelados */
 export function useFaturadoDoMes(recarregarEm?: unknown) {
   const [lista, setLista] = useState<VendaFaturada[] | null>(null);
   useEffect(() => {
@@ -211,12 +211,13 @@ export function useFaturadoDoMes(recarregarEm?: unknown) {
       const acc: VendaFaturada[] = [];
       for (let de = 0; de < 5000; de += 1000) {
         const { data, error } = await supabase.from("ca_vendas").select("id, numero, cliente_nome, valor_total, status, data_emissao")
-          .ilike("status", "%FATURADO%").gte("data_emissao", inicio).lt("data_emissao", fim).order("data_emissao", { ascending: false }).range(de, de + 999);
+          .gte("data_emissao", inicio).lt("data_emissao", fim).order("data_emissao", { ascending: false }).range(de, de + 999);
         if (error) { if (vivo) setLista([]); return; }
         for (const v of (data ?? []) as (VendaFaturada & { status: string | null })[]) {
           const s = statusDe(v.status);
-          if (s.nome !== "FATURADO" || /CANCEL/.test(s.desc)) continue;
-          acc.push({ id: v.id, numero: v.numero, cliente_nome: v.cliente_nome, valor_total: Number(v.valor_total) || 0, data_emissao: v.data_emissao });
+          // conta toda venda do mês que não seja orçamento, cancelada, prevista ou recusada (faturadas, aprovadas e parcelas de contrato)
+          if (!s.nome || /ORCAMENTO|ORÇAMENTO|CANCEL|PREVIST|REJEIT|RECUS|PERDID|EXPIRAD/.test(`${s.nome} ${s.desc}`)) continue;
+          acc.push({ id: v.id, numero: v.numero, cliente_nome: v.cliente_nome, valor_total: Number(v.valor_total) || 0, data_emissao: v.data_emissao, situacao: [s.nome, s.desc].filter(Boolean).join(" · ") });
         }
         if (!data || data.length < 1000) break;
       }
@@ -242,7 +243,7 @@ export function ModalVendasMes({ aba, onAba, faturadas, vendidas, onFechar }: {
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
             <h3 className="text-base font-bold capitalize text-gray-900">Vendas de {mes}</h3>
-            <p className="text-xs text-gray-400">Faturado = emitido e faturado no Conta Azul · Vendido = cards fechados no CRM</p>
+            <p className="text-xs text-gray-400">Faturado = vendas do mês no Conta Azul · Vendido = cards fechados no CRM</p>
           </div>
           <button onClick={onFechar} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100" aria-label="Fechar">✕</button>
         </div>
@@ -259,7 +260,7 @@ export function ModalVendasMes({ aba, onAba, faturadas, vendidas, onFechar }: {
           {aba === "faturado" ? (faturadas.length ? faturadas.map(v => (
             <li key={v.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0"><p className="truncate font-medium text-gray-800">{v.cliente_nome || "—"}</p>
-                <p className="text-xs text-gray-400">Venda nº {v.numero ?? "—"} · {dia(v.data_emissao)}</p></div>
+                <p className="text-xs text-gray-400">Venda nº {v.numero ?? "—"} · {dia(v.data_emissao)}{v.situacao ? ` · ${v.situacao.toLowerCase()}` : ""}</p></div>
               <span className="shrink-0 font-bold tabular-nums text-emerald-600">{brl(v.valor_total)}</span>
             </li>)) : <li className="py-8 text-center text-sm text-gray-400">Nenhuma venda faturada neste mês ainda.</li>)
           : (vendidas.length ? vendidas.map(v => (
