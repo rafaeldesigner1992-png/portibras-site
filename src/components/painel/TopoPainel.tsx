@@ -90,7 +90,7 @@ export function TopoPainel() {
   return (
     <div className="topo-vidro relative z-40 flex h-10 flex-shrink-0 items-center gap-2 px-3 text-white md:gap-3 md:px-4">
       {/* Logo da empresa (reduzida para caber na faixa) */}
-      <span className="flex h-7 flex-shrink-0 items-center rounded-lg px-2 shadow-sm ring-1 ring-black/5" style={{ background: "#fff" }}>
+      <span className="topo-logo flex h-7 flex-shrink-0 items-center rounded-lg px-2">
         <img src="/logo-portibras.png" alt="PORTIBRAS" className="h-5 w-auto object-contain" />
       </span>
 

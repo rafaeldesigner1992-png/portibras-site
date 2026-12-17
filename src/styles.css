@@ -896,18 +896,19 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 @keyframes festa-sai { to { opacity: 0; transform: translate(-50%, -20px) scale(.95); } }
 @media (prefers-reduced-motion: reduce) { .confete { display: none; } }
 
-/* Faixa do topo do painel: cor de contraste escolhida + vidro cristalizado */
+/* Faixa do topo do painel: cor de contraste escolhida, lisa e nítida (sem vidro nem desfoque) */
 .topo-vidro {
-  background-image:
-    linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,0) 65%),
-    linear-gradient(115deg, color-mix(in srgb, var(--ac) 86%, transparent), color-mix(in srgb, var(--ac-2) 74%, transparent));
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  backdrop-filter: blur(18px) saturate(1.5);
-  border-bottom: 1px solid rgba(255,255,255,.35);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 20px -10px color-mix(in srgb, var(--ac) 70%, transparent);
+  background: linear-gradient(90deg, var(--ac), var(--ac-2));
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border-bottom: 0; box-shadow: none;
 }
+.topo-logo {
+  background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  filter: none !important; opacity: 1 !important; box-shadow: none !important;
+}
+.topo-logo img { filter: none !important; opacity: 1 !important; image-rendering: auto; }
 .topo-chip {
   display: inline-flex; align-items: center; gap: .3rem; flex-shrink: 0; white-space: nowrap;
   border-radius: 999px; padding: .15rem .65rem; font-size: 11px; font-weight: 600; color: #fff;
-  background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28);
+  background: rgba(255,255,255,.2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
