@@ -6,9 +6,10 @@ import {
   Building2, Plus, Search, Phone, Mail, MapPin, Users,
   ChevronRight, X, Check, Pencil, Trash2, AlertCircle,
   FileText, Wrench, ChevronDown, ChevronUp, History, Loader2,
-  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, GitMerge,
+  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, GitMerge, TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
 import { detectarDuplicados, ModalDuplicados, type InfoDuplicado, type ClienteDup } from "@/components/painel/DuplicadosClientes";
 
 export const Route = createFileRoute("/painel/clientes")({
@@ -385,14 +386,15 @@ function statusVenda(raw: string | null): string {
 
 // ── Painel lateral (detalhe do cliente) ───────────────────────────────────────
 
-function PainelDetalhe({ cliente, onClose, onEdit }: {
+function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
   cliente: Cliente;
   onClose: () => void;
   onEdit: () => void;
+  abaInicial?: "dados" | "crm" | "atendimentos" | "ltv";
 }) {
   const [propostas, setPropostas] = useState<PropostaResumida[]>([]);
   const [atendimentos, setAtendimentos] = useState<AtendimentoResumido[]>([]);
-  const [aba, setAba] = useState<"dados"|"crm"|"atendimentos">("dados");
+  const [aba, setAba] = useState<"dados"|"crm"|"atendimentos"|"ltv">(abaInicial ?? "dados");
   const [vendas, setVendas] = useState<VendaCA[]>([]);
   const [custos, setCustos] = useState<{ dia: string; valor: number; total_dia: number; n_clientes: number }[]>([]);
   const [criandoLead, setCriandoLead] = useState(false);
@@ -501,7 +503,7 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
 
       {/* Abas */}
       <div className="flex border-b border-gray-100">
-        {([["dados","Dados",FileText],["crm","CRM",ChevronRight],["atendimentos","Atendimentos",Wrench]] as const).map(([id, label, Icon]) => (
+        {([["dados","Dados",FileText],["crm","CRM",ChevronRight],["atendimentos","Atend.",Wrench],["ltv","LTV",TrendingUp]] as const).map(([id, label, Icon]) => (
           <button key={id} onClick={() => setAba(id)}
             className={cn("flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors",
               aba === id ? "border-b-2 border-[#1a6b2f] text-[#1a6b2f]" : "text-gray-500 hover:text-gray-700"
@@ -589,6 +591,11 @@ function PainelDetalhe({ cliente, onClose, onEdit }: {
               </div>
             ))}
           </div>
+        )}
+
+        {aba === "ltv" && (
+          <AbaLtv cliente={{ id: cliente.id, nome: cliente.nome, cnpj: cliente.cnpj, status: cliente.status, tipo_edificio: cliente.tipo_edificio, ca_cliente_id: (cliente as unknown as { ca_cliente_id?: string | null }).ca_cliente_id }}
+            vendas={vendas} custoDeslocamento={custos.reduce((t, c) => t + c.valor, 0)} />
         )}
 
         {aba === "atendimentos" && (
@@ -1018,6 +1025,8 @@ function ClientesPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [modalImportacao, setModalImportacao] = useState(false);
   const [resolvendo, setResolvendo] = useState<InfoDuplicado | null>(null);
+  const [visao, setVisao] = useState<"lista" | "ltv">("lista");
+  const [abaInicial, setAbaInicial] = useState<"dados" | "ltv">("dados");
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -1116,6 +1125,11 @@ function ClientesPage() {
             <p className="text-xs text-gray-500">{clientes.length} cliente{clientes.length !== 1 ? "s" : ""} cadastrado{clientes.length !== 1 ? "s" : ""}{gruposDup > 0 && <span className="font-semibold text-amber-700"> · {gruposDup} grupo{gruposDup !== 1 ? "s" : ""} de duplicados</span>}</p>
           </div>
           <div className="flex items-center gap-2">
+            <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+              {([["lista", "Clientes"], ["ltv", "LTV"]] as const).map(([k, rot]) => (
+                <button key={k} onClick={() => setVisao(k)} className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors", visao === k ? "bg-white text-[#1a6b2f] shadow-sm" : "text-gray-500 hover:text-gray-700")}>{rot}</button>
+              ))}
+            </div>
             <button
               onClick={() => setModalImportacao(true)}
               className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors sm:px-4"
@@ -1133,6 +1147,7 @@ function ClientesPage() {
           </div>
         </div>
 
+        {visao === "lista" && (<>
         {/* Filtros */}
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-white px-4 py-3 sm:flex-nowrap sm:gap-3 sm:px-6">
           <div className="relative w-full sm:max-w-sm sm:flex-1">
@@ -1166,6 +1181,8 @@ function ClientesPage() {
           </div>
         </div>
 
+        </>)}
+
         {/* Erro */}
         {erro && (
           <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-red-200 sm:mx-6 bg-red-50 px-3 py-2.5 text-sm text-red-700">
@@ -1175,7 +1192,11 @@ function ClientesPage() {
           </div>
         )}
 
-        {/* Lista */}
+        {visao === "ltv" ? (
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+            <RankingLtv clientes={clientes as never} onAbrir={(id) => { const c = clientes.find(x => x.id === id); if (c) { setAbaInicial("ltv"); setClienteSelecionado(c); } }} />
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           {carregando ? (
             <div className="flex items-center justify-center py-16 text-sm text-gray-400">Carregando...</div>
@@ -1195,17 +1216,20 @@ function ClientesPage() {
                   onDelete={() => excluir(c.id)}
                   duplicado={duplicados.get(c.id)}
                   onResolver={() => setResolvendo(duplicados.get(c.id)!)}
-                  onClick={() => setClienteSelecionado(clienteSelecionado?.id === c.id ? null : c)}
+                  onClick={() => { setAbaInicial("dados"); setClienteSelecionado(clienteSelecionado?.id === c.id ? null : c); }}
                 />
               ))}
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Painel detalhe */}
       {clienteSelecionado && (
         <PainelDetalhe
+          key={clienteSelecionado.id + abaInicial}
+          abaInicial={abaInicial}
           cliente={clienteSelecionado}
           onClose={() => setClienteSelecionado(null)}
           onEdit={() => abrirEditar(clienteSelecionado)}
