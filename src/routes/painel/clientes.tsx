@@ -1124,10 +1124,10 @@ function ClientesPage() {
             <h1 className="text-lg font-bold text-gray-900">Banco de Clientes</h1>
             <p className="text-xs text-gray-500">{clientes.length} cliente{clientes.length !== 1 ? "s" : ""} cadastrado{clientes.length !== 1 ? "s" : ""}{gruposDup > 0 && <span className="font-semibold text-amber-700"> · {gruposDup} grupo{gruposDup !== 1 ? "s" : ""} de duplicados</span>}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="flex w-full rounded-lg border border-gray-200 bg-gray-50 p-0.5 sm:w-auto">
               {([["lista", "Clientes"], ["ltv", "LTV"]] as const).map(([k, rot]) => (
-                <button key={k} onClick={() => setVisao(k)} className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors", visao === k ? "bg-white text-[#1a6b2f] shadow-sm" : "text-gray-500 hover:text-gray-700")}>{rot}</button>
+                <button key={k} onClick={() => setVisao(k)} className={cn("flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none", visao === k ? "bg-white text-[#1a6b2f] shadow-sm" : "text-gray-500 hover:text-gray-700")}>{rot}</button>
               ))}
             </div>
             <button

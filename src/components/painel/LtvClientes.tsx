@@ -64,7 +64,7 @@ function FormServico({ clienteId, inicial, onFechar, onSalvo }: {
     onSalvo();
   }
 
-  const campo = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#1a6b2f] focus:outline-none";
+  const campo = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-base sm:text-sm focus:border-[#1a6b2f] focus:outline-none";
   const rotulo = "mb-1 block text-xs font-medium text-gray-600";
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-4">
@@ -73,7 +73,7 @@ function FormServico({ clienteId, inicial, onFechar, onSalvo }: {
           <h3 className="font-bold text-gray-900">{inicial ? "Editar serviço anterior" : "Novo serviço anterior"}</h3>
           <button onClick={onFechar} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"><X className="h-4 w-4" /></button>
         </div>
-        <div className="space-y-3 px-5 py-4">
+        <div className="space-y-3 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="grid grid-cols-2 gap-3">
             <div><label className={rotulo}>Data do serviço *</label><input type="date" className={campo} value={f.data_servico} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setF({ ...f, data_servico: e.target.value })} /></div>
             <div><label className={rotulo}>Tipo</label>
