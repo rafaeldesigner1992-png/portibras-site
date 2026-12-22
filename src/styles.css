@@ -912,3 +912,8 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
   border-radius: 999px; padding: .15rem .65rem; font-size: 11px; font-weight: 600; color: #fff;
   background: rgba(255,255,255,.2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+
+/* Listas flutuantes (autocomplete) sempre opacas, em qualquer tema */
+.painel-solido { background: #ffffff; }
+.painel-dark .painel-solido { background: #17231c; border-color: rgba(255,255,255,.14); box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+.painel-dark .painel-solido button:hover { background: rgba(255,255,255,.08); }

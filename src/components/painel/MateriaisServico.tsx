@@ -158,7 +158,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onFechar()}>
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
             <h3 className="font-semibold text-gray-900">Materiais do serviço</h3>
@@ -167,7 +167,8 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
           <button onClick={onFechar} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        <div className="grid flex-1 gap-6 overflow-y-auto px-5 py-4 md:grid-cols-2">
+         <div className="space-y-5">
           {/* 1. Cliente */}
           <div>
             <div className="flex items-center justify-between">
@@ -195,7 +196,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input className="input-field pl-9" placeholder="Buscar cliente em aberto na Logística…" value={buscaCliente} onChange={(e) => setBuscaCliente(e.target.value)} />
                 </div>
-                <div className="mt-2 max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
+                <div className="painel-solido mt-2 max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
                   {pedidos === null && <p className="flex items-center gap-2 p-3 text-xs text-gray-400"><Loader2 className="h-3.5 w-3.5 animate-spin" />Carregando...</p>}
                   {pedidos !== null && filtrados.length === 0 && <p className="p-3 text-xs text-gray-400">Nenhum cliente em aberto encontrado. Use "Compra geral" ou cadastre o pedido na Logística.</p>}
                   {filtrados.map((p) => (
@@ -209,15 +210,15 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
             )}
           </div>
 
-          {/* 2. Adicionar material */}
+          {/* 2. Material, quantidade e fornecedor */}
           <div>
-            <label className="label-field">2. Adicionar material</label>
+            <label className="label-field">2. Material, quantidade e fornecedor</label>
             <div className="relative">
               <input ref={nomeRef} className="input-field" value={nome} placeholder="Buscar no catálogo ou digitar o material…"
                 onChange={(e) => { setNome(e.target.value); setCustoCat(0); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }} />
               {mostraSug && (
-                <div className="absolute left-0 right-0 z-20 mt-1 max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                <div className="painel-solido absolute left-0 right-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-lg border border-gray-200 shadow-xl">
                   {sugestoes.map((s) => (
                     <button key={s.nome} type="button" onClick={() => { setNome(s.nome); if (s.unidade) setUn(s.unidade); setCustoCat(s.custoCat); }}
                       className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-gray-50">
@@ -247,9 +248,11 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
             <p className="mt-1 text-[11px] text-gray-400">O fornecedor escolhido vale para o próximo material adicionado (opcional).</p>
           </div>
 
+         </div>
+         <div className="space-y-5 md:border-l md:border-gray-100 md:pl-6">
           {/* 3. Lista */}
           <div>
-            <label className="label-field">3. Materiais do serviço {itens.length > 0 && `(${itens.length})`}</label>
+            <label className="label-field">Materiais selecionados {itens.length > 0 && `(${itens.length})`}</label>
             {itens.length === 0 && <p className="rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-xs text-gray-400">Nenhum material ainda. Adicione acima, um por vez.</p>}
             <div className="space-y-2">
               {linhas.map(({ i, ref }) => (
@@ -296,6 +299,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
             <textarea className="input-field" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
           </div>
           {erro && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{erro}</p>}
+         </div>
         </div>
 
         <div className="flex justify-end gap-3 border-t border-gray-100 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
