@@ -930,3 +930,9 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 .painel-dark .logi-aba { color: rgba(255,255,255,.72); }
 .painel-dark .logi-aba:hover { color: #fff; background: rgba(255,255,255,.08); }
 .painel-dark .logi-aba-ativa, .painel-dark .logi-aba-ativa:hover { background: rgba(var(--ac-soft-rgb), .20); color: var(--ac-soft); box-shadow: inset 0 0 0 1px rgba(var(--ac-soft-rgb), .45); }
+
+/* Relógio do tempo médio de atendimento (cabeçalho da Logística) */
+.logi-relogio { color: #374151; background: rgba(15,23,42,.05); border: 1px solid rgba(15,23,42,.08); transition: background .15s; }
+.logi-relogio:hover { background: rgba(15,23,42,.09); }
+.painel-dark .logi-relogio { color: rgba(255,255,255,.9); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.10); }
+.painel-dark .logi-relogio:hover { background: rgba(255,255,255,.09); }

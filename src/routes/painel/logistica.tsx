@@ -1,3 +1,5 @@
+import { diasUteisEntre, hojeISO } from "@/lib/planoEntrega";
+import { GanttEntregas } from "@/components/painel/GanttEntregas";
 import { MateriaisServico } from "@/components/painel/MateriaisServico";
 import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
@@ -468,6 +470,8 @@ interface PedidoLogistico {
   ticket_contato_tel: string | null;
   ticket_sla_at: string | null;
   classificacao_op: "fornecimento" | "instalacao" | null;
+  prazo_entrega?: string | null;
+  data_sinal?: string | null;
 }
 
 interface ItemAquisicao {
@@ -1636,7 +1640,7 @@ function LogisticaPage() {
   useEffect(() => {
     if (aba === "pedidos") carregarPedidosLog();
     if (aba === "atendimentos") { carregarAtendimentos(); carregarPedidosFechados(); carregarSemanasFechadas(); }
-    if (aba === "gantt") carregarAtendimentos();
+    if (aba === "gantt") carregarPedidosLog();
     if (aba === "compras") { carregarAtendimentos().then((atends) => { carregarCompras(atends); carregarMatComprar(); }); }
     if (aba === "estoque") { carregarEstoque(); carregarSuprimentos(); }
     if (aba === "vistorias") carregarVistorias();
@@ -2867,9 +2871,8 @@ function LogisticaPage() {
           })}
           </div>
         </div>
+        <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>
       </div>
-
-      <PainelTempoAtendimento />
 
       {/* ═══════ ABA PEDIDOS (Kanban de Tratamento) ═══════ */}
       {aba === "pedidos" && (() => {
@@ -3154,7 +3157,12 @@ function LogisticaPage() {
                             <div className="flex items-center justify-between gap-1 mb-1.5">
                               <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[9px] font-semibold text-gray-500">{tipo}</span>
                               <SinalConversa sinal={sinalK} className="ml-auto" />
-                              <span className={cn("text-[9px] font-medium", dias > 7 ? "text-orange-500" : "text-gray-300")}>
+                              <span className="flex items-center gap-[3px]" title="Informações · Aquisição · Tarefas">
+                                {[[infoOk, "Informações"], [aquisOk, "Aquisição"], [tarefOk, "Tarefas"]].map(([ok, nm]) => (
+                                  <span key={nm as string} title={nm as string} className={cn("h-2 w-2 rounded-full transition-colors", ok ? "bg-blue-500" : "bg-gray-200")} />
+                                ))}
+                              </span>
+                              <span className={cn("text-[9px] font-medium tabular-nums", dias > 7 ? "text-orange-500" : "text-gray-400")}>
                                 {dias === 0 ? "hoje" : `${dias}d`}
                               </span>
                             </div>
@@ -3176,23 +3184,20 @@ function LogisticaPage() {
                               )}
                             </div>
 
-                            {/* Footer: bolinhas de preenchimento + avançar */}
-                            <div className="flex items-center justify-between mt-1 pt-2 border-t border-gray-50">
-                              {/* 3 bolinhas — azul = aba preenchida, cinza = falta preencher */}
-                              <div className="flex items-center gap-1">
-                                <div className={cn(
-                                  "h-2.5 w-2.5 rounded-full transition-colors",
-                                  infoOk ? "bg-blue-500" : "bg-gray-200"
-                                )} title="Informações" />
-                                <div className={cn(
-                                  "h-2.5 w-2.5 rounded-full transition-colors",
-                                  aquisOk ? "bg-blue-500" : "bg-gray-200"
-                                )} title="Aquisição" />
-                                <div className={cn(
-                                  "h-2.5 w-2.5 rounded-full transition-colors",
-                                  tarefOk ? "bg-blue-500" : "bg-gray-200"
-                                )} title="Tarefas" />
-                              </div>
+                            {/* Footer: prazo de entrega (dias úteis) + avançar */}
+                            {(() => {
+                              const prazo = p.etapa !== "concluido" ? p.prazo_entrega : null;
+                              const du = prazo ? diasUteisEntre(hojeISO(), prazo) : null;
+                              const cor = du === null ? "" : du < 0 ? "bg-red-100 text-red-700" : du <= 3 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700";
+                              return (
+                            <div className="mt-1 flex items-center justify-between gap-2 border-t border-gray-50 pt-2">
+                              {prazo && du !== null ? (
+                                <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums", cor)} title={`Prazo de entrega: ${prazo.split("-").reverse().join("/")} (dias úteis)`}>
+                                  <Clock className="h-3 w-3" />
+                                  {du < 0 ? `${-du} DU atrasado` : du === 0 ? "entrega hoje" : `${du} DU`}
+                                  <span className="font-medium opacity-70">· {prazo.split("-").reverse().slice(0, 2).join("/")}</span>
+                                </span>
+                              ) : <span className="text-[10px] text-gray-300">{p.etapa === "concluido" ? "" : "sem prazo"}</span>}
                               {prox && (
                                 <button
                                   onClick={e => { e.stopPropagation(); moverEtapa(p, prox); }}
@@ -3204,6 +3209,8 @@ function LogisticaPage() {
                                 </button>
                               )}
                             </div>
+                              );
+                            })()}
                           </div>
                         );
                       })}
@@ -6399,7 +6406,7 @@ function LogisticaPage() {
 
       {/* ═══════ ABA GANTT ═══════ */}
       {aba === "gantt" && (
-        <GanttView atendimentos={atendimentos} carregando={carregandoAtend} />
+        <GanttEntregas pedidos={pedidosLog} carregando={carregandoPedLog} onAbrir={(p) => { abrirPedido(p as PedidoLogistico); setAba("pedidos"); }} />
       )}
 
       {/* ═══════ ABA COMPRAS ═══════ */}

@@ -87,3 +87,13 @@ export function textoCliente(p: Plano) {
   };
 }
 export const horasFmt = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
+
+/** Dias úteis entre duas datas (positivo = no futuro). Não conta o dia de partida; conta o de chegada. */
+export function diasUteisEntre(de: string, ate: string): number {
+  const a = parseISO(de), b = parseISO(ate);
+  if (iso(a) === iso(b)) return 0;
+  const passo = a < b ? 1 : -1; let n = 0; const d = new Date(a);
+  for (let i = 0; i < 800 && iso(d) !== iso(b); i++) { d.setDate(d.getDate() + passo); if (ehDiaUtil(d)) n++; }
+  return passo * n;
+}
+export const hojeISO = () => iso(new Date());
