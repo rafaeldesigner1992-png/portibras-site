@@ -262,7 +262,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
             ) : pedido ? (
               <div className="flex items-start justify-between gap-3 rounded-xl border border-[#1a6b2f]/40 bg-[#1a6b2f]/5 px-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-gray-900">{nomePedido(pedido)}</p>
+                  <p className="break-words text-sm font-semibold leading-snug text-gray-900">{nomePedido(pedido)}</p>
                   <p className="text-xs text-gray-500">
                     {ETAPA[pedido.etapa] ?? pedido.etapa}{pedido.tipo_servico ? ` · ${pedido.tipo_servico}` : ""}{pedido.portas ? ` · ${pedido.portas} porta${pedido.portas !== 1 ? "s" : ""}` : ""}{pedido.valor_venda ? ` · venda ${brl(pedido.valor_venda)}` : ""}
                   </p>
@@ -281,7 +281,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                   {pedidos !== null && filtrados.length === 0 && <p className="p-3 text-xs text-gray-400">Nenhum cliente em aberto encontrado. Use "Compra geral" ou cadastre o pedido na Logística.</p>}
                   {filtrados.map((p) => (
                     <button key={p.id} type="button" onClick={() => setPedido(p)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-gray-50">
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">{nomePedido(p)}</span>
+                      <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-gray-800">{nomePedido(p)}</span>
                       <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">{ETAPA[p.etapa] ?? p.etapa}</span>
                     </button>
                   ))}
@@ -334,7 +334,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                   {sugestoes.map((s) => (
                     <button key={s.nome} type="button" onClick={() => { setNome(s.nome); if (s.unidade) setUn(s.unidade); setCustoCat(s.custoCat); }}
                       className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-gray-50">
-                      <span className="flex-1 truncate font-medium text-gray-800">{s.nome}</span>
+                      <span className="min-w-0 flex-1 break-words font-medium text-gray-800">{s.nome}</span>
                       {s.preco ? <span className="shrink-0 text-xs text-gray-500">{s.origem} {brl(s.preco)}</span> : null}
                     </button>
                   ))}
@@ -370,18 +370,18 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
               {linhas.map(({ i, ref }) => (
                 <div key={i.key} className="rounded-xl border border-gray-100 bg-gray-50/60 px-3 py-2.5">
                   <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-900">{i.vinculo ?? i.nome}</p>
-                      {i.vinculo && norm(i.vinculo) !== norm(i.nome) && <p className="truncate text-[11px] text-gray-400">no Conta Azul: {i.nome}</p>}
-                      <p className="text-xs text-gray-500">
-                        {i.fornecedor || "Fornecedor a definir"}
-                        {duplicados(i.nome) && <span className="ml-2 inline-flex items-center gap-1 text-amber-700"><AlertTriangle className="h-3 w-3" />já lançado neste cliente</span>}
-                      </p>
-                    </div>
-                    <input inputMode="decimal" className="input-field !w-16 !px-2 !py-1.5 text-center text-sm" value={i.quantidade}
-                      onChange={(e) => setItens((l) => l.map((x) => x.key === i.key ? { ...x, quantidade: e.target.value } : x))} />
-                    <span className="w-8 shrink-0 pt-2 text-xs text-gray-500">{i.unidade}</span>
-                    <button type="button" onClick={() => setItens((l) => l.filter((x) => x.key !== i.key))} className="shrink-0 p-1.5 text-gray-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                    <p className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-gray-900">{i.vinculo ?? i.nome}</p>
+                    <button type="button" onClick={() => setItens((l) => l.filter((x) => x.key !== i.key))} className="shrink-0 p-1 text-gray-400 hover:text-red-600" title="Remover"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                  {i.vinculo && norm(i.vinculo) !== norm(i.nome) && <p className="mt-0.5 break-words text-[11px] leading-snug text-gray-400">No Conta Azul: {i.nome}</p>}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500">
+                    <span className="flex items-center gap-1.5">Qtd.
+                      <input inputMode="decimal" className="input-field !w-20 !px-2 !py-1.5 text-center text-sm" value={i.quantidade}
+                        onChange={(e) => setItens((l) => l.map((x) => x.key === i.key ? { ...x, quantidade: e.target.value } : x))} />
+                      <span>{i.unidade}</span>
+                    </span>
+                    <span>{i.fornecedor || "Fornecedor a definir"}</span>
+                    {duplicados(i.nome) && <span className="inline-flex items-center gap-1 text-amber-700"><AlertTriangle className="h-3 w-3" />já lançado neste cliente</span>}
                   </div>
                   {(() => {
                     const aberto = vincAberto === i.key;
@@ -410,7 +410,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                                 const preco = h ? h.soma / h.n : sup && sup.custo_unitario > 0 ? sup.custo_unitario : null;
                                 return (
                                   <button key={n} type="button" onClick={() => vincular(i.key, n)} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-gray-50">
-                                    <span className="min-w-0 flex-1 truncate font-medium text-gray-800">{n}</span>
+                                    <span className="min-w-0 flex-1 break-words font-medium leading-snug text-gray-800">{n}</span>
                                     <span className="shrink-0 text-xs text-gray-500">{preco ? `${h ? "média" : "catálogo"} ${brl(preco)}` : "sem preço"}</span>
                                   </button>
                                 );
