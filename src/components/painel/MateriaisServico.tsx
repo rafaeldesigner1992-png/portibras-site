@@ -156,16 +156,6 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
     const k = norm(n); if (!k) return null;
     const h = hist.get(k);
     if (h) return { media: h.soma / h.n, n: h.n, min: h.min, max: h.max, ultimo: h.ultimo, tipo: "exato" };
-    const tk = tokens(n);
-    let melhor: { h: Hist; score: number } | null = null;
-    if (tk.size >= 2) {
-      hist.forEach((v, key) => {
-        const t2 = tokens(key); let inter = 0; tk.forEach((t) => { if (t2.has(t)) inter++; });
-        const score = inter / (tk.size + t2.size - inter);
-        if (false && score >= 0.6 && (!melhor || score > melhor.score || (score === melhor.score && v.n > melhor.h.n))) melhor = { h: v, score };
-      });
-    }
-    if (melhor) { const m = (melhor as { h: Hist }).h; return { media: m.soma / m.n, n: m.n, min: m.min, max: m.max, ultimo: m.ultimo, tipo: "parecido" }; }
     const s = suprimentos.find((x) => norm(x.nome) === k && x.custo_unitario > 0);
     if (s) return { media: s.custo_unitario, n: 0, min: s.custo_unitario, max: s.custo_unitario, ultimo: s.custo_unitario, tipo: "catalogo" };
     return null;
