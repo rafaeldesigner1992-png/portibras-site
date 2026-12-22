@@ -10,7 +10,16 @@ type Sup = { id: string; nome: string; categoria?: string; unidade?: string; cus
 type PedidoSel = {
   id: string; cliente_nome: string | null; cliente_empresa: string | null; tipo_servico: string | null;
   etapa: string; portas: number | null; valor_venda: number | null; custo_estimado: number | null; is_ticket: boolean | null;
+  cnpj?: string | null; ca_venda_id?: string | null;
 };
+type VendaCA = { id: string; numero: string | null; cliente_nome: string; cliente_documento: string | null; valor_total: number; status: string; data_emissao: string | null };
+type ItemCA = { nome: string; quantidade: number; unidade: string; valor_unitario: number | null; marcado: boolean };
+const soDig = (v: string | null | undefined) => String(v ?? "").replace(/\D/g, "");
+const fmtDoc = (d: string) => d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : d;
+const STATUS_FORA = /ORCAMENTO|ORÇAMENTO|CANCEL|PREVIST|REJEIT|RECUS|PERDID|EXPIRAD/i;
+function statusTxt(st: string): string {
+  try { const j = JSON.parse(st); return String(j?.nome ?? j?.NOME ?? j?.descricao ?? j?.DESCRICAO ?? st); } catch { return st; }
+}
 type Hist = { nome: string; soma: number; n: number; min: number; max: number; ultimo: number; data: string };
 type Ref = { media: number; n: number; min: number; max: number; ultimo: number; tipo: "exato" | "parecido" | "catalogo" };
 type Item = { key: string; nome: string; quantidade: string; unidade: string; fornecedor: string; custoCatalogo: number };
@@ -20,7 +29,8 @@ const ETAPA: Record<string, string> = {
 };
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const tokens = (s: string) => new Set(norm(s).split(" ").filter((t) => t.length > 1));
+const RUIDO = new Set(["dl", "troca", "instalacao", "fornecimento", "de", "da", "do", "e", "com", "para", "sobrepor"]);
+const tokens = (s: string) => new Set(norm(s).split(" ").filter((t) => t.length > 1 && !RUIDO.has(t)));
 const nomePedido = (p: PedidoSel) => p.cliente_empresa || p.cliente_nome || "Sem nome";
 
 export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo }: {
@@ -42,14 +52,71 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const nomeRef = useRef<HTMLInputElement>(null);
+  const [vendasCA, setVendasCA] = useState<VendaCA[] | null>(null);
+  const [vendaSel, setVendaSel] = useState<VendaCA | null>(null);
+  const [itensCA, setItensCA] = useState<ItemCA[] | null>(null);
+  const [carregandoCA, setCarregandoCA] = useState(false);
+  const [erroCA, setErroCA] = useState<string | null>(null);
+  const [cruzouPor, setCruzouPor] = useState<"cnpj" | "nome" | "">("");
+
+  // Vendas faturadas do Conta Azul do cliente escolhido: cruza pelo CNPJ (sem CNPJ, cai para o nome)
+  useEffect(() => {
+    setVendasCA(null); setVendaSel(null); setItensCA(null); setErroCA(null); setCruzouPor("");
+    if (!pedido) return;
+    (async () => {
+      const dig = soDig(pedido.cnpj);
+      const cols = "id,numero,cliente_nome,cliente_documento,valor_total,status,data_emissao";
+      let lista: VendaCA[] = []; let por: "cnpj" | "nome" | "" = "";
+      if (dig.length >= 11) {
+        const { data } = await supabase.from("ca_vendas").select(cols).in("cliente_documento", [dig, fmtDoc(dig)]).order("data_emissao", { ascending: false }).limit(60);
+        lista = (data ?? []) as VendaCA[]; por = "cnpj";
+        if (lista.length === 0) {
+          // documento gravado com outra máscara: confere por dígitos
+          const { data: d2 } = await supabase.from("ca_vendas").select(cols).ilike("cliente_documento", `%${dig.slice(0, 8)}%`).order("data_emissao", { ascending: false }).limit(200);
+          lista = ((d2 ?? []) as VendaCA[]).filter((v) => soDig(v.cliente_documento) === dig);
+        }
+      }
+      if (lista.length === 0) {
+        const nm = (pedido.cliente_empresa || pedido.cliente_nome || "").trim();
+        if (nm.length >= 4) {
+          const { data } = await supabase.from("ca_vendas").select(cols).ilike("cliente_nome", `%${nm.slice(0, 40).replace(/[%,]/g, " ")}%`).order("data_emissao", { ascending: false }).limit(60);
+          lista = ((data ?? []) as VendaCA[]).filter((v) => norm(v.cliente_nome) === norm(nm) || norm(v.cliente_nome).includes(norm(nm)));
+          por = "nome";
+        }
+      }
+      lista = lista.filter((v) => !STATUS_FORA.test(v.status || ""));
+      lista.sort((a, b) => (a.id === pedido.ca_venda_id ? -1 : b.id === pedido.ca_venda_id ? 1 : 0));
+      setVendasCA(lista); setCruzouPor(por);
+    })().catch(() => setVendasCA([]));
+  }, [pedido]);
+
+  async function puxarItens(v: VendaCA) {
+    setVendaSel(v); setItensCA(null); setErroCA(null); setCarregandoCA(true);
+    const { data, error } = await supabase.functions.invoke("detalhe-venda-conta-azul", { body: { venda_id: v.id } });
+    setCarregandoCA(false);
+    const lista = (data?.detalhe?.itens ?? []) as { nome: string; quantidade: number; unidade: string; valor_unitario: number | null }[];
+    if (error || !data?.ok) return setErroCA(`Não consegui puxar do Conta Azul: ${data?.error ?? error?.message ?? "erro"}. (A função detalhe-venda-conta-azul precisa estar publicada.)`);
+    if (lista.length === 0) return setErroCA("Essa venda não trouxe itens do Conta Azul.");
+    setItensCA(lista.map((i) => ({ nome: String(i.nome), quantidade: Number(i.quantidade) || 1, unidade: i.unidade || "un", valor_unitario: i.valor_unitario, marcado: true })));
+  }
+
+  function importarCA() {
+    const sel = (itensCA ?? []).filter((i) => i.marcado);
+    setItens((l) => [...l, ...sel.map((i) => ({ key: crypto.randomUUID(), nome: i.nome, quantidade: String(i.quantidade).replace(".", ","), unidade: i.unidade, fornecedor: "", custoCatalogo: suprimentos.find((x) => norm(x.nome) === norm(i.nome))?.custo_unitario ?? 0 }))]);
+    setItensCA(null); setVendaSel(null);
+  }
 
   // Clientes em aberto na Logística (ainda a executar)
   useEffect(() => {
-    supabase.from("logistica_pedidos")
-      .select("id,cliente_nome,cliente_empresa,tipo_servico,etapa,portas,valor_venda,custo_estimado,is_ticket")
-      .not("etapa", "in", "(cancelado,concluido)")
-      .order("criado_em", { ascending: false })
-      .then(({ data }) => setPedidos(((data ?? []) as PedidoSel[]).filter((p) => !p.is_ticket)));
+    const q = (cols: string) => supabase.from("logistica_pedidos").select(cols)
+      .not("etapa", "in", "(cancelado,concluido)").order("criado_em", { ascending: false });
+    const base = "id,cliente_nome,cliente_empresa,tipo_servico,etapa,portas,valor_venda,custo_estimado,is_ticket";
+    (async () => {
+      let r = await q(base + ",cnpj,ca_venda_id");
+      if (r.error) r = await q(base + ",cnpj");
+      if (r.error) r = await q(base);
+      setPedidos(((r.data ?? []) as unknown as PedidoSel[]).filter((p) => !p.is_ticket));
+    })();
   }, []);
 
   // Histórico de compras reais (itens já pedidos ou recebidos, com preço)
@@ -209,6 +276,55 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
               </div>
             )}
           </div>
+
+          {/* Conta Azul: puxa itens da venda faturada do cliente */}
+          {pedido && !geral && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3">
+              <p className="text-xs font-semibold text-sky-800">Puxar do Conta Azul (venda faturada)</p>
+              {vendasCA === null && <p className="mt-1 flex items-center gap-2 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" />Buscando vendas…</p>}
+              {vendasCA !== null && vendasCA.length === 0 && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Nenhuma venda faturada encontrada{soDig(pedido.cnpj).length >= 11 ? ` para o CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : " (este pedido está sem CNPJ, busquei pelo nome)"}.
+                </p>
+              )}
+              {vendasCA !== null && vendasCA.length > 0 && !itensCA && (
+                <>
+                  <p className="mt-0.5 text-[11px] text-gray-500">Cruzado por {cruzouPor === "cnpj" ? `CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : "nome do cliente (sem CNPJ no pedido)"}. Escolha a venda:</p>
+                  <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+                    {vendasCA.map((v) => (
+                      <button key={v.id} type="button" onClick={() => puxarItens(v)} disabled={carregandoCA}
+                        className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs hover:border-sky-400", vendaSel?.id === v.id ? "border-sky-500 bg-white" : "border-gray-200")}>
+                        <span className="font-semibold text-gray-800">Venda {v.numero ?? "—"}</span>
+                        <span className="text-gray-500">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : ""}</span>
+                        {v.id === pedido.ca_venda_id && <span className="rounded bg-emerald-100 px-1.5 text-[10px] font-medium text-emerald-700">deste pedido</span>}
+                        <span className="ml-auto tabular-nums text-gray-700">{brl(Number(v.valor_total) || 0)}</span>
+                        {carregandoCA && vendaSel?.id === v.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {erroCA && <p className="mt-2 rounded bg-red-50 px-2 py-1.5 text-xs text-red-700">{erroCA}</p>}
+              {itensCA && vendaSel && (
+                <div className="mt-2">
+                  <p className="text-[11px] text-gray-500">Itens da venda {vendaSel.numero}. Desmarque o que não é material (mão de obra, por exemplo).</p>
+                  <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto">
+                    {itensCA.map((i, idx) => (
+                      <label key={idx} className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs">
+                        <input type="checkbox" checked={i.marcado} onChange={() => setItensCA((l) => l!.map((x, k) => k === idx ? { ...x, marcado: !x.marcado } : x))} />
+                        <span className="min-w-0 flex-1 truncate text-gray-800">{i.nome}</span>
+                        <span className="shrink-0 text-gray-500">{i.quantidade} {i.unidade}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={importarCA} disabled={!itensCA.some((i) => i.marcado)} className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Adicionar {itensCA.filter((i) => i.marcado).length} ao serviço</button>
+                    <button type="button" onClick={() => { setItensCA(null); setVendaSel(null); }} className="px-2 text-xs text-gray-500 hover:text-gray-800">Voltar</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 2. Material, quantidade e fornecedor */}
           <div>
