@@ -1,3 +1,4 @@
+import { MateriaisServico } from "@/components/painel/MateriaisServico";
 import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
 import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
@@ -6927,7 +6928,15 @@ function LogisticaPage() {
               )}
 
               {/* Modal Nova/Editar Material */}
-              {modalMatC && (() => {
+              {modalMatC && !matCEditando && (
+                <MateriaisServico
+                  suprimentos={suprimentos}
+                  fornecedores={FORNECEDORES}
+                  onFechar={() => setModalMatC(false)}
+                  onSalvo={() => { setModalMatC(false); carregarMatComprar(); }}
+                />
+              )}
+              {modalMatC && matCEditando && (() => {
                 const supFiltradosC = suprimentos.filter(s =>
                   !formMatC.descricao || s.nome.toLowerCase().includes(formMatC.descricao.toLowerCase())
                 );
