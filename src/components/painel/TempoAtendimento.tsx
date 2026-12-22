@@ -91,10 +91,10 @@ export function PainelTempoAtendimento({ abertoInicial = false }: { abertoInicia
     ["Inviabilidade", `${resumo.pctInviavel.toFixed(1).replace(".", ",")}%`, "portas sem condição de reparo"],
   ];
   return (
-    <div className="mb-6 rounded-xl border border-gray-200 bg-white shadow-sm">
-      <button onClick={() => setAberto(a => !a)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
-        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-          <span className="rounded-lg bg-violet-50 p-1.5 text-violet-600"><Timer className="h-4 w-4" /></span>
+    <div className="mb-3 rounded-xl border border-gray-200 bg-white">
+      <button onClick={() => setAberto(a => !a)} className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left">
+        <span className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+          <span className="text-violet-600"><Timer className="h-3.5 w-3.5" /></span>
           Tempo médio de atendimento
           {!carregando && resumo.n > 0 && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700">{fmtMin(resumo.media)}</span>}
         </span>

@@ -2832,19 +2832,12 @@ function LogisticaPage() {
   const corEntrega = corDaEntrega(entrega?.pctEnt ?? 0);
 
   return (
-    <div className="p-8">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Logística</h1>
-        <p className="mt-1 text-sm text-gray-500">Estoque, suprimentos e agenda técnica</p>
-      </div>
-
-      <PainelTempoAtendimento />
-
-      {/* Abas */}
-      {/* ── Navegação por abas ── */}
-      <div className="mb-6">
-        <div className="flex flex-wrap gap-1 border-b border-gray-200 pb-px md:flex-nowrap md:overflow-x-auto scrollbar-none">
+    <div className="p-3 sm:p-5 md:p-6">
+      {/* Cabeçalho compacto: título + abas em botões */}
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <h1 className="text-xl font-bold text-gray-900">Logística</h1>
+        <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 scrollbar-none">
+          <div className="inline-flex gap-1.5 rounded-full border border-gray-200 bg-gray-100/70 p-1">
           {([
             { key: "pedidos",      label: "Pedidos",      icon: FileCheck },
             { key: "compras",      label: "Compras",      icon: ShoppingBag },
@@ -2855,45 +2848,28 @@ function LogisticaPage() {
             { key: "tecnico",      label: "Área Técnica", icon: Wrench },
           ] as const).map(({ key, label, icon: Icon }) => {
             const ativo = aba === key;
-            const badges: { count: number; cor: string; title?: string }[] = [];
-            if (key === "pedidos") {
-              const tratamento = pedidosLog.filter(p => p.etapa === "tratamento").length;
-              if (tratamento > 0) badges.push({ count: tratamento, cor: "bg-orange-500", title: "Em tratamento" });
-            }
-            if (key === "compras") {
-              // badge de itens pendentes de compra (buscado via pedidosLog indiretamente — simplificado)
-            }
-            if (key === "estoque" && abaixoMinimo.length > 0) badges.push({ count: abaixoMinimo.length, cor: "bg-orange-500" });
-
-            if (key === "atendimentos") {
-              const ativos = atendimentos.filter(a => a.status === "Programado" || a.status === "Em andamento").length;
-              if (ativos > 0) badges.push({ count: ativos, cor: "bg-emerald-500" });
-            }
-            if (key === "tecnico" && ticketsAbertos.length > 0) badges.push({ count: ticketsAbertos.length, cor: "bg-blue-500" });
+            let badge = 0; let badgeCor = "bg-orange-500";
+            if (key === "pedidos") badge = pedidosLog.filter(p => p.etapa === "tratamento").length;
+            if (key === "estoque") badge = abaixoMinimo.length;
+            if (key === "atendimentos") { badge = atendimentos.filter(a => a.status === "Programado" || a.status === "Em andamento").length; badgeCor = "bg-emerald-500"; }
+            if (key === "tecnico") { badge = ticketsAbertos.length; badgeCor = "bg-blue-500"; }
             return (
               <button key={key} onClick={() => setAba(key)}
                 className={cn(
-                  "relative flex flex-shrink-0 flex-col items-center gap-1 px-4 py-2.5 border-b-2 -mb-px transition-all duration-150",
-                  ativo
-                    ? "border-[#1a6b2f] text-[#1a6b2f]"
-                    : "border-transparent text-gray-400 hover:text-gray-700 hover:border-gray-300"
+                  "flex flex-shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150",
+                  ativo ? "bg-white text-[#1a6b2f] shadow-sm ring-1 ring-black/5" : "text-gray-500 hover:bg-white/60 hover:text-gray-800"
                 )}>
-                <div className="relative">
-                  <Icon className={cn("h-4 w-4", ativo ? "text-[#1a6b2f]" : "text-gray-400")} />
-                  {badges.length > 0 && (
-                    <span className={cn("absolute -top-1.5 -right-2 min-w-[16px] h-4 flex items-center justify-center rounded-full px-1 text-[9px] font-bold text-white leading-none", badges[0].cor)}>
-                      {badges.reduce((s, b) => s + b.count, 0)}
-                    </span>
-                  )}
-                </div>
-                <span className={cn("text-[11px] font-medium whitespace-nowrap", ativo ? "text-[#1a6b2f]" : "text-gray-400")}>
-                  {label}
-                </span>
+                <Icon className="h-3.5 w-3.5" />
+                <span className="whitespace-nowrap">{label}</span>
+                {badge > 0 && <span className={cn("flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white", badgeCor)}>{badge}</span>}
               </button>
             );
           })}
+          </div>
         </div>
       </div>
+
+      <PainelTempoAtendimento />
 
       {/* ═══════ ABA PEDIDOS (Kanban de Tratamento) ═══════ */}
       {aba === "pedidos" && (() => {
@@ -2921,24 +2897,19 @@ function LogisticaPage() {
 
         return (
           <>
-            {/* ── KPIs ── */}
-            <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-4 md:mb-6">
+            {/* ── Indicadores discretos + alternância Kanban/Lista ── */}
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
               {[
-                { label: "Pedidos ativos", curto: "Ativos", value: totalAtivos,              fmt: (v: number) => String(v),                             cor: "text-gray-900" },
-                { label: "Volume em aberto", curto: "Em aberto", value: totalValor,               fmt: (v: number) => ehCelular ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 }) : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), cor: "text-[#1a6b2f]" },
-                { label: "Em execução", curto: "Execução", value: emExec,                   fmt: (v: number) => String(v),                             cor: "text-violet-700" },
+                { label: "Ativos", value: totalAtivos, fmt: (v: number) => String(v), cor: "text-gray-900" },
+                { label: "Em aberto", value: totalValor, fmt: (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", ...(ehCelular ? { notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 } : {}) }), cor: "text-[#1a6b2f]" },
+                { label: "Em execução", value: emExec, fmt: (v: number) => String(v), cor: "text-violet-700" },
               ].map(kpi => (
-                <div key={kpi.label} className="min-w-0 rounded-2xl border border-gray-100 bg-white px-3 py-3 shadow-sm sm:px-5 sm:py-4">
-                  <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-gray-400 sm:text-[10px] sm:tracking-widest"><span className="sm:hidden">{kpi.curto}</span><span className="hidden sm:inline">{kpi.label}</span></p>
-                  <p className={cn("mt-1 text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl", kpi.cor)}>
-                    {carregandoPedLog ? <span className="inline-block h-6 w-20 animate-pulse rounded bg-gray-100" /> : kpi.fmt(kpi.value)}
-                  </p>
-                </div>
+                <span key={kpi.label} className="flex items-baseline gap-1.5 text-gray-400">
+                  {kpi.label}
+                  <b className={cn("text-sm font-bold tabular-nums", kpi.cor)}>{carregandoPedLog ? "…" : kpi.fmt(kpi.value)}</b>
+                </span>
               ))}
-            </div>
-
-            {/* ── Toggle Kanban / Lista ── */}
-            <div className="mb-4 hidden items-center justify-end md:flex">
+              <div className="ml-auto hidden md:block">
               <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 gap-0.5">
                 <button
                   onClick={() => setViewPedidos("kanban")}
@@ -2968,6 +2939,7 @@ function LogisticaPage() {
                   </svg>
                   Lista
                 </button>
+              </div>
               </div>
             </div>
 
@@ -4549,22 +4521,21 @@ function LogisticaPage() {
             ];
 
             return (
-              <div className="mb-6 grid grid-cols-3 gap-4">
+              <div className="mb-3 grid grid-cols-3 gap-2 sm:gap-3">
                 {kpis.map(kpi => {
                   const aberto = kpiAtendExp === kpi.key;
                   return (
-                    <div key={kpi.key} className={cn("rounded-2xl border shadow-sm overflow-hidden", kpi.border, kpi.bg)}>
+                    <div key={kpi.key} className={cn("rounded-xl border overflow-hidden", kpi.border, kpi.bg)}>
                       {/* Cabeçalho clicável */}
                       <button
                         onClick={() => setKpiAtendExp(aberto ? null : kpi.key)}
-                        className="w-full px-5 py-4 flex items-start justify-between gap-2 text-left"
+                        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left"
                       >
                         <div className="flex-1 min-w-0">
-                          <p className={cn("text-[10px] font-semibold uppercase tracking-widest", kpi.labelCor)}>{kpi.label}</p>
-                          <p className={cn("mt-1.5 text-2xl font-bold tabular-nums", kpi.valueCor)}>
-                            {carregandoAtend ? <span className="inline-block h-6 w-20 animate-pulse rounded bg-gray-100" /> : kpi.value}
+                          <p className={cn("truncate text-[10px] font-semibold uppercase tracking-wider", kpi.labelCor)}>{kpi.label}</p>
+                          <p className={cn("text-lg font-bold leading-tight tabular-nums", kpi.valueCor)} title={kpi.sub}>
+                            {carregandoAtend ? <span className="inline-block h-5 w-12 animate-pulse rounded bg-gray-100" /> : kpi.value}
                           </p>
-                          <p className={cn("mt-0.5 text-[10px]", kpi.subCor)}>{kpi.sub}</p>
                         </div>
                         {kpi.value > 0 && (
                           <svg className={cn("h-4 w-4 mt-1 shrink-0 transition-transform duration-200", kpi.arrowCor, aberto && "rotate-180")} fill="none" viewBox="0 0 16 16">
