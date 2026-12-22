@@ -55,11 +55,12 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
   const [vendaSel, setVendaSel] = useState<VendaCA | null>(null);
     const [carregandoCA, setCarregandoCA] = useState(false);
   const [erroCA, setErroCA] = useState<string | null>(null);
+  const [trocandoVenda, setTrocandoVenda] = useState(false);
   const [cruzouPor, setCruzouPor] = useState<"cnpj" | "nome" | "">("");
 
   // Vendas faturadas do Conta Azul do cliente escolhido: cruza pelo CNPJ (sem CNPJ, cai para o nome)
   useEffect(() => {
-    setVendasCA(null); setVendaSel(null); setErroCA(null); setCruzouPor(""); setItens((l) => l.filter((x) => !x.origemCA));
+    setVendasCA(null); setVendaSel(null); setTrocandoVenda(false); setErroCA(null); setCruzouPor(""); setItens((l) => l.filter((x) => !x.origemCA));
     if (!pedido) return;
     (async () => {
       const dig = soDig(pedido.cnpj);
@@ -90,7 +91,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
 
   // Puxa os itens da venda e já coloca na lista (troca o que veio de outra venda, mantém o que foi digitado à mão)
   async function puxarItens(v: VendaCA) {
-    setVendaSel(v); setErroCA(null); setCarregandoCA(true);
+    setVendaSel(v); setErroCA(null); setCarregandoCA(true); setTrocandoVenda(false);
     const { data, error } = await supabase.functions.invoke("detalhe-venda-conta-azul", { body: { venda_id: v.id } });
     setCarregandoCA(false);
     const lista = (data?.detalhe?.itens ?? []) as { nome: string; quantidade: number; unidade: string; valor_unitario: number | null }[];
@@ -239,16 +240,25 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onFechar()}>
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-gray-100 px-5 py-4">
+          <div className="min-w-0">
             <h3 className="font-semibold text-gray-900">Materiais do serviço</h3>
             <p className="text-xs text-gray-500">Escolha o cliente e vá adicionando o que foi contratado.</p>
           </div>
-          <button onClick={onFechar} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
+          <div className="ml-auto flex items-center gap-4 sm:ml-0 sm:flex-1">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-1.5" title="Média das compras já feitas, só dos itens vinculados">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Custo médio estimado</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-emerald-800">{brl(total)}
+                {pctVenda !== null && <span className="ml-2 text-[11px] font-medium text-emerald-700/80">{pctVenda.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% da venda</span>}
+              </p>
+              {itens.length > 0 && <p className="text-[10px] text-emerald-700/80">{comRef.length} de {itens.length} itens com preço{comRef.length < itens.length ? " · vincule os demais" : ""}</p>}
+            </div>
+          </div>
+          <button onClick={onFechar} className="ml-auto text-gray-400 hover:text-gray-700 sm:ml-0"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="grid flex-1 gap-6 overflow-y-auto px-5 py-4 md:grid-cols-2">
-         <div className="space-y-5">
+        <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto px-5 py-4 md:grid-cols-2 md:grid-rows-1 md:overflow-hidden">
+         <div className="space-y-5 md:min-h-0">
           {/* 1. Cliente */}
           <div>
             <div className="flex items-center justify-between">
@@ -300,10 +310,21 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                   Nenhuma venda faturada encontrada{soDig(pedido.cnpj).length >= 11 ? ` para o CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : " (este pedido está sem CNPJ, busquei pelo nome)"}.
                 </p>
               )}
-              {vendasCA !== null && vendasCA.length > 0 && (
+              {vendasCA !== null && vendasCA.length > 0 && vendaSel && !trocandoVenda && (
+                <div className="mt-1.5 flex items-start gap-2">
+                  <div className="min-w-0 flex-1 text-xs">
+                    <p className="font-semibold text-gray-900">Venda {vendaSel.numero ?? "—"} <span className="font-normal text-gray-500">· {vendaSel.data_emissao ? new Date(vendaSel.data_emissao).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : ""} · {brl(Number(vendaSel.valor_total) || 0)}</span></p>
+                    <p className="text-[11px] text-gray-500">
+                      {carregandoCA ? "Puxando itens…" : `${itens.filter((x) => x.origemCA).length} itens na lista`} · cruzada por {cruzouPor === "cnpj" ? "CNPJ" : "nome do cliente (pedido sem CNPJ)"}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setTrocandoVenda(true)} className="shrink-0 text-xs font-medium text-sky-700 hover:underline">Alterar</button>
+                </div>
+              )}
+              {vendasCA !== null && vendasCA.length > 0 && (!vendaSel || trocandoVenda) && (
                 <>
-                  <p className="mt-0.5 text-[11px] text-gray-500">Cruzado por {cruzouPor === "cnpj" ? `CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : "nome do cliente (sem CNPJ no pedido)"}.{vendasCA.length > 1 ? " Puxei a mais recente; clique em outra para trocar." : ""}</p>
-                  <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+                  <p className="mt-0.5 text-[11px] text-gray-500">Escolha a venda. Cruzado por {cruzouPor === "cnpj" ? `CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : "nome do cliente (sem CNPJ no pedido)"}.</p>
+                  <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
                     {vendasCA.map((v) => (
                       <button key={v.id} type="button" onClick={() => puxarItens(v)} disabled={carregandoCA}
                         className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs hover:border-sky-400", vendaSel?.id === v.id ? "border-sky-500 bg-white" : "border-gray-200")}>
@@ -311,11 +332,11 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                         <span className="text-gray-500">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : ""}</span>
                         {v.id === pedido.ca_venda_id && <span className="rounded bg-emerald-100 px-1.5 text-[10px] font-medium text-emerald-700">deste pedido</span>}
                         <span className="ml-auto tabular-nums text-gray-700">{brl(Number(v.valor_total) || 0)}</span>
-                        {carregandoCA && vendaSel?.id === v.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : vendaSel?.id === v.id && itens.some((x) => x.origemCA) ? <span className="text-emerald-600">✓ puxada</span> : null}
+                        {carregandoCA && vendaSel?.id === v.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       </button>
                     ))}
                   </div>
-                  {vendaSel && itens.some((x) => x.origemCA) && <p className="mt-2 text-[11px] text-sky-800">{itens.filter((x) => x.origemCA).length} itens da venda {vendaSel.numero} já estão na lista ao lado. Remova o que não for material.</p>}
+                  {trocandoVenda && <button type="button" onClick={() => setTrocandoVenda(false)} className="mt-2 text-xs text-gray-500 hover:text-gray-800">Cancelar</button>}
                 </>
               )}
               {erroCA && <p className="mt-2 rounded bg-red-50 px-2 py-1.5 text-xs text-red-700">{erroCA}</p>}
@@ -361,7 +382,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
           </div>
 
          </div>
-         <div className="space-y-5 md:border-l md:border-gray-100 md:pl-6">
+         <div className="space-y-5 md:min-h-0 md:overflow-y-auto md:border-l md:border-gray-100 md:pl-6 md:pr-1">
           {/* 3. Lista */}
           <div>
             <label className="label-field">Materiais selecionados {itens.length > 0 && `(${itens.length})`}</label>
@@ -432,18 +453,6 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
               ))}
             </div>
           </div>
-
-          {itens.length > 0 && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Custo médio estimado dos materiais</p>
-              <p className="mt-0.5 text-xl font-bold tabular-nums text-emerald-800">{brl(total)}</p>
-              <p className="text-xs text-emerald-700/80">
-                {comRef.length} de {itens.length} item(ns) com preço de referência, calculado sobre as compras já feitas.
-                {comRef.length < itens.length && " Itens sem vínculo ou sem histórico não entram na soma. Vincule cada item ao material do sistema para o cálculo ficar exato."}
-              </p>
-              {pctVenda !== null && <p className="mt-1 text-xs text-emerald-700/80">Equivale a cerca de {pctVenda.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% do valor da venda ({brl(pedido!.valor_venda!)}).</p>}
-            </div>
-          )}
 
           <div>
             <label className="label-field">Observações (opcional, vale para todos os itens)</label>
