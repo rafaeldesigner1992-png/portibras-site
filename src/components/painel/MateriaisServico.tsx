@@ -13,7 +13,6 @@ type PedidoSel = {
   cnpj?: string | null; ca_venda_id?: string | null;
 };
 type VendaCA = { id: string; numero: string | null; cliente_nome: string; cliente_documento: string | null; valor_total: number; status: string; data_emissao: string | null };
-type ItemCA = { nome: string; quantidade: number; unidade: string; valor_unitario: number | null; marcado: boolean };
 const soDig = (v: string | null | undefined) => String(v ?? "").replace(/\D/g, "");
 const fmtDoc = (d: string) => d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : d;
 const STATUS_FORA = /ORCAMENTO|ORÇAMENTO|CANCEL|PREVIST|REJEIT|RECUS|PERDID|EXPIRAD/i;
@@ -22,7 +21,7 @@ function statusTxt(st: string): string {
 }
 type Hist = { nome: string; soma: number; n: number; min: number; max: number; ultimo: number; data: string };
 type Ref = { media: number; n: number; min: number; max: number; ultimo: number; tipo: "exato" | "parecido" | "catalogo" };
-type Item = { key: string; nome: string; quantidade: string; unidade: string; fornecedor: string; custoCatalogo: number };
+type Item = { key: string; nome: string; quantidade: string; unidade: string; fornecedor: string; custoCatalogo: number; origemCA?: string };
 
 const ETAPA: Record<string, string> = {
   tratamento: "Tratamento", aguard_material: "Aguard. material", aguard_cobranca: "Aguard. cobrança", em_execucao: "Em execução",
@@ -54,14 +53,13 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
   const nomeRef = useRef<HTMLInputElement>(null);
   const [vendasCA, setVendasCA] = useState<VendaCA[] | null>(null);
   const [vendaSel, setVendaSel] = useState<VendaCA | null>(null);
-  const [itensCA, setItensCA] = useState<ItemCA[] | null>(null);
-  const [carregandoCA, setCarregandoCA] = useState(false);
+    const [carregandoCA, setCarregandoCA] = useState(false);
   const [erroCA, setErroCA] = useState<string | null>(null);
   const [cruzouPor, setCruzouPor] = useState<"cnpj" | "nome" | "">("");
 
   // Vendas faturadas do Conta Azul do cliente escolhido: cruza pelo CNPJ (sem CNPJ, cai para o nome)
   useEffect(() => {
-    setVendasCA(null); setVendaSel(null); setItensCA(null); setErroCA(null); setCruzouPor("");
+    setVendasCA(null); setVendaSel(null); setErroCA(null); setCruzouPor(""); setItens((l) => l.filter((x) => !x.origemCA));
     if (!pedido) return;
     (async () => {
       const dig = soDig(pedido.cnpj);
@@ -90,21 +88,26 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
     })().catch(() => setVendasCA([]));
   }, [pedido]);
 
+  // Puxa os itens da venda e já coloca na lista (troca o que veio de outra venda, mantém o que foi digitado à mão)
   async function puxarItens(v: VendaCA) {
-    setVendaSel(v); setItensCA(null); setErroCA(null); setCarregandoCA(true);
+    setVendaSel(v); setErroCA(null); setCarregandoCA(true);
     const { data, error } = await supabase.functions.invoke("detalhe-venda-conta-azul", { body: { venda_id: v.id } });
     setCarregandoCA(false);
     const lista = (data?.detalhe?.itens ?? []) as { nome: string; quantidade: number; unidade: string; valor_unitario: number | null }[];
     if (error || !data?.ok) return setErroCA(`Não consegui puxar do Conta Azul: ${data?.error ?? error?.message ?? "erro"}. (A função detalhe-venda-conta-azul precisa estar publicada.)`);
     if (lista.length === 0) return setErroCA("Essa venda não trouxe itens do Conta Azul.");
-    setItensCA(lista.map((i) => ({ nome: String(i.nome), quantidade: Number(i.quantidade) || 1, unidade: i.unidade || "un", valor_unitario: i.valor_unitario, marcado: true })));
+    setItens((l) => [
+      ...l.filter((x) => !x.origemCA),
+      ...lista.map((i) => ({ key: crypto.randomUUID(), nome: String(i.nome), quantidade: String(Number(i.quantidade) || 1).replace(".", ","), unidade: i.unidade || "un", fornecedor: "", origemCA: v.numero ?? v.id,
+        custoCatalogo: suprimentos.find((x) => norm(x.nome) === norm(String(i.nome)))?.custo_unitario ?? 0 })),
+    ]);
   }
 
-  function importarCA() {
-    const sel = (itensCA ?? []).filter((i) => i.marcado);
-    setItens((l) => [...l, ...sel.map((i) => ({ key: crypto.randomUUID(), nome: i.nome, quantidade: String(i.quantidade).replace(".", ","), unidade: i.unidade, fornecedor: "", custoCatalogo: suprimentos.find((x) => norm(x.nome) === norm(i.nome))?.custo_unitario ?? 0 }))]);
-    setItensCA(null); setVendaSel(null);
-  }
+  // Ao escolher o cliente: se achou a venda faturada, já puxa (a do pedido, senão a mais recente)
+  useEffect(() => {
+    if (vendasCA && vendasCA.length > 0 && !vendaSel) puxarItens(vendasCA[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vendasCA]);
 
   // Clientes em aberto na Logística (ainda a executar)
   useEffect(() => {
@@ -280,16 +283,16 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
           {/* Conta Azul: puxa itens da venda faturada do cliente */}
           {pedido && !geral && (
             <div className="rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3">
-              <p className="text-xs font-semibold text-sky-800">Puxar do Conta Azul (venda faturada)</p>
+              <p className="text-xs font-semibold text-sky-800">Conta Azul: venda faturada</p>
               {vendasCA === null && <p className="mt-1 flex items-center gap-2 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" />Buscando vendas…</p>}
               {vendasCA !== null && vendasCA.length === 0 && (
                 <p className="mt-1 text-xs text-gray-500">
                   Nenhuma venda faturada encontrada{soDig(pedido.cnpj).length >= 11 ? ` para o CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : " (este pedido está sem CNPJ, busquei pelo nome)"}.
                 </p>
               )}
-              {vendasCA !== null && vendasCA.length > 0 && !itensCA && (
+              {vendasCA !== null && vendasCA.length > 0 && (
                 <>
-                  <p className="mt-0.5 text-[11px] text-gray-500">Cruzado por {cruzouPor === "cnpj" ? `CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : "nome do cliente (sem CNPJ no pedido)"}. Escolha a venda:</p>
+                  <p className="mt-0.5 text-[11px] text-gray-500">Cruzado por {cruzouPor === "cnpj" ? `CNPJ ${fmtDoc(soDig(pedido.cnpj))}` : "nome do cliente (sem CNPJ no pedido)"}.{vendasCA.length > 1 ? " Puxei a mais recente; clique em outra para trocar." : ""}</p>
                   <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
                     {vendasCA.map((v) => (
                       <button key={v.id} type="button" onClick={() => puxarItens(v)} disabled={carregandoCA}
@@ -298,31 +301,14 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                         <span className="text-gray-500">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : ""}</span>
                         {v.id === pedido.ca_venda_id && <span className="rounded bg-emerald-100 px-1.5 text-[10px] font-medium text-emerald-700">deste pedido</span>}
                         <span className="ml-auto tabular-nums text-gray-700">{brl(Number(v.valor_total) || 0)}</span>
-                        {carregandoCA && vendaSel?.id === v.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {carregandoCA && vendaSel?.id === v.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : vendaSel?.id === v.id && itens.some((x) => x.origemCA) ? <span className="text-emerald-600">✓ puxada</span> : null}
                       </button>
                     ))}
                   </div>
+                  {vendaSel && itens.some((x) => x.origemCA) && <p className="mt-2 text-[11px] text-sky-800">{itens.filter((x) => x.origemCA).length} itens da venda {vendaSel.numero} já estão na lista ao lado. Remova o que não for material.</p>}
                 </>
               )}
               {erroCA && <p className="mt-2 rounded bg-red-50 px-2 py-1.5 text-xs text-red-700">{erroCA}</p>}
-              {itensCA && vendaSel && (
-                <div className="mt-2">
-                  <p className="text-[11px] text-gray-500">Itens da venda {vendaSel.numero}. Desmarque o que não é material (mão de obra, por exemplo).</p>
-                  <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto">
-                    {itensCA.map((i, idx) => (
-                      <label key={idx} className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs">
-                        <input type="checkbox" checked={i.marcado} onChange={() => setItensCA((l) => l!.map((x, k) => k === idx ? { ...x, marcado: !x.marcado } : x))} />
-                        <span className="min-w-0 flex-1 truncate text-gray-800">{i.nome}</span>
-                        <span className="shrink-0 text-gray-500">{i.quantidade} {i.unidade}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={importarCA} disabled={!itensCA.some((i) => i.marcado)} className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Adicionar {itensCA.filter((i) => i.marcado).length} ao serviço</button>
-                    <button type="button" onClick={() => { setItensCA(null); setVendaSel(null); }} className="px-2 text-xs text-gray-500 hover:text-gray-800">Voltar</button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
