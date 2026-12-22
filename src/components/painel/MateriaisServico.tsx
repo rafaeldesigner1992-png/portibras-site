@@ -21,7 +21,7 @@ function statusTxt(st: string): string {
 }
 type Hist = { nome: string; soma: number; n: number; min: number; max: number; ultimo: number; data: string };
 type Ref = { media: number; n: number; min: number; max: number; ultimo: number; tipo: "exato" | "parecido" | "catalogo" };
-type Item = { key: string; nome: string; quantidade: string; unidade: string; fornecedor: string; custoCatalogo: number; origemCA?: string };
+type Item = { key: string; nome: string; quantidade: string; unidade: string; fornecedor: string; custoCatalogo: number; origemCA?: string; vinculo?: string };
 
 const ETAPA: Record<string, string> = {
   tratamento: "Tratamento", aguard_material: "Aguard. material", aguard_cobranca: "Aguard. cobrança", em_execucao: "Em execução",
@@ -162,7 +162,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
       hist.forEach((v, key) => {
         const t2 = tokens(key); let inter = 0; tk.forEach((t) => { if (t2.has(t)) inter++; });
         const score = inter / (tk.size + t2.size - inter);
-        if (score >= 0.6 && (!melhor || score > melhor.score || (score === melhor.score && v.n > melhor.h.n))) melhor = { h: v, score };
+        if (false && score >= 0.6 && (!melhor || score > melhor.score || (score === melhor.score && v.n > melhor.h.n))) melhor = { h: v, score };
       });
     }
     if (melhor) { const m = (melhor as { h: Hist }).h; return { media: m.soma / m.n, n: m.n, min: m.min, max: m.max, ultimo: m.ultimo, tipo: "parecido" }; }
@@ -184,6 +184,26 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
     hist.forEach((h, k) => { if (!vistos.has(k) && casa(h.nome)) { vistos.add(k); lista.push({ nome: h.nome, preco: h.soma / h.n, custoCat: 0, origem: "média" }); } });
     return lista.slice(0, 8);
   }, [nome, suprimentos, hist]);
+  // Materiais do nosso sistema (catálogo + tudo que já foi comprado) para vincular aos nomes do Conta Azul
+  const catalogoNomes = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const x of suprimentos) m.set(norm(x.nome), x.nome);
+    hist.forEach((h, k) => { if (!m.has(k)) m.set(k, h.nome); });
+    return Array.from(m.values());
+  }, [suprimentos, hist]);
+  const pontua = (a: string, b: string) => {
+    const ta = tokens(a), tb = tokens(b); if (!ta.size || !tb.size) return 0;
+    let inter = 0; ta.forEach((t) => { if (tb.has(t)) inter++; });
+    const j = inter / (ta.size + tb.size - inter);
+    const na = norm(a), nb = norm(b);
+    return Math.max(j, na.includes(nb) || nb.includes(na) ? 0.7 : 0);
+  };
+  const [vincAberto, setVincAberto] = useState<string | null>(null);
+  const [buscaVinc, setBuscaVinc] = useState("");
+  function vincular(key: string, nomeSistema: string | undefined) {
+    setItens((l) => l.map((x) => x.key === key ? { ...x, vinculo: nomeSistema, custoCatalogo: nomeSistema ? (suprimentos.find((y) => norm(y.nome) === norm(nomeSistema))?.custo_unitario ?? 0) : x.custoCatalogo } : x));
+    setVincAberto(null); setBuscaVinc("");
+  }
   const mostraSug = nome.trim().length > 0 && sugestoes.length > 0 && !sugestoes.some((s) => s.nome === nome);
 
   function adicionar() {
@@ -195,7 +215,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
   }
 
   const qn = (s: string) => { const v = parseFloat(String(s).replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : 1; };
-  const linhas = itens.map((i) => ({ i, ref: referencia(i.nome) }));
+  const linhas = itens.map((i) => ({ i, ref: referencia(i.vinculo ?? i.nome) }));
   const comRef = linhas.filter((l) => l.ref);
   const total = comRef.reduce((t, l) => t + qn(l.i.quantidade) * l.ref!.media, 0);
   const pctVenda = pedido?.valor_venda && pedido.valor_venda > 0 ? (total / pedido.valor_venda) * 100 : null;
@@ -207,14 +227,14 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
     let error: { message: string } | null = null;
     if (pedido && !geral) {
       const r = await supabase.from("logistica_aquisicoes").insert(itens.map((i) => ({
-        pedido_id: pedido.id, nome: i.nome, quantidade: qn(i.quantidade), unidade: i.unidade || "un",
+        pedido_id: pedido.id, nome: i.vinculo ?? i.nome, quantidade: qn(i.quantidade), unidade: i.unidade || "un",
         fornecedor: i.fornecedor || null, custo_unitario: i.custoCatalogo > 0 ? i.custoCatalogo : null,
-        observacoes: obs.trim() || null, status: "pendente",
+        observacoes: [obs.trim(), i.vinculo && norm(i.vinculo) !== norm(i.nome) ? `Conta Azul: ${i.nome}` : ""].filter(Boolean).join(" · ") || null, status: "pendente",
       })));
       error = r.error;
     } else {
       const r = await supabase.from("logistica_materiais_comprar").insert(itens.map((i) => ({
-        descricao: i.nome, quantidade: qn(i.quantidade), unidade: i.unidade || "un", fornecedor: i.fornecedor || null,
+        descricao: i.vinculo ?? i.nome, quantidade: qn(i.quantidade), unidade: i.unidade || "un", fornecedor: i.fornecedor || null,
         urgencia: "normal", status: "Pendente", observacoes: obs.trim() || null,
       })));
       error = r.error;
@@ -361,7 +381,8 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                 <div key={i.key} className="rounded-xl border border-gray-100 bg-gray-50/60 px-3 py-2.5">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-900">{i.nome}</p>
+                      <p className="truncate text-sm font-medium text-gray-900">{i.vinculo ?? i.nome}</p>
+                      {i.vinculo && norm(i.vinculo) !== norm(i.nome) && <p className="truncate text-[11px] text-gray-400">no Conta Azul: {i.nome}</p>}
                       <p className="text-xs text-gray-500">
                         {i.fornecedor || "Fornecedor a definir"}
                         {duplicados(i.nome) && <span className="ml-2 inline-flex items-center gap-1 text-amber-700"><AlertTriangle className="h-3 w-3" />já lançado neste cliente</span>}
@@ -372,6 +393,44 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
                     <span className="w-8 shrink-0 pt-2 text-xs text-gray-500">{i.unidade}</span>
                     <button type="button" onClick={() => setItens((l) => l.filter((x) => x.key !== i.key))} className="shrink-0 p-1.5 text-gray-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                   </div>
+                  {(() => {
+                    const aberto = vincAberto === i.key;
+                    const base = i.vinculo ?? "";
+                    const ranque = catalogoNomes.map((n) => ({ n, sc: pontua(i.nome, n) })).sort((a, b) => b.sc - a.sc);
+                    const sugerido = !i.vinculo && ranque[0] && ranque[0].sc >= 0.5 ? ranque[0].n : null;
+                    const q = norm(buscaVinc);
+                    const lista = (q ? catalogoNomes.filter((n) => q.split(" ").every((t) => norm(n).includes(t))) : ranque.slice(0, 6).map((r) => r.n)).slice(0, 8);
+                    return (
+                      <div className="mt-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {i.vinculo
+                            ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-medium text-emerald-800">Vinculado: {i.vinculo}</span>
+                            : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800">Sem vínculo com o sistema</span>}
+                          {sugerido && !aberto && <button type="button" onClick={() => vincular(i.key, sugerido)} className="rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100">Usar “{sugerido}”</button>}
+                          <button type="button" onClick={() => { setVincAberto(aberto ? null : i.key); setBuscaVinc(""); }} className="text-[11px] font-medium text-[#1a6b2f] hover:underline">{aberto ? "Fechar" : base ? "Trocar material" : "Escolher material do sistema"}</button>
+                          {i.vinculo && <button type="button" onClick={() => vincular(i.key, undefined)} className="text-[11px] text-gray-400 hover:text-red-600">Desvincular</button>}
+                        </div>
+                        {aberto && (
+                          <div className="painel-solido mt-2 rounded-lg border border-gray-200 p-2">
+                            <input autoFocus className="input-field !py-1.5 text-sm" placeholder="Buscar material cadastrado…" value={buscaVinc} onChange={(e) => setBuscaVinc(e.target.value)} />
+                            <div className="mt-1.5 max-h-44 overflow-y-auto">
+                              {lista.length === 0 && <p className="px-2 py-2 text-xs text-gray-400">Nada encontrado. Cadastre o material em Suprimentos.</p>}
+                              {lista.map((n) => {
+                                const h = hist.get(norm(n)); const sup = suprimentos.find((y) => norm(y.nome) === norm(n));
+                                const preco = h ? h.soma / h.n : sup && sup.custo_unitario > 0 ? sup.custo_unitario : null;
+                                return (
+                                  <button key={n} type="button" onClick={() => vincular(i.key, n)} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-gray-50">
+                                    <span className="min-w-0 flex-1 truncate font-medium text-gray-800">{n}</span>
+                                    <span className="shrink-0 text-xs text-gray-500">{preco ? `${h ? "média" : "catálogo"} ${brl(preco)}` : "sem preço"}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <p className={cn("mt-1 text-xs", ref ? "text-gray-600" : "text-gray-400")}>
                     {ref ? (
                       ref.tipo === "catalogo"
@@ -390,7 +449,7 @@ export function MateriaisServico({ suprimentos, fornecedores, onFechar, onSalvo 
               <p className="mt-0.5 text-xl font-bold tabular-nums text-emerald-800">{brl(total)}</p>
               <p className="text-xs text-emerald-700/80">
                 {comRef.length} de {itens.length} item(ns) com preço de referência, calculado sobre as compras já feitas.
-                {comRef.length < itens.length && " Itens sem histórico não entram na soma."}
+                {comRef.length < itens.length && " Itens sem vínculo ou sem histórico não entram na soma. Vincule cada item ao material do sistema para o cálculo ficar exato."}
               </p>
               {pctVenda !== null && <p className="mt-1 text-xs text-emerald-700/80">Equivale a cerca de {pctVenda.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% do valor da venda ({brl(pedido!.valor_venda!)}).</p>}
             </div>
