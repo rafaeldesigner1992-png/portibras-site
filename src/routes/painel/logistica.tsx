@@ -2837,7 +2837,7 @@ function LogisticaPage() {
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <h1 className="text-xl font-bold text-gray-900">Logística</h1>
         <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 scrollbar-none">
-          <div className="inline-flex gap-1.5 rounded-full border border-gray-200 bg-gray-100/70 p-1">
+          <div className="logi-abas inline-flex gap-1.5 rounded-full p-1">
           {([
             { key: "pedidos",      label: "Pedidos",      icon: FileCheck },
             { key: "compras",      label: "Compras",      icon: ShoppingBag },
@@ -2856,8 +2856,8 @@ function LogisticaPage() {
             return (
               <button key={key} onClick={() => setAba(key)}
                 className={cn(
-                  "flex flex-shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150",
-                  ativo ? "bg-white text-[#1a6b2f] shadow-sm ring-1 ring-black/5" : "text-gray-500 hover:bg-white/60 hover:text-gray-800"
+                  "logi-aba flex flex-shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150",
+                  ativo && "logi-aba-ativa"
                 )}>
                 <Icon className="h-3.5 w-3.5" />
                 <span className="whitespace-nowrap">{label}</span>
