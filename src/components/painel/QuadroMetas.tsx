@@ -18,25 +18,39 @@ const AREAS: { id: Area; nome: string; cor: string }[] = [
 ];
 const fmtAlvo = (v: number | null, u: ItemManual["unidade"]) => (v === null ? "—" : u === "brl" ? brl(v) : u === "pct" ? `${num(v)}%` : num(v));
 
-export function QuadroMetas({ ano, itens, abrir }: { ano: number; itens: ItemManual[]; abrir: (a: Area) => void }) {
+export type Linha = { area: Area; nome: string; valores: (string | null)[] };
+export type { Meta, Area };
+
+/** Lê o que foi salvo no planejamento (orçamento e premissas) e monta as metas e as atividades mês a mês. Sem `ano`, usa o ano mais recente com plano salvo. */
+export function useQuadroPlanejamento(anoPedido?: number) {
   const [carregando, setCarregando] = useState(true);
+  const [ano, setAno] = useState<number>(anoPedido ?? new Date().getFullYear());
   const [bud, setBud] = useState<{ tipo: string; nome: string; valores: number[] }[]>([]);
   const [mod, setMod] = useState<Record<string, any>>({});
 
   useEffect(() => {
     let vivo = true;
     (async () => {
+      let a = anoPedido;
+      if (!a) {
+        const [r1, r2] = await Promise.all([
+          supabase.from("financeiro_budget").select("ano").order("ano", { ascending: false }).limit(1),
+          supabase.from("planejamento_modelos").select("ano").order("ano", { ascending: false }).limit(1),
+        ]);
+        a = Math.max(r1.data?.[0]?.ano ?? 0, r2.data?.[0]?.ano ?? 0) || new Date().getFullYear();
+      }
       const [b, m] = await Promise.all([
-        supabase.from("financeiro_budget").select("tipo, nome, valores, ordem").eq("ano", ano).order("ordem"),
-        supabase.from("planejamento_modelos").select("chave, dados").eq("ano", ano),
+        supabase.from("financeiro_budget").select("tipo, nome, valores, ordem").eq("ano", a).order("ordem"),
+        supabase.from("planejamento_modelos").select("chave, dados").eq("ano", a),
       ]);
       if (!vivo) return;
+      setAno(a);
       setBud(((b.data ?? []) as any[]).map((l) => ({ tipo: l.tipo, nome: l.nome, valores: (l.valores ?? []).map(Number) })));
       setMod(Object.fromEntries(((m.data ?? []) as any[]).map((r) => [r.chave, r.dados])));
       setCarregando(false);
     })();
     return () => { vivo = false; };
-  }, [ano]);
+  }, [anoPedido]);
 
   const q = useMemo(() => {
     const receita = bud.find((l) => l.tipo === "receita")?.valores ?? null;
@@ -87,7 +101,13 @@ export function QuadroMetas({ ano, itens, abrir }: { ano: number; itens: ItemMan
     }
     return { metas, linhas };
   }, [bud, mod, ano]);
+  return { ano, carregando, metas: q.metas, linhas: q.linhas };
+}
 
+
+export function QuadroMetas({ ano: anoPedido, itens, abrir }: { ano: number; itens: ItemManual[]; abrir: (a: Area) => void }) {
+  const { ano, carregando, metas, linhas } = useQuadroPlanejamento(anoPedido);
+  const q = { metas, linhas };
   const mesAtual = new Date().getFullYear() === ano ? new Date().getMonth() : -1;
   const manuais = itens.filter((i) => i.tipo === "meta");
   const iniciativas = itens.filter((i) => i.tipo === "iniciativa");

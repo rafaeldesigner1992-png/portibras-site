@@ -7,6 +7,7 @@ import {
   Play, Pause, Settings2, Check, X, ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MetasDoSetor } from "@/components/painel/MetasSetor";
 
 export const Route = createFileRoute("/painel/marketing")({
   component: MarketingPage,
@@ -311,6 +312,7 @@ function MarketingPage() {
 
   return (
     <div className="space-y-6 p-6">
+      <MetasDoSetor area="marketing" />
       {/* ── Header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

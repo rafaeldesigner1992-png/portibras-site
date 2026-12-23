@@ -4,6 +4,7 @@ import { Compass, Megaphone, Handshake, Truck, DollarSign, Plus, Pencil, Trash2,
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { PainelVarredura } from "@/components/painel/MetasSetor";
 import { QuadroMetas } from "@/components/painel/QuadroMetas";
 import { OrcamentoPlanejamento } from "@/components/painel/OrcamentoPlanejamento";
 import { MarketingInvestimento, CrescimentoContratos, SlaEntrega } from "@/components/painel/PlanejamentoModelos";
@@ -143,7 +144,7 @@ function PlanejamentoPage() {
       </div>
 
       {carregando ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div> : aba === "geral" ? (
-        <VisaoGeral resumo={resumo} abrir={setAba} quadro={<QuadroMetas ano={ano} itens={itens} abrir={setAba} />} />
+        <VisaoGeral resumo={resumo} abrir={setAba} quadro={<><PainelVarredura /><QuadroMetas ano={ano} itens={itens} abrir={setAba} /></>} />
       ) : (
         <PaginaArea ano={ano} membros={membros} area={AREAS.find((a) => a.id === aba)!} itens={itens.filter((i) => i.area === aba)} novo={(tipo) => setEdicao({ area: aba, tipo, status: "planejado", unidade: tipo === "meta" ? "brl" : null })} editar={setEdicao} apagar={apagar} mudarStatus={mudarStatus} desabilitado={semTabela} />
       )}

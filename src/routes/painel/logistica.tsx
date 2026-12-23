@@ -16,6 +16,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // ─── Dados da PORTIBRAS ───────────────────────────────────────────────────────
@@ -2837,6 +2838,7 @@ function LogisticaPage() {
 
   return (
     <div className="p-3 sm:p-5 md:p-6">
+      <div className="mb-3"><MetasDoSetor area="logistica" /></div>
       {/* Cabeçalho compacto: título + abas em botões */}
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <h1 className="text-xl font-bold text-gray-900">Logística</h1>

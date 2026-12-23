@@ -29,8 +29,9 @@ function useModelo<T extends object>(ano: number, chave: string, padrao: T) {
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ano, chave]);
-  const salvar = async () => {
-    const { error } = await supabase.from("planejamento_modelos").upsert({ ano, chave, dados, atualizado_em: new Date().toISOString() });
+  /** `extra` leva o plano já calculado (valores mês a mês) para a varredura automática comparar com o realizado. */
+  const salvar = async (extra?: object) => {
+    const { error } = await supabase.from("planejamento_modelos").upsert({ ano, chave, dados: { ...dados, ...extra }, atualizado_em: new Date().toISOString() });
     setMsg(error ? `Não consegui salvar: ${error.message}` : "Salvo.");
   };
   return { dados, setDados, salvar, tabelaOk, msg };
@@ -115,7 +116,7 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
   if (carregando) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-gray-400" /></div>;
   return (
     <Caixa titulo={`Investimento em marketing por mês · ${ano}`} icon={Megaphone} cor="#f97316" sub="Parte do faturamento planejado, desconta o que os contratos já garantem e volta pelo funil: vendas → orçamentos → contatos → investimento."
-      rodape={<Salvar onClick={salvar} ok={tabelaOk} msg={msg} />}>
+      rodape={<Salvar onClick={() => salvar({ plano: { investimento: planejado, contatos: funil.map((f) => f.leads), vendas: funil.map((f) => f.vendas) } })} ok={tabelaOk} msg={msg} />}>
       {!receita ? (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Ainda não há faturamento planejado para {ano}. Vá na aba <b>Financeiro</b>, clique em "Calcular faturamento necessário" e salve o orçamento. Depois volte aqui.</p>
       ) : (
@@ -207,7 +208,7 @@ export function CrescimentoContratos({ ano }: { ano: number }) {
   if (carregando) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-gray-400" /></div>;
   return (
     <Caixa titulo={`Crescimento mensal e contratos · ${ano}`} icon={TrendingUp} cor="#8b5cf6" sub="Define a meta de crescimento mês a mês e estima o faturamento até dezembro."
-      rodape={<Salvar onClick={salvar} ok={tabelaOk} msg={msg} />}>
+      rodape={<Salvar onClick={() => salvar({ plano: { novos, recorrente: recMes, avulsa } })} ok={tabelaOk} msg={msg} />}>
       <div className="flex flex-wrap items-end gap-4 rounded-xl bg-gray-50 p-3">
         <Campo l="Faturamento mensal de partida" v={dados.base} on={(n) => setDados({ ...dados, base: n })} suf="R$" dica={baseReal ? `média dos últimos 3 meses fechados: ${brl(baseReal)}` : "sem histórico: informe"} />
         <Campo l="Meta de crescimento mensal" v={dados.crescimento} on={(n) => setDados({ ...dados, crescimento: n })} suf="% ao mês" />
@@ -273,7 +274,7 @@ const ETAPAS_PADRAO: EtapaSla[] = [
   { nome: "Cobrança e pós-venda", entregavel: "Cobrança emitida e contato de satisfação", prazo: 1, responsavel: "" },
 ];
 export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] }) {
-  const { dados, setDados, salvar, tabelaOk, msg } = useModelo<{ etapas: EtapaSla[] }>(ano, "sla", { etapas: ETAPAS_PADRAO });
+  const { dados, setDados, salvar, tabelaOk, msg } = useModelo<{ etapas: EtapaSla[]; metaCumprimento: number }>(ano, "sla", { etapas: ETAPAS_PADRAO, metaCumprimento: 90 });
   type Real = { tipo: string; n: number; mediana: number }[];
   const [real, setReal] = useState<Real | null>(null);
   const [exata, setExata] = useState(false); // true = usa a data de conclusão registrada
@@ -306,11 +307,11 @@ export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] })
   const total = soma(dados.etapas.map((e) => e.prazo));
   const dentro = pedidos.concl.length ? Math.round((pedidos.concl.filter((c) => c.dias <= total).length / pedidos.concl.length) * 100) : null;
   const atrasados = pedidos.abertos.filter((a) => a.dias > total).sort((a, b) => b.dias - a.dias);
-  const mud = (i: number, p: Partial<EtapaSla>) => setDados({ etapas: dados.etapas.map((e, k) => (k === i ? { ...e, ...p } : e)) });
+  const mud = (i: number, p: Partial<EtapaSla>) => setDados({ ...dados, etapas: dados.etapas.map((e, k) => (k === i ? { ...e, ...p } : e)) });
   const campoT = "mt-0.5 w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-orange-400";
   return (
     <Caixa titulo={`SLA de entrega dos serviços · ${ano}`} icon={Timer} cor="#0ea5e9" sub="Prazo máximo por etapa, entregável de cada uma e quem responde. A soma é o prazo prometido ao cliente."
-      rodape={<Salvar onClick={salvar} ok={tabelaOk} msg={msg} />}>
+      rodape={<Salvar onClick={() => salvar()} ok={tabelaOk} msg={msg} />}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Card t="Prazo total do SLA" v={`${total} dias úteis`} s="soma das etapas abaixo" />
         {(real ?? []).slice(0, 2).map((r) => <Card key={r.tipo} t={`Hoje · ${r.tipo}`} v={`${num(r.mediana)} dias úteis`} s={`mediana de ${r.n} pedido(s) concluído(s) em 12 meses`} />)}
@@ -325,6 +326,7 @@ export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] })
           {atrasados.length > 8 && <p className="mt-1 text-xs text-red-700">e mais {atrasados.length - 8}.</p>}
         </div>
       )}
+      <Campo l="Meta de cumprimento do SLA" v={dados.metaCumprimento ?? 90} on={(n) => setDados({ ...dados, metaCumprimento: n })} suf="% dos serviços no prazo" dica="usada na varredura quinzenal" />
       <div className="space-y-2">
         {dados.etapas.map((e, i) => (
           <div key={i} className="grid gap-2 rounded-xl border border-gray-200 p-3 md:grid-cols-[1.1fr_2fr_6rem_1fr_2rem]">
@@ -332,10 +334,10 @@ export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] })
             <label className="text-xs text-gray-500">Entregável (o que precisa estar pronto)<input value={e.entregavel} onChange={(ev) => mud(i, { entregavel: ev.target.value })} className={campoT} /></label>
             <label className="text-xs text-gray-500">Prazo (dias)<input value={String(e.prazo).replace(".", ",")} onChange={(ev) => mud(i, { prazo: lerNum(ev.target.value) })} inputMode="decimal" className={cn(campoT, "text-right")} /></label>
             <label className="text-xs text-gray-500">Responsável<select value={e.responsavel} onChange={(ev) => mud(i, { responsavel: ev.target.value })} className={campoT}><option value="">Sem responsável</option>{e.responsavel && !membros.includes(e.responsavel) && <option value={e.responsavel}>{e.responsavel}</option>}{membros.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
-            <button onClick={() => setDados({ etapas: dados.etapas.filter((_, k) => k !== i) })} className="self-end rounded-md p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover etapa"><Trash2 className="h-4 w-4" /></button>
+            <button onClick={() => setDados({ ...dados, etapas: dados.etapas.filter((_, k) => k !== i) })} className="self-end rounded-md p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover etapa"><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}
-        <button onClick={() => setDados({ etapas: [...dados.etapas, { nome: "", entregavel: "", prazo: 1, responsavel: "" }] })} className="flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50"><Plus className="h-3.5 w-3.5" /> Adicionar etapa</button>
+        <button onClick={() => setDados({ ...dados, etapas: [...dados.etapas, { nome: "", entregavel: "", prazo: 1, responsavel: "" }] })} className="flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50"><Plus className="h-3.5 w-3.5" /> Adicionar etapa</button>
       </div>
       <p className="text-[11px] text-gray-500">As etapas e os prazos começam como sugestão: ajuste ao que a equipe consegue cumprir com excelência. {exata ? "O prazo real conta da criação do pedido até a data de conclusão registrada pelo sistema (dias úteis, sem feriados)." : "O prazo real ainda é aproximado (criação até a última alteração). Rode supabase/migrations/20261226_pedido_conclusao.sql para o sistema passar a registrar a data de conclusão."}</p>
     </Caixa>
