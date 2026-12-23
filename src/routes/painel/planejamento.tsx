@@ -47,13 +47,12 @@ const STATUS: Record<Status, { nome: string; cls: string }> = {
 };
 const TIPOS: Record<Tipo, { plural: string; novo: string; icon: typeof Target; ajuda: string }> = {
   objetivo: { plural: "Objetivos", novo: "Novo objetivo", icon: Compass, ajuda: "Onde queremos chegar em 2027, em uma frase." },
-  meta: { plural: "Metas (números)", novo: "Nova meta", icon: Target, ajuda: "Resultado medido: valor alvo e valor atual." },
+  meta: { plural: "Metas (números)", novo: "Nova meta", icon: Target, ajuda: "Resultado que queremos medir em 2027: o valor alvo." },
   iniciativa: { plural: "Iniciativas (plano de ação)", novo: "Nova iniciativa", icon: Flag, ajuda: "O que será feito, por quem e em qual trimestre." },
   risco: { plural: "Riscos e premissas", novo: "Novo risco ou premissa", icon: AlertTriangle, ajuda: "O que pode atrapalhar ou o que estamos assumindo como verdade." },
 };
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const fmt = (n: number | null, u: Unid | null) => (n === null ? "—" : u === "brl" ? brl(n) : u === "pct" ? `${n.toLocaleString("pt-BR")}%` : n.toLocaleString("pt-BR"));
-const pctMeta = (i: Item) => (i.alvo && i.alvo > 0 ? Math.min(Math.max(((i.atual ?? 0) / i.alvo) * 100, 0), 100) : 0);
 const num = (s: string) => { const t = s.trim(); if (!t) return null; const v = Number(t.replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) ? v : null; };
 
 function PlanejamentoPage() {
@@ -65,6 +64,7 @@ function PlanejamentoPage() {
   const [semTabela, setSemTabela] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [edicao, setEdicao] = useState<Partial<Item> | null>(null);
+  const [membros, setMembros] = useState<string[]>([]);
 
   const carregar = useCallback(async () => {
     setCarregando(true); setErro(null);
@@ -74,6 +74,21 @@ function PlanejamentoPage() {
     setCarregando(false);
   }, [ano]);
   useEffect(() => { carregar(); }, [carregar]);
+  // Pessoas já cadastradas no sistema: usuários ativos e membros da equipe (sem repetir nomes)
+  useEffect(() => {
+    (async () => {
+      const [u, m] = await Promise.all([
+        supabase.from("usuarios").select("nome, ativo").limit(500),
+        supabase.from("equipe_membros").select("nome, tipo, situacao").limit(500),
+      ]);
+      const nomes = [
+        ...(u.data ?? []).filter((x: { ativo: boolean | null }) => x.ativo !== false).map((x: { nome: string }) => x.nome),
+        ...(m.data ?? []).filter((x: { tipo: string; situacao: string }) => x.tipo === "pessoa" && x.situacao !== "pausado").map((x: { nome: string }) => x.nome),
+      ].map((n) => String(n ?? "").trim()).filter(Boolean);
+      const vistos = new Set<string>();
+      setMembros(nomes.filter((n) => { const k = n.toLowerCase(); if (vistos.has(k)) return false; vistos.add(k); return true; }).sort((a, b) => a.localeCompare(b, "pt-BR")));
+    })();
+  }, []);
 
   async function salvar(i: Partial<Item>) {
     const base = { titulo: (i.titulo ?? "").trim(), detalhe: i.detalhe?.trim() || null, responsavel: i.responsavel?.trim() || null, trimestre: i.trimestre ?? null, status: i.status ?? "planejado", alvo: i.alvo ?? null, atual: i.atual ?? null, unidade: i.unidade ?? null, atualizado_em: new Date().toISOString() };
@@ -99,7 +114,7 @@ function PlanejamentoPage() {
     const l = itens.filter((i) => i.area === a.id);
     const metas = l.filter((i) => i.tipo === "meta");
     const ini = l.filter((i) => i.tipo === "iniciativa");
-    return { ...a, objetivos: l.filter((i) => i.tipo === "objetivo"), metas, ini, feitas: ini.filter((i) => i.status === "concluido").length, progresso: metas.length ? Math.round(metas.reduce((s, m) => s + pctMeta(m), 0) / metas.length) : null };
+    return { ...a, objetivos: l.filter((i) => i.tipo === "objetivo"), metas, ini, feitas: ini.filter((i) => i.status === "concluido").length, progresso: ini.length ? Math.round((ini.filter((i) => i.status === "concluido").length / ini.length) * 100) : null };
   }), [itens]);
 
   if (usuario && usuario.perfil !== "admin") return <div className="p-6 text-sm text-gray-600">O planejamento estratégico é restrito à administração.</div>;
@@ -130,7 +145,7 @@ function PlanejamentoPage() {
         <PaginaArea area={AREAS.find((a) => a.id === aba)!} itens={itens.filter((i) => i.area === aba)} novo={(tipo) => setEdicao({ area: aba, tipo, status: "planejado", unidade: tipo === "meta" ? "brl" : null })} editar={setEdicao} apagar={apagar} mudarStatus={mudarStatus} desabilitado={semTabela} />
       )}
 
-      {edicao && <Editor item={edicao} fechar={() => setEdicao(null)} salvar={salvar} />}
+      {edicao && <Editor item={edicao} membros={membros} fechar={() => setEdicao(null)} salvar={salvar} />}
     </div>
   );
 }
@@ -149,7 +164,7 @@ function VisaoGeral({ resumo, abrir }: { resumo: ResumoItem[]; abrir: (a: Area) 
             <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${a.cor}33`, color: a.cor }}><a.icon className="h-4 w-4" /></span><b>{a.nome}</b></div>
             <p className="mt-4 line-clamp-2 min-h-[2.5rem] text-sm text-white/70">{a.objetivos[0]?.titulo ?? "Objetivo ainda não definido"}</p>
             <div className="mt-4 h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${a.progresso ?? 0}%`, background: a.cor }} /></div>
-            <div className="mt-2 flex justify-between text-xs text-white/50"><span>{a.metas.length} meta(s){a.progresso !== null ? ` · ${a.progresso}%` : ""}</span><span>{a.feitas}/{a.ini.length} iniciativas</span></div>
+            <div className="mt-2 flex justify-between text-xs text-white/50"><span>{a.metas.length} meta(s)</span><span>{a.feitas}/{a.ini.length} iniciativas{a.progresso !== null ? ` · ${a.progresso}%` : ""}</span></div>
           </button>
         ))}
       </div>
@@ -211,12 +226,7 @@ function PaginaArea({ area, itens, novo, editar, apagar, mudarStatus, desabilita
                         <button onClick={() => apagar(i)} className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Apagar"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
-                    {tipo === "meta" && (
-                      <div className="mt-2">
-                        <div className="flex justify-between text-xs text-gray-600"><span>Atual {fmt(i.atual, i.unidade)}</span><span>Alvo {fmt(i.alvo, i.unidade)} · {Math.round(pctMeta(i))}%</span></div>
-                        <div className="mt-1 h-2 rounded-full bg-gray-100"><div className="h-full rounded-full" style={{ width: `${pctMeta(i)}%`, background: area.cor }} /></div>
-                      </div>
-                    )}
+                    {tipo === "meta" && <p className="mt-1.5 text-sm font-semibold" style={{ color: area.cor }}>Alvo: {fmt(i.alvo, i.unidade)}</p>}
                   </li>
                 ))}
               </ul>
@@ -228,8 +238,8 @@ function PaginaArea({ area, itens, novo, editar, apagar, mudarStatus, desabilita
   );
 }
 
-function Editor({ item, fechar, salvar }: { item: Partial<Item>; fechar: () => void; salvar: (i: Partial<Item>) => void }) {
-  const [f, setF] = useState({ titulo: item.titulo ?? "", detalhe: item.detalhe ?? "", responsavel: item.responsavel ?? "", trimestre: item.trimestre ? String(item.trimestre) : "", status: (item.status ?? "planejado") as Status, alvo: item.alvo != null ? String(item.alvo).replace(".", ",") : "", atual: item.atual != null ? String(item.atual).replace(".", ",") : "", unidade: (item.unidade ?? "brl") as Unid });
+function Editor({ item, membros, fechar, salvar }: { item: Partial<Item>; membros: string[]; fechar: () => void; salvar: (i: Partial<Item>) => void }) {
+  const [f, setF] = useState({ titulo: item.titulo ?? "", detalhe: item.detalhe ?? "", responsavel: item.responsavel ?? "", trimestre: item.trimestre ? String(item.trimestre) : "", status: (item.status ?? "planejado") as Status, alvo: item.alvo != null ? String(item.alvo).replace(".", ",") : "", unidade: (item.unidade ?? "brl") as Unid });
   const tipo = item.tipo!;
   const campo = "mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-orange-400";
   return (
@@ -240,22 +250,25 @@ function Editor({ item, fechar, salvar }: { item: Partial<Item>; fechar: () => v
           <label className="block text-gray-600">Título<input autoFocus value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} className={campo} /></label>
           <label className="block text-gray-600">Detalhes<textarea rows={3} value={f.detalhe} onChange={(e) => setF({ ...f, detalhe: e.target.value })} className={campo} /></label>
           {tipo === "meta" && (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <label className="block text-gray-600">Unidade<select value={f.unidade} onChange={(e) => setF({ ...f, unidade: e.target.value as Unid })} className={campo}><option value="brl">R$</option><option value="numero">Número</option><option value="pct">%</option></select></label>
               <label className="block text-gray-600">Alvo<input value={f.alvo} onChange={(e) => setF({ ...f, alvo: e.target.value })} inputMode="decimal" className={campo} /></label>
-              <label className="block text-gray-600">Atual<input value={f.atual} onChange={(e) => setF({ ...f, atual: e.target.value })} inputMode="decimal" className={campo} /></label>
             </div>
           )}
           {(tipo === "iniciativa" || tipo === "meta") && (
             <div className="grid grid-cols-2 gap-2">
-              <label className="block text-gray-600">Responsável<input value={f.responsavel} onChange={(e) => setF({ ...f, responsavel: e.target.value })} className={campo} /></label>
+              <label className="block text-gray-600">Responsável<select value={f.responsavel} onChange={(e) => setF({ ...f, responsavel: e.target.value })} className={campo}>
+                <option value="">Sem responsável</option>
+                {f.responsavel && !membros.includes(f.responsavel) && <option value={f.responsavel}>{f.responsavel}</option>}
+                {membros.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select></label>
               <label className="block text-gray-600">Trimestre<select value={f.trimestre} onChange={(e) => setF({ ...f, trimestre: e.target.value })} className={campo}><option value="">Sem prazo</option>{[1, 2, 3, 4].map((t) => <option key={t} value={t}>{t}º trimestre</option>)}</select></label>
             </div>
           )}
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <button onClick={fechar} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
-          <button onClick={() => salvar({ ...item, titulo: f.titulo, detalhe: f.detalhe, responsavel: f.responsavel, trimestre: f.trimestre ? Number(f.trimestre) : null, status: f.status, alvo: tipo === "meta" ? num(f.alvo) : null, atual: tipo === "meta" ? num(f.atual) : null, unidade: tipo === "meta" ? f.unidade : null })} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-400">Salvar</button>
+          <button onClick={() => salvar({ ...item, titulo: f.titulo, detalhe: f.detalhe, responsavel: f.responsavel, trimestre: f.trimestre ? Number(f.trimestre) : null, status: f.status, alvo: tipo === "meta" ? num(f.alvo) : null, unidade: tipo === "meta" ? f.unidade : null })} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-400">Salvar</button>
         </div>
       </div>
     </div>
