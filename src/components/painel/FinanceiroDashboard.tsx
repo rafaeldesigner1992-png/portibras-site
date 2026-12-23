@@ -3,6 +3,9 @@ import { Loader2, RefreshCw, Save, Sparkles, Info } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { calcular, sugerirBudget, ymd, type Entrada, type Resultado } from "@/lib/financeiroMetricas";
+import { carregarMetaMensal } from "@/lib/metaMensal";
+import { SaldoCard, FluxoFaturamento, MetasAneis, Indicador } from "@/components/painel/IndicadoresVisuais";
+import { Eye, EyeOff } from "lucide-react";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pct = (n: number | null, d = 1) => (n === null ? "—" : `${n.toLocaleString("pt-BR", { maximumFractionDigits: d })}%`);
@@ -42,7 +45,10 @@ export function FinanceiroDashboard() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [entrada, setEntrada] = useState<Entrada | null>(null);
-  const hoje = useMemo(() => new Date(), []);
+  // "hoje" no horário de Brasília: o cálculo usa a data em UTC, então desloca o relógio antes
+  const hoje = useMemo(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000), []);
+  const [oculto, setOcultoEstado] = useState(() => { try { return localStorage.getItem("fin_oculto") === "1"; } catch { return false; } });
+  const setOculto = (v: boolean) => { setOcultoEstado(v); try { localStorage.setItem("fin_oculto", v ? "1" : "0"); } catch { /* sem armazenamento */ } };
   const anoBudget = hoje.getUTCFullYear() + 1;
   const [budget, setBudget] = useState<LinhaBudget[]>([]);
   const [budgetOk, setBudgetOk] = useState(true); // false = tabela ainda não criada no Supabase
@@ -55,7 +61,7 @@ export function FinanceiroDashboard() {
     const desde12 = ymd(new Date(Date.UTC(hoje.getUTCFullYear() - 1, hoje.getUTCMonth(), 1)));
     const desdeAno = `${hoje.getUTCFullYear() - 1}-01-01`;
     const desde90 = ymd(new Date(hoje.getTime() - 120 * 86400000));
-    const [saldos, cob, pag, vend, nf, cf, dv, ped, pc, cd, bd] = await Promise.all([
+    const [saldos, cob, pag, vend, nf, cf, dv, ped, pc, cd, bd, meta] = await Promise.all([
       supabase.from("ca_saldos").select("saldo, ativo").limit(100),
       supabase.from("ca_cobrancas").select("valor, valor_pago, vencimento, pago_em, status, tipo").gte("vencimento", desde12).limit(5000),
       supabase.from("ca_contas_pagar").select("valor, valor_pago, vencimento, pago_em, status, categoria").gte("vencimento", desde12).limit(5000),
@@ -67,6 +73,7 @@ export function FinanceiroDashboard() {
       supabase.from("pedido_custos").select("pedido_id, categoria, valor, quantidade").limit(20000),
       supabase.from("custo_atendimento_dia").select("dia, cliente_nome, valor, total_dia").gte("dia", desde90).limit(5000),
       supabase.from("financeiro_budget").select("id, tipo, nome, valores, ordem").eq("ano", anoBudget).order("ordem"),
+      carregarMetaMensal().catch(() => null),
     ]);
     const falha = [saldos, cob, pag, vend, cf, dv, ped].find((r) => r.error);
     if (falha) { setErro(falha.error!.message); setCarregando(false); return; }
@@ -75,6 +82,7 @@ export function FinanceiroDashboard() {
       cobrancas: (cob.data ?? []) as Entrada["cobrancas"],
       contasPagar: (pag.data ?? []) as Entrada["contasPagar"],
       vendas: (vend.data ?? []) as Entrada["vendas"],
+      metaMensal: meta?.meta ?? 0,
       nfse: nf.error ? null : ((nf.data ?? []) as NonNullable<Entrada["nfse"]>),
       custosFixos: (cf.data ?? []) as Entrada["custosFixos"],
       dividas: (dv.data ?? []) as Entrada["dividas"],
@@ -128,33 +136,43 @@ export function FinanceiroDashboard() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">Painel financeiro da empresa. Tudo vem do que já está lançado no sistema e no Conta Azul.</p>
-        <button onClick={carregar} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50">
-          <RefreshCw className={cn("h-3.5 w-3.5", carregando && "animate-spin")} /> Atualizar
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setOculto(!oculto)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50">
+            {oculto ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {oculto ? "Mostrar valores" : "Ocultar valores"}
+          </button>
+          <button onClick={carregar} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50">
+            <RefreshCw className={cn("h-3.5 w-3.5", carregando && "animate-spin")} /> Atualizar
+          </button>
+        </div>
       </div>
 
-      {/* Linha 1 */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Cartao titulo="Saldo em contas" valor={brl(r.saldo)} sub="Contas bancárias no Conta Azul" tom={r.saldo < 0 ? "ruim" : "bom"} />
-        <Cartao titulo="Custos totais mensais" valor={brl(r.custos.estrutural)}
-          sub={`Fixos ${brl(r.custos.fixos)} + parcelas ${brl(r.custos.parcelas)}. Saídas reais: ${brl(r.custos.saidasMedias)}/mês`}
-          ajuda="Estrutura da empresa (custos fixos ativos + parcelas de dívidas em aberto). As saídas reais são a média das contas pagas nos últimos 6 meses." />
-        <Cartao titulo="Margem de contribuição" valor={pct(r.pedidos.contribuicaoPct)}
-          sub={r.pedidos.comCusto ? `Só pedidos com custo lançado: ${r.pedidos.comCusto} de ${r.pedidos.total} (12 meses)` : `Nenhum dos ${r.pedidos.total} pedidos tem custo lançado ainda`}
-          tom={r.pedidos.contribuicaoPct === null ? undefined : r.pedidos.contribuicaoPct >= 45 ? "bom" : r.pedidos.contribuicaoPct >= 25 ? "atencao" : "ruim"}
-          ajuda="(Venda − custos variáveis do pedido) ÷ venda. Só vale quando os custos do pedido estão lançados." />
-        <Cartao titulo="Margem média dos pedidos" valor={pct(r.pedidos.margemMediaPct)}
-          sub={r.pedidos.lucroPorPedido === null ? "Precisa de pedidos com custo lançado" : `Sobra por pedido depois de rachar a estrutura: ${brl(r.pedidos.lucroPorPedido)}`}
-          tom={r.pedidos.lucroPorPedido === null ? undefined : r.pedidos.lucroPorPedido > 0 ? "bom" : "ruim"}
-          ajuda="Média simples das margens de cada pedido. O lucro por pedido desconta a estrutura mensal dividida pelos pedidos por mês." />
-        <Cartao titulo="Ponto de equilíbrio" valor={r.equilibrio.valor === null ? "—" : brl(r.equilibrio.valor)}
-          sub={r.equilibrio.valor === null ? "Sem custos cadastrados" : r.equilibrio.semCustos ? `Mínimo (só a estrutura), pois faltam custos nos pedidos. Vendido no mês: ${brl(r.equilibrio.vendidoNoMes)}` : r.equilibrio.falta === 0 ? `Atingido: vendido ${brl(r.equilibrio.vendidoNoMes)} no mês` : `Falta vender ${brl(r.equilibrio.falta ?? 0)} (vendido no mês: ${brl(r.equilibrio.vendidoNoMes)})`}
-          tom={r.equilibrio.valor === null ? undefined : r.equilibrio.falta === 0 ? "bom" : "atencao"}
-          ajuda="Estrutura mensal ÷ margem de contribuição. É quanto a empresa precisa vender no mês para não ter prejuízo." />
+      {/* Saldo e faturamento */}
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-2"><SaldoCard saldo={r.saldo} serie={r.saldoSerie} oculto={oculto} setOculto={setOculto} /></div>
+        <div className="lg:col-span-3"><FluxoFaturamento ano={String(hoje.getUTCFullYear())} porMes={r.faturamento.porMes} oculto={oculto} /></div>
+      </div>
+      <p className="-mt-3 text-xs text-gray-500">
+        {r.faturamento.fonte === "notas" ? `${r.faturamento.notas} notas fiscais de serviço emitidas em ${hoje.getUTCFullYear()} (canceladas e com falha ficam de fora)` : `${r.faturamento.notas} vendas faturadas em ${hoje.getUTCFullYear()}. As notas fiscais ainda não foram sincronizadas`}.
+      </p>
+
+      {/* Metas */}
+      <MetasAneis metas={r.metas} oculto={oculto} />
+      {r.metas[2].meta === 0 && <p className="-mt-3 text-xs text-amber-700">A meta mensal está zerada porque não há custos fixos, parcelas ou materiais cadastrados.</p>}
+
+      {/* Indicadores */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador titulo="Custos totais mensais" valor={oculto ? "R$ ••••" : brl(r.custos.estrutural)} cor="#fb923c"
+          sub={oculto ? undefined : `Fixos ${brl(r.custos.fixos)} + parcelas ${brl(r.custos.parcelas)}. Saídas reais: ${brl(r.custos.saidasMedias)}/mês`} />
+        <Indicador titulo="Margem de contribuição" valor={pct(r.pedidos.contribuicaoPct)} pct={r.pedidos.contribuicaoPct} cor="#34d399" brilho="verde"
+          sub={r.pedidos.comCusto ? `Só pedidos com custo lançado: ${r.pedidos.comCusto} de ${r.pedidos.total} (12 meses)` : `Nenhum dos ${r.pedidos.total} pedidos tem custo lançado ainda`} />
+        <Indicador titulo="Margem média dos pedidos" valor={pct(r.pedidos.margemMediaPct)} pct={r.pedidos.margemMediaPct} cor="#a78bfa" brilho="roxo"
+          sub={r.pedidos.lucroPorPedido === null ? "Precisa de pedidos com custo lançado" : oculto ? undefined : `Sobra por pedido depois de ratear a estrutura: ${brl(r.pedidos.lucroPorPedido)}`} />
+        <Indicador titulo="Ponto de equilíbrio" valor={oculto ? "R$ ••••" : r.equilibrio.valor === null ? "—" : brl(r.equilibrio.valor)}
+          pct={r.equilibrio.valor ? (r.equilibrio.vendidoNoMes / r.equilibrio.valor) * 100 : null} cor={r.equilibrio.falta === 0 ? "#34d399" : "#fb923c"}
+          sub={oculto ? undefined : r.equilibrio.valor === null ? "Sem custos cadastrados" : r.equilibrio.semCustos ? `Mínimo (só a estrutura), pois faltam custos nos pedidos. Vendido no mês: ${brl(r.equilibrio.vendidoNoMes)}` : r.equilibrio.falta === 0 ? `Atingido: vendido ${brl(r.equilibrio.vendidoNoMes)} no mês` : `Falta vender ${brl(r.equilibrio.falta ?? 0)} (vendido no mês: ${brl(r.equilibrio.vendidoNoMes)})`} />
       </div>
 
-      {/* Linha 2 */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-1">
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Saúde do caixa (média de 6 meses)</p>
@@ -173,13 +191,6 @@ export function FinanceiroDashboard() {
           <p className="mt-1 text-[11px] text-gray-400">Barras: entradas recebidas por mês (cobranças pagas no Conta Azul).</p>
         </div>
 
-        <div className="space-y-4">
-          <Cartao titulo="Faturamento no ano" valor={brl(r.faturamento.ano)}
-            sub={r.faturamento.fonte === "notas" ? `${r.faturamento.notas} notas fiscais de serviço emitidas em ${hoje.getUTCFullYear()} (canceladas e com falha ficam de fora)` : `${r.faturamento.notas} vendas faturadas em ${hoje.getUTCFullYear()}. As notas fiscais ainda não foram sincronizadas`} tom="bom" />
-          <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <Barras dados={r.faturamento.porMes.map((m) => ({ rotulo: MESES[Number(m.mes.slice(5)) - 1], valor: m.valor }))} cor="bg-[#1a6b2f]" valores />
-          </div>
-        </div>
       </div>
 
       {/* Linha 3 */}

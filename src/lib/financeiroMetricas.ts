@@ -20,6 +20,7 @@ export type Entrada = {
   contasPagar: ContaPagar[];
   vendas: Venda[];
   nfse: Nfse[] | null; // null = tabela de notas indisponível
+  metaMensal: number;  // meta de vendas do mês (fixos + parcelas + materiais), a mesma regra do Financeiro
   custosFixos: CustoFixo[];
   dividas: Divida[];
   pedidos: Pedido[];
@@ -152,7 +153,42 @@ export function calcular(e: Entrada, hoje: Date) {
     .sort((a, b) => b.media - a.media).slice(0, 6);
   const totalViagem = e.pedidoCustos.filter((c) => c.categoria === "combustivel" || c.categoria === "pedagio").reduce((s, c) => s + n(c.valor) * (n(c.quantidade) || 1), 0);
 
+  // ── Metas por período (dia, semana, mês, trimestre, ano) ──
+  const diaSemana = (new Date(`${hojeStr}T12:00:00Z`).getUTCDay() + 6) % 7; // segunda = 0
+  const iniSemana = ymd(new Date(new Date(`${hojeStr}T12:00:00Z`).getTime() - diaSemana * 86400000));
+  const mesNum = Number(hojeStr.slice(5, 7));
+  const iniTri = `${ano}-${String(Math.floor((mesNum - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+  const diasUteis = (() => {
+    const y = Number(ano); let c = 0;
+    const total = new Date(Date.UTC(y, mesNum, 0)).getUTCDate();
+    for (let d = 1; d <= total; d++) { const w = new Date(Date.UTC(y, mesNum - 1, d)).getUTCDay(); if (w !== 0 && w !== 6) c++; }
+    return Math.max(c, 1);
+  })();
+  const feito = (de: string, ate: string) => r2(lancamentos.filter((x) => x.data >= de && x.data <= ate).reduce((t, x) => t + x.valor, 0));
+  const M = Math.max(n(e.metaMensal), 0);
+  const metas = [
+    { chave: "dia", rotulo: "Dia", meta: r2(M / diasUteis), feito: feito(hojeStr, hojeStr) },
+    { chave: "semana", rotulo: "Semana", meta: r2((M * 12) / 52), feito: feito(iniSemana, hojeStr) },
+    { chave: "mes", rotulo: "Mês", meta: r2(M), feito: feito(`${mesAtual}-01`, hojeStr) },
+    { chave: "trimestre", rotulo: "Trimestre", meta: r2(M * 3), feito: feito(iniTri, hojeStr) },
+    { chave: "ano", rotulo: "Ano", meta: r2(M * 12), feito: feito(`${ano}-01-01`, hojeStr) },
+  ].map((m) => ({ ...m, pct: m.meta > 0 ? (m.feito / m.meta) * 100 : null }));
+
+  // ── Saldo dos últimos 90 dias, reconstruído de trás para frente pelo que foi pago e recebido ──
+  const mov = new Map<string, number>();
+  const somar = (d: string | null, v: number) => { if (d) mov.set(d, (mov.get(d) ?? 0) + v); };
+  for (const c of e.cobrancas) if ((!c.tipo || ["receita", "income"].includes(c.tipo)) && !CANCELADO.includes(upper(c.status)) && liquidada(c)) somar(dataLiquidacao(c), n(c.valor_pago) || n(c.valor));
+  for (const c of e.contasPagar) if (!CANCELADO.includes(upper(c.status)) && liquidada(c)) somar(dataLiquidacao(c), -(n(c.valor_pago) || n(c.valor)));
+  const saldoSerie: { dia: string; saldo: number }[] = [];
+  let corrente = e.saldo;
+  for (let k = 0; k <= 90; k++) {
+    const d = ymd(new Date(new Date(`${hojeStr}T12:00:00Z`).getTime() - k * 86400000));
+    saldoSerie.unshift({ dia: d, saldo: r2(corrente) });
+    corrente -= mov.get(d) ?? 0; // desfaz os movimentos do dia para chegar ao saldo da véspera
+  }
+
   return {
+    metas, saldoSerie,
     saldo: r2(e.saldo),
     custos: { fixos: r2(fixos), parcelas: r2(parcelas), estrutural, saidasMedias: mediaSaidas },
     pedidos: {
