@@ -44,13 +44,13 @@ export function Anel({ pct, rotulo, cor, sub }: { pct: number | null; rotulo: st
 
 export type Meta = { chave: string; rotulo: string; meta: number; feito: number; pct: number | null };
 
-export function MetasAneis({ metas, oculto }: { metas: Meta[]; oculto: boolean }) {
+export function MetasAneis({ metas, oculto, origem, ano }: { metas: Meta[]; oculto: boolean; origem?: "planejamento" | "custos"; ano?: number }) {
   const v = (n: number) => (oculto ? "R$ ••••" : brl(n));
   return (
     <Escuro brilho="roxo">
       <div className="mb-4 flex items-center justify-between">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Metas de faturamento</p>
-        <p className="text-[11px] text-white/35">notas emitidas ÷ meta do período</p>
+        <p className="text-[11px] text-white/35">notas emitidas ÷ {origem === "planejamento" ? `meta do planejamento ${ano ?? ""}` : "meta pelos custos (sem planejamento do ano)"}</p>
       </div>
       <div className="grid grid-cols-2 gap-x-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
         {metas.map((m, i) => (
