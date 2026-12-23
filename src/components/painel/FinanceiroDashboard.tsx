@@ -51,6 +51,7 @@ export function FinanceiroDashboard() {
   const [oculto, setOcultoEstado] = useState(() => { try { return localStorage.getItem("fin_oculto") === "1"; } catch { return false; } });
   const setOculto = (v: boolean) => { setOcultoEstado(v); try { localStorage.setItem("fin_oculto", v ? "1" : "0"); } catch { /* sem armazenamento */ } };
   const anoBudget = hoje.getUTCFullYear() + 1;
+  const anoAtual = hoje.getUTCFullYear();
   const [budget, setBudget] = useState<LinhaBudget[]>([]);
   const [budgetOk, setBudgetOk] = useState(true); // false = tabela ainda não criada no Supabase
   const [crescimento, setCrescimento] = useState("20");
@@ -62,7 +63,7 @@ export function FinanceiroDashboard() {
     const desde12 = ymd(new Date(Date.UTC(hoje.getUTCFullYear() - 1, hoje.getUTCMonth(), 1)));
     const desdeAno = `${hoje.getUTCFullYear() - 1}-01-01`;
     const desde90 = ymd(new Date(hoje.getTime() - 120 * 86400000));
-    const [saldos, cob, pag, vend, nf, cf, dv, ped, pc, cd, bd, meta] = await Promise.all([
+    const [saldos, cob, pag, vend, nf, cf, dv, ped, pc, cd, bd, meta, bdAtual] = await Promise.all([
       supabase.from("ca_saldos").select("saldo, ativo").limit(100),
       supabase.from("ca_cobrancas").select("valor, valor_pago, vencimento, pago_em, status, tipo").gte("vencimento", desde12).limit(5000),
       supabase.from("ca_contas_pagar").select("valor, valor_pago, vencimento, pago_em, status, categoria").gte("vencimento", desde12).limit(5000),
@@ -75,6 +76,7 @@ export function FinanceiroDashboard() {
       supabase.from("custo_atendimento_dia").select("dia, cliente_nome, valor, total_dia").gte("dia", desde90).limit(5000),
       supabase.from("financeiro_budget").select("id, tipo, nome, valores, ordem").eq("ano", anoBudget).order("ordem"),
       carregarMetaMensal().catch(() => null),
+      supabase.from("financeiro_budget").select("tipo, valores").eq("ano", anoAtual).eq("tipo", "receita"),
     ]);
     const falha = [saldos, cob, pag, vend, cf, dv, ped].find((r) => r.error);
     if (falha) { setErro(falha.error!.message); setCarregando(false); return; }
@@ -84,6 +86,7 @@ export function FinanceiroDashboard() {
       contasPagar: (pag.data ?? []) as Entrada["contasPagar"],
       vendas: (vend.data ?? []) as Entrada["vendas"],
       metaMensal: meta?.meta ?? 0,
+      metaPlanejada: bdAtual.error ? null : Array.from({ length: 12 }, (_, m) => (bdAtual.data ?? []).reduce((t, l: { valores: number[] }) => t + (Number((l.valores ?? [])[m]) || 0), 0)),
       nfse: nf.error ? null : ((nf.data ?? []) as NonNullable<Entrada["nfse"]>),
       custosFixos: (cf.data ?? []) as Entrada["custosFixos"],
       dividas: (dv.data ?? []) as Entrada["dividas"],
@@ -94,7 +97,7 @@ export function FinanceiroDashboard() {
     if (bd.error) { setBudgetOk(false); setBudget([]); }
     else { setBudgetOk(true); setBudget((bd.data ?? []).map((l: { id: string; tipo: "receita" | "custo"; nome: string; valores: number[] }) => ({ id: l.id, tipo: l.tipo, nome: l.nome, valores: (l.valores ?? []).map(Number) }))); }
     setCarregando(false);
-  }, [hoje, anoBudget]);
+  }, [hoje, anoBudget, anoAtual]);
 
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -157,7 +160,7 @@ export function FinanceiroDashboard() {
       </p>
 
       {/* Metas */}
-      <MetasAneis metas={r.metas} oculto={oculto} />
+      <MetasAneis metas={r.metas} oculto={oculto} origem={r.metasOrigem} ano={anoAtual} />
       {r.metas[2].meta === 0 && <p className="-mt-3 text-xs text-amber-700">A meta mensal está zerada porque não há custos fixos, parcelas ou materiais cadastrados.</p>}
 
       {/* Indicadores */}

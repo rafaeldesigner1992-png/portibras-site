@@ -21,6 +21,7 @@ export type Entrada = {
   vendas: Venda[];
   nfse: Nfse[] | null; // null = tabela de notas indisponível
   metaMensal: number;  // meta de vendas do mês (fixos + parcelas + materiais), a mesma regra do Financeiro
+  metaPlanejada?: number[] | null; // faturamento planejado mês a mês (jan..dez) do ano atual, do planejamento financeiro; tem prioridade
   custosFixos: CustoFixo[];
   dividas: Divida[];
   pedidos: Pedido[];
@@ -165,13 +166,18 @@ export function calcular(e: Entrada, hoje: Date) {
     return Math.max(c, 1);
   })();
   const feito = (de: string, ate: string) => r2(lancamentos.filter((x) => x.data >= de && x.data <= ate).reduce((t, x) => t + x.valor, 0));
-  const M = Math.max(n(e.metaMensal), 0);
+  const plan = (e.metaPlanejada ?? []).map((v) => Math.max(n(v), 0));
+  const usaPlano = plan.length === 12 && plan.some((v) => v > 0);
+  const M = usaPlano ? plan[mesNum - 1] : Math.max(n(e.metaMensal), 0);
+  const triIni = Math.floor((mesNum - 1) / 3) * 3;
+  const metaTri = usaPlano ? plan.slice(triIni, triIni + 3).reduce((a, b) => a + b, 0) : M * 3;
+  const metaAno = usaPlano ? plan.reduce((a, b) => a + b, 0) : M * 12;
   const metas = [
     { chave: "dia", rotulo: "Dia", meta: r2(M / diasUteis), feito: feito(hojeStr, hojeStr) },
-    { chave: "semana", rotulo: "Semana", meta: r2((M * 12) / 52), feito: feito(iniSemana, hojeStr) },
+    { chave: "semana", rotulo: "Semana", meta: r2((M / diasUteis) * 5), feito: feito(iniSemana, hojeStr) },
     { chave: "mes", rotulo: "Mês", meta: r2(M), feito: feito(`${mesAtual}-01`, hojeStr) },
-    { chave: "trimestre", rotulo: "Trimestre", meta: r2(M * 3), feito: feito(iniTri, hojeStr) },
-    { chave: "ano", rotulo: "Ano", meta: r2(M * 12), feito: feito(`${ano}-01-01`, hojeStr) },
+    { chave: "trimestre", rotulo: "Trimestre", meta: r2(metaTri), feito: feito(iniTri, hojeStr) },
+    { chave: "ano", rotulo: "Ano", meta: r2(metaAno), feito: feito(`${ano}-01-01`, hojeStr) },
   ].map((m) => ({ ...m, pct: m.meta > 0 ? (m.feito / m.meta) * 100 : null }));
 
   // ── Saldo dos últimos 90 dias, reconstruído de trás para frente pelo que foi pago e recebido ──
@@ -188,7 +194,7 @@ export function calcular(e: Entrada, hoje: Date) {
   }
 
   return {
-    metas, saldoSerie,
+    metas, saldoSerie, metasOrigem: usaPlano ? ("planejamento" as const) : ("custos" as const),
     saldo: r2(e.saldo),
     custos: { fixos: r2(fixos), parcelas: r2(parcelas), estrutural, saidasMedias: mediaSaidas },
     pedidos: {
