@@ -21,14 +21,15 @@ function Cartao({ titulo, valor, sub, tom, ajuda }: { titulo: string; valor: str
   );
 }
 
-function Barras({ dados, cor = "bg-emerald-500" }: { dados: { rotulo: string; valor: number }[]; cor?: string }) {
+function Barras({ dados, cor = "bg-emerald-500", valores = false }: { dados: { rotulo: string; valor: number }[]; cor?: string; valores?: boolean }) {
   const max = Math.max(...dados.map((d) => d.valor), 1);
   return (
-    <div className="flex h-24 items-end gap-1.5">
+    <div className="flex h-28 items-stretch gap-1.5">
       {dados.map((d) => (
-        <div key={d.rotulo} className="flex flex-1 flex-col items-center gap-1" title={`${d.rotulo}: ${brl(d.valor)}`}>
-          <div className={cn("w-full rounded-t", cor)} style={{ height: `${Math.max((d.valor / max) * 100, d.valor > 0 ? 4 : 0)}%` }} />
-          <span className="text-[10px] text-gray-400">{d.rotulo}</span>
+        <div key={d.rotulo} className="flex min-w-0 flex-1 flex-col items-center" title={`${d.rotulo}: ${brl(d.valor)}`}>
+          <span className="h-3 truncate text-[9px] tabular-nums text-gray-400">{valores && d.valor > 0 ? (d.valor >= 1000 ? `${Math.round(d.valor / 1000)}k` : Math.round(d.valor)) : ""}</span>
+          <div className="flex w-full flex-1 items-end"><div className={cn("w-full rounded-t", cor)} style={{ height: `${d.valor > 0 ? Math.max((d.valor / max) * 100, 4) : 0}%` }} /></div>
+          <span className="mt-1 text-[10px] text-gray-400">{d.rotulo}</span>
         </div>
       ))}
     </div>
@@ -54,11 +55,12 @@ export function FinanceiroDashboard() {
     const desde12 = ymd(new Date(Date.UTC(hoje.getUTCFullYear() - 1, hoje.getUTCMonth(), 1)));
     const desdeAno = `${hoje.getUTCFullYear() - 1}-01-01`;
     const desde90 = ymd(new Date(hoje.getTime() - 120 * 86400000));
-    const [saldos, cob, pag, vend, cf, dv, ped, pc, cd, bd] = await Promise.all([
+    const [saldos, cob, pag, vend, nf, cf, dv, ped, pc, cd, bd] = await Promise.all([
       supabase.from("ca_saldos").select("saldo, ativo").limit(100),
-      supabase.from("ca_cobrancas").select("valor, valor_pago, vencimento, pago_em, status").gte("vencimento", desde12).limit(5000),
+      supabase.from("ca_cobrancas").select("valor, valor_pago, vencimento, pago_em, status, tipo").gte("vencimento", desde12).limit(5000),
       supabase.from("ca_contas_pagar").select("valor, valor_pago, vencimento, pago_em, status, categoria").gte("vencimento", desde12).limit(5000),
       supabase.from("ca_vendas").select("valor_total, status, data_emissao").gte("data_emissao", desdeAno).limit(5000),
+      supabase.from("ca_nfse").select("valor_servicos, situacao, data_emissao").gte("data_emissao", desdeAno).limit(10000),
       supabase.from("financeiro_custos_fixos").select("valor_mensal, ativo").limit(500),
       supabase.from("financeiro_dividas").select("parcela_mensal, valor_total, valor_pago, ativo").limit(500),
       supabase.from("logistica_pedidos").select("id, cliente_nome, cliente_empresa, valor_venda, tipo_cobranca, etapa, status_cobranca, criado_em").gte("criado_em", desde12).limit(5000),
@@ -73,6 +75,7 @@ export function FinanceiroDashboard() {
       cobrancas: (cob.data ?? []) as Entrada["cobrancas"],
       contasPagar: (pag.data ?? []) as Entrada["contasPagar"],
       vendas: (vend.data ?? []) as Entrada["vendas"],
+      nfse: nf.error ? null : ((nf.data ?? []) as NonNullable<Entrada["nfse"]>),
       custosFixos: (cf.data ?? []) as Entrada["custosFixos"],
       dividas: (dv.data ?? []) as Entrada["dividas"],
       pedidos: (ped.data ?? []) as Entrada["pedidos"],
@@ -131,20 +134,21 @@ export function FinanceiroDashboard() {
       </div>
 
       {/* Linha 1 */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Cartao titulo="Saldo em contas" valor={brl(r.saldo)} sub="Contas bancárias no Conta Azul" tom={r.saldo < 0 ? "ruim" : "bom"} />
         <Cartao titulo="Custos totais mensais" valor={brl(r.custos.estrutural)}
           sub={`Fixos ${brl(r.custos.fixos)} + parcelas ${brl(r.custos.parcelas)}. Saídas reais: ${brl(r.custos.saidasMedias)}/mês`}
           ajuda="Estrutura da empresa (custos fixos ativos + parcelas de dívidas em aberto). As saídas reais são a média das contas pagas nos últimos 6 meses." />
         <Cartao titulo="Margem de contribuição" valor={pct(r.pedidos.contribuicaoPct)}
-          sub={r.pedidos.total ? `Pedidos dos últimos 12 meses (${r.pedidos.total}). ${r.pedidos.comCusto} com custo lançado` : "Sem pedidos com valor de venda"}
+          sub={r.pedidos.comCusto ? `Só pedidos com custo lançado: ${r.pedidos.comCusto} de ${r.pedidos.total} (12 meses)` : `Nenhum dos ${r.pedidos.total} pedidos tem custo lançado ainda`}
           tom={r.pedidos.contribuicaoPct === null ? undefined : r.pedidos.contribuicaoPct >= 45 ? "bom" : r.pedidos.contribuicaoPct >= 25 ? "atencao" : "ruim"}
           ajuda="(Venda − custos variáveis do pedido) ÷ venda. Só vale quando os custos do pedido estão lançados." />
         <Cartao titulo="Margem média dos pedidos" valor={pct(r.pedidos.margemMediaPct)}
-          sub={r.pedidos.lucroPorPedido === null ? "—" : `Sobra por pedido depois de rachar a estrutura: ${brl(r.pedidos.lucroPorPedido)}`}
+          sub={r.pedidos.lucroPorPedido === null ? "Precisa de pedidos com custo lançado" : `Sobra por pedido depois de rachar a estrutura: ${brl(r.pedidos.lucroPorPedido)}`}
           tom={r.pedidos.lucroPorPedido === null ? undefined : r.pedidos.lucroPorPedido > 0 ? "bom" : "ruim"}
           ajuda="Média simples das margens de cada pedido. O lucro por pedido desconta a estrutura mensal dividida pelos pedidos por mês." />
         <Cartao titulo="Ponto de equilíbrio" valor={r.equilibrio.valor === null ? "—" : brl(r.equilibrio.valor)}
-          sub={r.equilibrio.valor === null ? "Precisa da margem de contribuição" : r.equilibrio.falta === 0 ? `Atingido: vendido ${brl(r.equilibrio.vendidoNoMes)} no mês` : `Falta vender ${brl(r.equilibrio.falta ?? 0)} (vendido no mês: ${brl(r.equilibrio.vendidoNoMes)})`}
+          sub={r.equilibrio.valor === null ? "Sem custos cadastrados" : r.equilibrio.semCustos ? `Mínimo (só a estrutura), pois faltam custos nos pedidos. Vendido no mês: ${brl(r.equilibrio.vendidoNoMes)}` : r.equilibrio.falta === 0 ? `Atingido: vendido ${brl(r.equilibrio.vendidoNoMes)} no mês` : `Falta vender ${brl(r.equilibrio.falta ?? 0)} (vendido no mês: ${brl(r.equilibrio.vendidoNoMes)})`}
           tom={r.equilibrio.valor === null ? undefined : r.equilibrio.falta === 0 ? "bom" : "atencao"}
           ajuda="Estrutura mensal ÷ margem de contribuição. É quanto a empresa precisa vender no mês para não ter prejuízo." />
       </div>
@@ -165,15 +169,15 @@ export function FinanceiroDashboard() {
             Saldo {brl(r.saldo)}{r.caixa.folego !== null ? ` · dá para ${r.caixa.folego.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} meses de saídas` : ""}
             {r.caixa.cobertura !== null ? ` · entradas cobrem ${pct(r.caixa.cobertura * 100, 0)} das saídas` : ""}.
           </p>
-          <div className="mt-3"><Barras dados={r.caixa.fluxo.map((f) => ({ rotulo: MESES[Number(f.mes.slice(5)) - 1], valor: f.entradas }))} /></div>
-          <p className="mt-1 text-[11px] text-gray-400">Barras: entradas recebidas por mês. Só contam contas com data de pagamento no Conta Azul.</p>
+          <div className="mt-3"><Barras dados={r.caixa.fluxo.map((f) => ({ rotulo: MESES[Number(f.mes.slice(5)) - 1], valor: f.entradas }))} valores /></div>
+          <p className="mt-1 text-[11px] text-gray-400">Barras: entradas recebidas por mês (cobranças pagas no Conta Azul).</p>
         </div>
 
         <div className="space-y-4">
           <Cartao titulo="Faturamento no ano" valor={brl(r.faturamento.ano)}
-            sub={`Vendas emitidas em ${hoje.getUTCFullYear()}, sem canceladas`} tom="bom" />
+            sub={r.faturamento.fonte === "notas" ? `${r.faturamento.notas} notas fiscais de serviço emitidas em ${hoje.getUTCFullYear()} (canceladas e com falha ficam de fora)` : `${r.faturamento.notas} vendas faturadas em ${hoje.getUTCFullYear()}. As notas fiscais ainda não foram sincronizadas`} tom="bom" />
           <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <Barras dados={r.faturamento.porMes.map((m) => ({ rotulo: MESES[Number(m.mes.slice(5)) - 1], valor: m.valor }))} cor="bg-[#1a6b2f]" />
+            <Barras dados={r.faturamento.porMes.map((m) => ({ rotulo: MESES[Number(m.mes.slice(5)) - 1], valor: m.valor }))} cor="bg-[#1a6b2f]" valores />
           </div>
         </div>
       </div>
