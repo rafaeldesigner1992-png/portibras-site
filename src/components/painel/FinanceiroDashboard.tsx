@@ -55,11 +55,12 @@ export function FinanceiroDashboard() {
     const desde12 = ymd(new Date(Date.UTC(hoje.getUTCFullYear() - 1, hoje.getUTCMonth(), 1)));
     const desdeAno = `${hoje.getUTCFullYear() - 1}-01-01`;
     const desde90 = ymd(new Date(hoje.getTime() - 120 * 86400000));
-    const [saldos, cob, pag, vend, cf, dv, ped, pc, cd, bd] = await Promise.all([
+    const [saldos, cob, pag, vend, nf, cf, dv, ped, pc, cd, bd] = await Promise.all([
       supabase.from("ca_saldos").select("saldo, ativo").limit(100),
       supabase.from("ca_cobrancas").select("valor, valor_pago, vencimento, pago_em, status, tipo").gte("vencimento", desde12).limit(5000),
       supabase.from("ca_contas_pagar").select("valor, valor_pago, vencimento, pago_em, status, categoria").gte("vencimento", desde12).limit(5000),
       supabase.from("ca_vendas").select("valor_total, status, data_emissao").gte("data_emissao", desdeAno).limit(5000),
+      supabase.from("ca_nfse").select("valor_servicos, situacao, data_emissao").gte("data_emissao", desdeAno).limit(10000),
       supabase.from("financeiro_custos_fixos").select("valor_mensal, ativo").limit(500),
       supabase.from("financeiro_dividas").select("parcela_mensal, valor_total, valor_pago, ativo").limit(500),
       supabase.from("logistica_pedidos").select("id, cliente_nome, cliente_empresa, valor_venda, tipo_cobranca, etapa, status_cobranca, criado_em").gte("criado_em", desde12).limit(5000),
@@ -74,6 +75,7 @@ export function FinanceiroDashboard() {
       cobrancas: (cob.data ?? []) as Entrada["cobrancas"],
       contasPagar: (pag.data ?? []) as Entrada["contasPagar"],
       vendas: (vend.data ?? []) as Entrada["vendas"],
+      nfse: nf.error ? null : ((nf.data ?? []) as NonNullable<Entrada["nfse"]>),
       custosFixos: (cf.data ?? []) as Entrada["custosFixos"],
       dividas: (dv.data ?? []) as Entrada["dividas"],
       pedidos: (ped.data ?? []) as Entrada["pedidos"],
@@ -173,7 +175,7 @@ export function FinanceiroDashboard() {
 
         <div className="space-y-4">
           <Cartao titulo="Faturamento no ano" valor={brl(r.faturamento.ano)}
-            sub={`${r.faturamento.notas} vendas faturadas em ${hoje.getUTCFullYear()} (orçamentos e canceladas ficam de fora)`} tom="bom" />
+            sub={r.faturamento.fonte === "notas" ? `${r.faturamento.notas} notas fiscais de serviço emitidas em ${hoje.getUTCFullYear()} (canceladas e com falha ficam de fora)` : `${r.faturamento.notas} vendas faturadas em ${hoje.getUTCFullYear()}. As notas fiscais ainda não foram sincronizadas`} tom="bom" />
           <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
             <Barras dados={r.faturamento.porMes.map((m) => ({ rotulo: MESES[Number(m.mes.slice(5)) - 1], valor: m.valor }))} cor="bg-[#1a6b2f]" valores />
           </div>

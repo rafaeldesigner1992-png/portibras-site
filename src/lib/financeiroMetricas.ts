@@ -3,6 +3,7 @@
 
 export type Cobranca = { valor: number; valor_pago: number | null; vencimento: string | null; pago_em: string | null; status?: string | null; tipo?: string | null };
 export type ContaPagar = { valor: number; valor_pago: number | null; vencimento: string | null; pago_em: string | null; status?: string | null; categoria?: string | null };
+export type Nfse = { valor_servicos: number; situacao: string | null; data_emissao: string | null };
 export type Venda = { valor_total: number; status: string | null; data_emissao: string | null };
 export type CustoFixo = { valor_mensal: number; ativo: boolean };
 export type Divida = { parcela_mensal: number; valor_total: number; valor_pago: number; ativo: boolean };
@@ -18,6 +19,7 @@ export type Entrada = {
   cobrancas: Cobranca[];
   contasPagar: ContaPagar[];
   vendas: Venda[];
+  nfse: Nfse[] | null; // null = tabela de notas indisponível
   custosFixos: CustoFixo[];
   dividas: Divida[];
   pedidos: Pedido[];
@@ -41,6 +43,8 @@ const statusTexto = (st: unknown) => {
   try { const j = JSON.parse(raw); return `${j?.nome ?? j?.NOME ?? ""} ${j?.descricao ?? j?.DESCRICAO ?? ""}`.toUpperCase(); } catch { return raw.toUpperCase(); }
 };
 /** Venda de verdade = faturada (nota emitida) e não cancelada depois. Orçamentos ficam de fora. */
+/** Nota fiscal de serviço que vale como venda: emitida com sucesso, nunca cancelada ou com falha. */
+export const nfseValida = (st: string | null | undefined) => { const t = String(st ?? "").toUpperCase(); return /EMITID|NORMAL|PROCESSAD|GERAD|SUCESSO/.test(t) && !/CANCEL|FALHA|ERRO|REJEIT/.test(t); };
 export const vendaFaturada = (st: unknown) => { const t = statusTexto(st); return /FATURAD/.test(t) && !/CANCEL|ESTORN|DEVOLV/.test(t); };
 const RECEBIDO = ["RECEIVED", "PAID", "ACQUITTED", "RECEBIDO", "PAGO"];
 const CANCELADO = ["CANCELED", "CANCELLED", "CANCELADO"];
@@ -93,15 +97,21 @@ export function calcular(e: Entrada, hoje: Date) {
   // ── Ponto de equilíbrio ──
   const semCustos = !(contribuicaoPct && contribuicaoPct > 0);
   const pontoEquilibrio = !semCustos ? r2(estrutural / (contribuicaoPct! / 100)) : estrutural > 0 ? estrutural : null;
-  const vendidoNoMes = e.vendas.filter((v) => vendaFaturada(v.status) && v.data_emissao?.slice(0, 7) === mesAtual).reduce((s, v) => s + n(v.valor_total), 0);
+  // Faturamento = notas fiscais emitidas no Conta Azul (fonte de verdade). Sem a tabela de notas, usa as vendas faturadas.
+  const notasOk = e.nfse !== null && e.nfse.length > 0;
+  const fonte: "notas" | "vendas" = notasOk ? "notas" : "vendas";
+  const lancamentos: { valor: number; data: string }[] = notasOk
+    ? e.nfse!.filter((x) => nfseValida(x.situacao) && x.data_emissao).map((x) => ({ valor: n(x.valor_servicos), data: x.data_emissao! }))
+    : e.vendas.filter((v) => vendaFaturada(v.status) && v.data_emissao).map((v) => ({ valor: n(v.valor_total), data: v.data_emissao! }));
+  const vendidoNoMes = lancamentos.filter((x) => x.data.slice(0, 7) === mesAtual).reduce((s, x) => s + x.valor, 0);
   const faltaParaEquilibrio = pontoEquilibrio === null ? null : Math.max(0, r2(pontoEquilibrio - vendidoNoMes));
 
   // ── Faturamento do ano ──
-  const vendasAno = e.vendas.filter((v) => vendaFaturada(v.status) && v.data_emissao?.startsWith(ano));
-  const faturamentoAno = r2(vendasAno.reduce((s, v) => s + n(v.valor_total), 0));
+  const vendasAno = lancamentos.filter((x) => x.data.startsWith(ano));
+  const faturamentoAno = r2(vendasAno.reduce((s, x) => s + x.valor, 0));
   const porMesAno = Array.from({ length: 12 }, (_, i) => {
     const ym = `${ano}-${String(i + 1).padStart(2, "0")}`;
-    return { mes: ym, valor: r2(vendasAno.filter((v) => v.data_emissao!.slice(0, 7) === ym).reduce((s, v) => s + n(v.valor_total), 0)) };
+    return { mes: ym, valor: r2(vendasAno.filter((x) => x.data.slice(0, 7) === ym).reduce((s, x) => s + x.valor, 0)) };
   });
 
   // ── A cobrar (pedidos vendidos e ainda não cobrados) ──
@@ -149,7 +159,7 @@ export function calcular(e: Entrada, hoje: Date) {
       total: totalValidos, comCusto, somaVenda: r2(somaVenda), contribuicaoPct, margemMediaPct, margemMediaReais, pedidosPorMes, lucroPorPedido,
     },
     equilibrio: { valor: pontoEquilibrio, vendidoNoMes: r2(vendidoNoMes), falta: faltaParaEquilibrio, semCustos },
-    faturamento: { ano: faturamentoAno, porMes: porMesAno, notas: vendasAno.length },
+    faturamento: { ano: faturamentoAno, porMes: porMesAno, notas: vendasAno.length, fonte },
     aCobrar: { total: aCobrar, qtd: aCobrarLista.length, lista: aCobrarLista.slice(0, 6) },
     caixa: { fluxo, mediaEntradas, mediaSaidas, liquido: r2(mediaEntradas - mediaSaidas), cobertura, folego, saude, temHistorico },
     execucao: { visitas, custoPorVisita, custoMedioDia, clientes: clientesCusto, viagemEmPedidos: r2(totalViagem) },
