@@ -28,6 +28,7 @@ import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
 import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
 import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
 import { Route as PainelPortalRouteImport } from './routes/painel/portal'
+import { Route as PainelPlanejamentoRouteImport } from './routes/painel/planejamento'
 import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
 import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
 import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
@@ -138,6 +139,11 @@ const PainelPortalRoute = PainelPortalRouteImport.update({
   path: '/portal',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelPlanejamentoRoute = PainelPlanejamentoRouteImport.update({
+  id: '/planejamento',
+  path: '/planejamento',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelPessoasRoute = PainelPessoasRouteImport.update({
   id: '/pessoas',
   path: '/pessoas',
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
@@ -261,6 +268,7 @@ export interface FileRoutesByTo {
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
@@ -297,6 +305,7 @@ export interface FileRoutesById {
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/pessoas': typeof PainelPessoasRoute
+  '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/pessoas'
+    | '/painel/planejamento'
     | '/painel/portal'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/pessoas'
+    | '/painel/planejamento'
     | '/painel/portal'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
@@ -402,6 +413,7 @@ export interface FileRouteTypes {
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/pessoas'
+    | '/painel/planejamento'
     | '/painel/portal'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
@@ -562,6 +574,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelPortalRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/planejamento': {
+      id: '/painel/planejamento'
+      path: '/planejamento'
+      fullPath: '/painel/planejamento'
+      preLoaderRoute: typeof PainelPlanejamentoRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/pessoas': {
       id: '/painel/pessoas'
       path: '/pessoas'
@@ -677,6 +696,7 @@ interface PainelRouteChildren {
   PainelOrcamentosRoute: typeof PainelOrcamentosRoute
   PainelOrganogramaRoute: typeof PainelOrganogramaRoute
   PainelPessoasRoute: typeof PainelPessoasRoute
+  PainelPlanejamentoRoute: typeof PainelPlanejamentoRoute
   PainelPortalRoute: typeof PainelPortalRoute
   PainelScriptVendasRoute: typeof PainelScriptVendasRoute
   PainelIndexRoute: typeof PainelIndexRoute
@@ -697,6 +717,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelOrcamentosRoute: PainelOrcamentosRoute,
   PainelOrganogramaRoute: PainelOrganogramaRoute,
   PainelPessoasRoute: PainelPessoasRoute,
+  PainelPlanejamentoRoute: PainelPlanejamentoRoute,
   PainelPortalRoute: PainelPortalRoute,
   PainelScriptVendasRoute: PainelScriptVendasRoute,
   PainelIndexRoute: PainelIndexRoute,
