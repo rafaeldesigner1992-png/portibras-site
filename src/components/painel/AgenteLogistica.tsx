@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bot, CalendarCheck, Check, ChevronDown, FileUp, Loader2, PackageCheck, Paperclip, Sparkles } from "lucide-react";
+import { Bot, CalendarCheck, Check, ChevronDown, ExternalLink, FileText, FileUp, Loader2, PackageCheck, Paperclip, Sparkles, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { calcularPlano, fmtBR, horasFmt, textoCliente, type Extracao, type TempoServico } from "@/lib/planoEntrega";
@@ -9,6 +9,7 @@ type Linha = { id: string; nome: string; quantidade: number; unidade: string | n
 type TempoRow = TempoServico & { id: string; origem: string };
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+type Doc = { nome: string; path: string; bucket: "propostas" | "dts-documentos"; origem: "comercial" | "anexo" };
 const paraBase64 = (f: File) => new Promise<string>((ok, no) => {
   const r = new FileReader();
   r.onload = () => ok(String(r.result).split(",")[1] ?? "");
@@ -28,6 +29,47 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
   const [msg, setMsg] = useState<{ t: "ok" | "erro"; s: string } | null>(null);
   const [compras, setCompras] = useState<Linha[]>([]);
   const [verTempos, setVerTempos] = useState(false);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [docsOk, setDocsOk] = useState(false);
+  const [subindo, setSubindo] = useState(false);
+
+  const carregarDocs = useCallback(async () => {
+    const lista: Doc[] = [];
+    const { data: ped } = await supabase.from("logistica_pedidos").select("crm_lead_id").eq("id", pedido.id).maybeSingle();
+    if (ped?.crm_lead_id) {
+      const { data: os } = await supabase.from("crm_orcamentos_enviados").select("arquivo_nome, arquivo_path, escolhido").eq("lead_id", ped.crm_lead_id).not("arquivo_path", "is", null).order("escolhido", { ascending: false });
+      (os ?? []).slice(0, 1).forEach((o) => lista.push({ nome: o.arquivo_nome || "Orçamento do Comercial", path: o.arquivo_path as string, bucket: "propostas", origem: "comercial" }));
+    }
+    const { data: arq } = await supabase.storage.from("dts-documentos").list(`pedidos/${pedido.id}`, { limit: 50 });
+    (arq ?? []).filter((a) => a.name && !a.name.startsWith(".")).forEach((a) => lista.push({ nome: a.name.replace(/^\d+-/, ""), path: `pedidos/${pedido.id}/${a.name}`, bucket: "dts-documentos", origem: "anexo" }));
+    setDocs(lista); setDocsOk(true);
+  }, [pedido.id]);
+  useEffect(() => { void carregarDocs(); }, [carregarDocs]);
+
+  async function abrirDoc(d: Doc) {
+    const { data } = await supabase.storage.from(d.bucket).createSignedUrl(d.path, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
+    else setMsg({ t: "erro", s: "Não consegui abrir o arquivo." });
+  }
+  async function lerDoc(d: Doc) {
+    const { data, error } = await supabase.storage.from(d.bucket).download(d.path);
+    if (error || !data) { setMsg({ t: "erro", s: "Não consegui baixar o arquivo para o agente ler." }); return; }
+    await lerPdf(new File([data], d.nome, { type: "application/pdf" }));
+  }
+  async function anexarPedidoCliente(files: FileList) {
+    setSubindo(true); setMsg(null);
+    for (const f of Array.from(files)) {
+      const limpo = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "_");
+      const { error } = await supabase.storage.from("dts-documentos").upload(`pedidos/${pedido.id}/${Date.now()}-${limpo}`, f, { contentType: f.type || undefined, upsert: false });
+      if (error) { setMsg({ t: "erro", s: "Não consegui anexar: " + error.message }); break; }
+    }
+    await carregarDocs(); setSubindo(false);
+  }
+  async function removerDoc(d: Doc) {
+    if (!confirm(`Remover "${d.nome}" deste pedido?`)) return;
+    await supabase.storage.from(d.bucket).remove([d.path]);
+    await carregarDocs();
+  }
 
   const carregar = useCallback(async () => {
     const [pl, tm, aq] = await Promise.all([
@@ -129,6 +171,34 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
 
   return (
     <div className="space-y-5">
+      {/* 0. Documentos do pedido: orçamento do Comercial e pedido do cliente */}
+      <section className="rounded-xl border border-gray-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Paperclip className="h-4 w-4 text-[#1a6b2f]" /> Documentos do pedido</p>
+            <p className="text-xs text-gray-500">{docsOk && !docs.some((d) => d.origem === "comercial") ? "Nenhum PDF veio do Comercial. Anexe aqui o pedido que o cliente fechou." : "O orçamento do Comercial aparece aqui sozinho. Você também pode anexar o pedido do cliente."}</p>
+          </div>
+          <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#1a6b2f] px-3 py-2 text-sm font-semibold text-[#1a6b2f] hover:bg-[#1a6b2f]/5", subindo && "pointer-events-none opacity-60")}>
+            {subindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Anexar pedido do cliente
+            <input type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" className="hidden" onChange={(e) => { if (e.target.files?.length) void anexarPedidoCliente(e.target.files); e.target.value = ""; }} />
+          </label>
+        </div>
+        {docs.length > 0 && (
+          <ul className="mt-3 divide-y divide-gray-100 text-sm">
+            {docs.map((d) => (
+              <li key={d.path} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="flex min-w-0 items-center gap-2 text-gray-800"><FileText className="h-4 w-4 shrink-0 text-gray-400" /><span className="truncate">{d.nome}</span><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", d.origem === "comercial" ? "bg-sky-100 text-sky-700" : "bg-emerald-100 text-emerald-700")}>{d.origem === "comercial" ? "do Comercial" : "pedido do cliente"}</span></span>
+                <span className="flex items-center gap-3 text-xs">
+                  <button onClick={() => void abrirDoc(d)} className="inline-flex items-center gap-1 text-gray-600 hover:text-gray-900"><ExternalLink className="h-3.5 w-3.5" /> Abrir</button>
+                  {/\.pdf$/i.test(d.nome) && <button onClick={() => void lerDoc(d)} disabled={lendo} className="font-semibold text-[#1a6b2f] hover:underline disabled:opacity-50">Ler com o agente</button>}
+                  {d.origem === "anexo" && <button onClick={() => void removerDoc(d)} className="text-gray-400 hover:text-red-500" title="Remover"><Trash2 className="h-3.5 w-3.5" /></button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* 1. Orçamento */}
       <section className="rounded-xl border border-gray-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
