@@ -1,0 +1,160 @@
+// Regras de cálculo do dashboard financeiro. Funções puras: recebem os dados já lidos e devolvem números.
+// Nada aqui inventa valor: sem dado suficiente, o campo vem null e a tela explica.
+
+export type Cobranca = { valor: number; valor_pago: number | null; vencimento: string | null; pago_em: string | null; status?: string | null };
+export type ContaPagar = { valor: number; valor_pago: number | null; vencimento: string | null; pago_em: string | null; status?: string | null; categoria?: string | null };
+export type Venda = { valor_total: number; status: string | null; data_emissao: string | null };
+export type CustoFixo = { valor_mensal: number; ativo: boolean };
+export type Divida = { parcela_mensal: number; valor_total: number; valor_pago: number; ativo: boolean };
+export type Pedido = {
+  id: string; cliente_nome: string | null; cliente_empresa: string | null; valor_venda: number | null;
+  tipo_cobranca: string | null; etapa: string | null; status_cobranca: string | null; criado_em: string;
+};
+export type PedidoCusto = { pedido_id: string; categoria: string; valor: number; quantidade: number | null };
+export type CustoDia = { dia: string; cliente_nome: string | null; valor: number; total_dia: number };
+
+export type Entrada = {
+  saldo: number;
+  cobrancas: Cobranca[];
+  contasPagar: ContaPagar[];
+  vendas: Venda[];
+  custosFixos: CustoFixo[];
+  dividas: Divida[];
+  pedidos: Pedido[];
+  pedidoCustos: PedidoCusto[];
+  custosDia: CustoDia[];
+};
+
+const n = (v: unknown) => Number(v) || 0;
+const r2 = (v: number) => Math.round(v * 100) / 100;
+export const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const addMonths = (ym: string, k: number) => {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + k, 1));
+  return d.toISOString().slice(0, 7);
+};
+const cancelada = (s: string | null | undefined) => /cancel/i.test(s ?? "");
+
+/** Pedido que entra nas médias: vendido de verdade, com valor, não cancelado e cobrado do cliente. */
+export const pedidoValido = (p: Pedido) =>
+  n(p.valor_venda) > 0 && p.etapa !== "cancelado" && p.tipo_cobranca !== "sem_cobranca";
+
+export function calcular(e: Entrada, hoje: Date) {
+  const hojeStr = ymd(hoje);
+  const mesAtual = hojeStr.slice(0, 7);
+  const ano = hojeStr.slice(0, 4);
+
+  // ── Custos da estrutura ──
+  const fixos = e.custosFixos.filter((c) => c.ativo).reduce((s, c) => s + n(c.valor_mensal), 0);
+  const parcelas = e.dividas.filter((d) => d.ativo && n(d.valor_pago) < n(d.valor_total)).reduce((s, d) => s + n(d.parcela_mensal), 0);
+  const estrutural = r2(fixos + parcelas);
+
+  // ── Pedidos (últimos 12 meses): margem de contribuição e lucro por pedido ──
+  const desde = ymd(new Date(Date.UTC(hoje.getUTCFullYear() - 1, hoje.getUTCMonth(), hoje.getUTCDate())));
+  const custoDe = new Map<string, number>();
+  for (const c of e.pedidoCustos) custoDe.set(c.pedido_id, (custoDe.get(c.pedido_id) ?? 0) + n(c.valor) * (n(c.quantidade) || 1));
+  const pedidos = e.pedidos.filter((p) => pedidoValido(p) && p.criado_em.slice(0, 10) >= desde);
+  const linhas = pedidos.map((p) => {
+    const venda = n(p.valor_venda), custo = custoDe.get(p.id) ?? 0;
+    return { venda, custo, margem: venda - custo };
+  });
+  const somaVenda = linhas.reduce((s, l) => s + l.venda, 0);
+  const somaMargem = linhas.reduce((s, l) => s + l.margem, 0);
+  const comCusto = linhas.filter((l) => l.custo > 0).length;
+  const contribuicaoPct = somaVenda > 0 ? (somaMargem / somaVenda) * 100 : null;
+  const margemMediaPct = linhas.length ? (linhas.reduce((s, l) => s + l.margem / l.venda, 0) / linhas.length) * 100 : null;
+  const meses = (() => {
+    if (!pedidos.length) return 1;
+    const primeiro = pedidos.map((p) => p.criado_em.slice(0, 7)).sort()[0];
+    let k = 1, m = primeiro;
+    while (m < mesAtual && k < 12) { m = addMonths(m, 1); k++; }
+    return k;
+  })();
+  const pedidosPorMes = linhas.length / meses;
+  const margemMediaReais = linhas.length ? somaMargem / linhas.length : null;
+  const lucroPorPedido = margemMediaReais !== null && pedidosPorMes > 0 ? margemMediaReais - estrutural / pedidosPorMes : null;
+
+  // ── Ponto de equilíbrio ──
+  const pontoEquilibrio = contribuicaoPct && contribuicaoPct > 0 ? r2(estrutural / (contribuicaoPct / 100)) : null;
+  const vendidoNoMes = e.vendas.filter((v) => !cancelada(v.status) && v.data_emissao?.slice(0, 7) === mesAtual).reduce((s, v) => s + n(v.valor_total), 0);
+  const faltaParaEquilibrio = pontoEquilibrio === null ? null : Math.max(0, r2(pontoEquilibrio - vendidoNoMes));
+
+  // ── Faturamento do ano ──
+  const vendasAno = e.vendas.filter((v) => !cancelada(v.status) && v.data_emissao?.startsWith(ano));
+  const faturamentoAno = r2(vendasAno.reduce((s, v) => s + n(v.valor_total), 0));
+  const porMesAno = Array.from({ length: 12 }, (_, i) => {
+    const ym = `${ano}-${String(i + 1).padStart(2, "0")}`;
+    return { mes: ym, valor: r2(vendasAno.filter((v) => v.data_emissao!.slice(0, 7) === ym).reduce((s, v) => s + n(v.valor_total), 0)) };
+  });
+
+  // ── A cobrar (pedidos vendidos e ainda não cobrados) ──
+  const aCobrarLista = e.pedidos
+    .filter((p) => n(p.valor_venda) > 0 && p.etapa !== "cancelado" && p.tipo_cobranca !== "sem_cobranca" && p.status_cobranca !== "cobrado_total")
+    .sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const aCobrar = r2(aCobrarLista.reduce((s, p) => s + n(p.valor_venda), 0));
+
+  // ── Saúde do caixa: 6 meses fechados ──
+  const ultimos = Array.from({ length: 6 }, (_, i) => addMonths(mesAtual, -(6 - i)));
+  const fluxo = ultimos.map((ym) => ({
+    mes: ym,
+    entradas: r2(e.cobrancas.filter((c) => c.pago_em?.slice(0, 7) === ym).reduce((s, c) => s + (n(c.valor_pago) || n(c.valor)), 0)),
+    saidas: r2(e.contasPagar.filter((c) => c.pago_em?.slice(0, 7) === ym).reduce((s, c) => s + (n(c.valor_pago) || n(c.valor)), 0)),
+  }));
+  const mediaEntradas = r2(fluxo.reduce((s, f) => s + f.entradas, 0) / 6);
+  const mediaSaidas = r2(fluxo.reduce((s, f) => s + f.saidas, 0) / 6);
+  const temHistorico = fluxo.some((f) => f.entradas > 0 || f.saidas > 0);
+  const cobertura = mediaSaidas > 0 ? mediaEntradas / mediaSaidas : null;
+  const folego = mediaSaidas > 0 ? e.saldo / mediaSaidas : null;
+  const saude: "verde" | "amarelo" | "vermelho" | null = !temHistorico || cobertura === null || folego === null ? null
+    : cobertura >= 1.1 && folego >= 2 ? "verde" : cobertura >= 1 || folego >= 1 ? "amarelo" : "vermelho";
+
+  // ── Custo médio de execução por cliente (rateio do dia: combustível, pedágio, alimentação) ──
+  const corte = ymd(new Date(hoje.getTime() - 90 * 86400000));
+  const dias = e.custosDia.filter((c) => c.dia >= corte);
+  const visitas = dias.length;
+  const custoPorVisita = visitas ? r2(dias.reduce((s, c) => s + n(c.valor), 0) / visitas) : null;
+  const diasDistintos = new Set(dias.map((c) => c.dia)).size;
+  const custoMedioDia = diasDistintos ? r2(Array.from(new Map(dias.map((c) => [c.dia, n(c.total_dia)])).values()).reduce((s, v) => s + v, 0) / diasDistintos) : null;
+  const porCliente = new Map<string, { nome: string; total: number; visitas: number }>();
+  for (const c of dias) {
+    const k = (c.cliente_nome ?? "Sem nome").trim() || "Sem nome";
+    const cur = porCliente.get(k) ?? { nome: k, total: 0, visitas: 0 };
+    cur.total += n(c.valor); cur.visitas += 1; porCliente.set(k, cur);
+  }
+  const clientesCusto = Array.from(porCliente.values()).map((c) => ({ ...c, media: r2(c.total / c.visitas), total: r2(c.total) }))
+    .sort((a, b) => b.media - a.media).slice(0, 6);
+  const totalViagem = e.pedidoCustos.filter((c) => c.categoria === "combustivel" || c.categoria === "pedagio").reduce((s, c) => s + n(c.valor) * (n(c.quantidade) || 1), 0);
+
+  return {
+    saldo: r2(e.saldo),
+    custos: { fixos: r2(fixos), parcelas: r2(parcelas), estrutural, saidasMedias: mediaSaidas },
+    pedidos: {
+      total: linhas.length, comCusto, somaVenda: r2(somaVenda), contribuicaoPct, margemMediaPct, margemMediaReais, pedidosPorMes, lucroPorPedido,
+    },
+    equilibrio: { valor: pontoEquilibrio, vendidoNoMes: r2(vendidoNoMes), falta: faltaParaEquilibrio },
+    faturamento: { ano: faturamentoAno, porMes: porMesAno },
+    aCobrar: { total: aCobrar, qtd: aCobrarLista.length, lista: aCobrarLista.slice(0, 6) },
+    caixa: { fluxo, mediaEntradas, mediaSaidas, liquido: r2(mediaEntradas - mediaSaidas), cobertura, folego, saude, temHistorico },
+    execucao: { visitas, custoPorVisita, custoMedioDia, clientes: clientesCusto, viagemEmPedidos: r2(totalViagem) },
+  };
+}
+
+export type Resultado = ReturnType<typeof calcular>;
+
+/** Orçamento anual: sugestão a partir do que a empresa já faz hoje. Tudo editável depois. */
+export function sugerirBudget(r: Resultado, crescimentoPct: number) {
+  const fator = 1 + crescimentoPct / 100;
+  const base = r.faturamento.ano;
+  const meses = r.faturamento.porMes;
+  const mesesComVenda = meses.filter((m) => m.valor > 0).length;
+  const mediaMensal = mesesComVenda ? base / mesesComVenda : 0;
+  const receita = Array(12).fill(r2(mediaMensal * fator));
+  const contrib = (r.pedidos.contribuicaoPct ?? 100) / 100;
+  const variaveis = receita.map((v) => r2(v * (1 - contrib)));
+  return [
+    { tipo: "receita", nome: "Faturamento (vendas)", valores: receita },
+    { tipo: "custo", nome: "Custos variáveis", valores: variaveis },
+    { tipo: "custo", nome: "Custos fixos", valores: Array(12).fill(r2(r.custos.fixos)) },
+    { tipo: "custo", nome: "Parcelas de dívidas", valores: Array(12).fill(r2(r.custos.parcelas)) },
+  ] as { tipo: "receita" | "custo"; nome: string; valores: number[] }[];
+}

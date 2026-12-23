@@ -10,6 +10,8 @@ import {
   FileText, Repeat, MoreVertical, CalendarDays, Link2, Copy, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FinanceiroDashboard } from "@/components/painel/FinanceiroDashboard";
+import { CalendarioEconomico } from "@/components/painel/CalendarioEconomico";
 
 // ─── Interfaces Conta Azul ────────────────────────────────────────────────────
 interface CaVenda {
@@ -249,7 +251,10 @@ function FinanceiroPage() {
 
   // ── UI state ──
   const [secaoAberta, setSecaoAberta] = useState<"config" | "custos" | "dividas" | "saude" | null>("saude");
-  const [abaAtiva, setAbaAtiva] = useState<"interno" | "conta-azul" | "vendas" | "compras">("interno");
+  const [abaAtiva, setAbaAtiva] = useState<"dashboard" | "lancamentos" | "vendas" | "calendario">("dashboard");
+  // Lançamentos unifica os internos e o Conta Azul; Compras abre como janela por cima de qualquer aba
+  const [visaoLanc, setVisaoLanc] = useState<"todos" | "internos" | "ca">("todos");
+  const [popupCompras, setPopupCompras] = useState(false);
 
   // ── Compras a Pagar ──────────────────────────────────────────────────────
   interface CompraPagar {
@@ -648,10 +653,10 @@ function FinanceiroPage() {
   }, [caConectado]);
 
   useEffect(() => {
-    if (abaAtiva === "conta-azul" && caConectado) {
+    if (abaAtiva === "lancamentos" && visaoLanc !== "internos" && caConectado) {
       carregarDadosCA();
     }
-  }, [abaAtiva, caConectado]);
+  }, [abaAtiva, visaoLanc, caConectado]);
 
   // Puxa do Conta Azul automaticamente ao abrir (no máx. a cada 30 min)
   useEffect(() => {
@@ -1064,13 +1069,13 @@ function FinanceiroPage() {
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuAcoes(false)} />
               <div className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl" style={{ background: "#0f1712" }}>
-                {abaAtiva === "interno" && (
+                {abaAtiva === "lancamentos" && visaoLanc !== "ca" && (
                   <button onClick={() => { setMenuAcoes(false); setForm({ descricao: "", tipo: "receita", valor: 0, categoria: "", data: new Date().toISOString().slice(0, 10), pago: false }); setModal(true); }}
                     className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-semibold text-[#1a6b2f]">
                     <Plus className="h-4 w-4" /> Novo lançamento
                   </button>
                 )}
-                {abaAtiva === "compras" && (
+                {popupCompras && (
                   <button onClick={() => { setMenuAcoes(false); abrirNovaCompra(); }}
                     className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-semibold text-orange-600">
                     <Plus className="h-4 w-4" /> Nova conta a pagar
@@ -1094,7 +1099,7 @@ function FinanceiroPage() {
                     <RefreshCw className={cn("h-4 w-4", sincronizando && "animate-spin")} /> {sincronizando ? "Sincronizando…" : "Sincronizar agora"}
                   </button>
                 )}
-                {abaAtiva === "conta-azul" && caConectado && (
+                {abaAtiva === "lancamentos" && visaoLanc !== "internos" && caConectado && (
                   <button onClick={() => { setMenuAcoes(false); debugContratos(); }}
                     className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-orange-600">
                     🔍 Debug
@@ -1131,7 +1136,7 @@ function FinanceiroPage() {
             <Link2 className="h-4 w-4" />
             App da família
           </button>
-          {abaAtiva === "conta-azul" && caConectado && (
+          {abaAtiva === "lancamentos" && visaoLanc !== "internos" && caConectado && (
             <>
               <button
                 onClick={debugContratos}
@@ -1150,7 +1155,7 @@ function FinanceiroPage() {
               </button>
             </>
           )}
-          {abaAtiva === "interno" && (
+          {abaAtiva === "lancamentos" && visaoLanc !== "ca" && (
             <button
               onClick={() => { setForm({ descricao: "", tipo: "receita", valor: 0, categoria: "", data: new Date().toISOString().slice(0, 10), pago: false }); setModal(true); }}
               className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]"
@@ -1158,7 +1163,7 @@ function FinanceiroPage() {
               <Plus className="h-4 w-4" /> Lançamento
             </button>
           )}
-          {abaAtiva === "compras" && (
+          {popupCompras && (
             <button
               onClick={abrirNovaCompra}
               className="flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-orange-700"
@@ -1238,19 +1243,16 @@ function FinanceiroPage() {
       )}
 
       {/* Abas */}
-      <div className="flex max-w-full flex-wrap gap-2">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         {([
-          { key: "interno", label: "Lançamentos internos" },
+          { key: "dashboard", label: "📊 Dashboard" },
+          { key: "lancamentos", label: "💰 Lançamentos" },
           { key: "vendas", label: "📦 Vendas" },
-          { key: "compras", label: "🛒 Compras" },
-          { key: "conta-azul", label: "💙 Conta Azul" },
+          { key: "calendario", label: "📅 Calendário" },
         ] as const).map(({ key, label }) => (
           <button
             key={key}
-            onClick={() => {
-              setAbaAtiva(key);
-              if (key === "compras") { carregarComprasPagar(); carregarAquisicoesFin(); }
-            }}
+            onClick={() => setAbaAtiva(key)}
             className={cn(
               "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors",
               abaAtiva === key
@@ -1261,10 +1263,36 @@ function FinanceiroPage() {
             {label}
           </button>
         ))}
+        <button
+          onClick={() => { setPopupCompras(true); carregarComprasPagar(); carregarAquisicoesFin(); }}
+          className="ml-auto shrink-0 whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-medium text-orange-700 hover:bg-orange-100"
+        >
+          🛒 Compras
+        </button>
       </div>
 
-      {/* ══════════ ABA COMPRAS ══════════ */}
-      {abaAtiva === "compras" && (
+      {abaAtiva === "dashboard" && <FinanceiroDashboard />}
+      {abaAtiva === "calendario" && <CalendarioEconomico />}
+
+      {abaAtiva === "lancamentos" && (
+        <div className="flex w-fit rounded-lg border border-gray-200 bg-white text-xs font-semibold">
+          {([["todos", "Tudo"], ["internos", "Internos"], ["ca", "💙 Conta Azul"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setVisaoLanc(k)} className={cn("px-3 py-2 first:rounded-l-lg last:rounded-r-lg", visaoLanc === k ? "bg-[#1a6b2f] text-white" : "text-gray-500 hover:bg-gray-50")}>{l}</button>
+          ))}
+        </div>
+      )}
+
+      {/* ══════════ COMPRAS (janela) ══════════ */}
+      {popupCompras && (
+        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4" onClick={(e) => e.target === e.currentTarget && setPopupCompras(false)}>
+          <div className="my-6 w-full max-w-5xl rounded-2xl bg-gray-50 p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-gray-900">🛒 Compras dos serviços (Logística)</h2>
+              <div className="flex items-center gap-2">
+                <button onClick={abrirNovaCompra} className="flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700"><Plus className="h-4 w-4" /> Nova conta a pagar</button>
+                <button onClick={() => setPopupCompras(false)} className="rounded-lg border border-gray-200 bg-white p-2 text-gray-500 hover:bg-gray-100"><X className="h-4 w-4" /></button>
+              </div>
+            </div>
         <div className="space-y-5">
           {/* Sub-abas pendente / pago */}
           <div className="flex items-center gap-3">
@@ -1402,6 +1430,8 @@ function FinanceiroPage() {
               </div>
             );
           })()}
+        </div>
+          </div>
         </div>
       )}
 
@@ -2040,7 +2070,7 @@ function FinanceiroPage() {
       )}
 
       {/* ══════════ ABA CONTA AZUL ══════════ */}
-      {abaAtiva === "conta-azul" && (
+      {abaAtiva === "lancamentos" && visaoLanc !== "internos" && (
         <ContaAzulView
           conectado={caConectado}
           carregando={carregandoCA}
@@ -2058,7 +2088,7 @@ function FinanceiroPage() {
         />
       )}
 
-      {abaAtiva === "interno" && (<>
+      {abaAtiva === "lancamentos" && visaoLanc !== "ca" && (<>
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
