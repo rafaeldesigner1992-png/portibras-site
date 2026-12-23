@@ -4,6 +4,7 @@ import { Compass, Megaphone, Handshake, Truck, DollarSign, Plus, Pencil, Trash2,
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { QuadroMetas } from "@/components/painel/QuadroMetas";
 import { OrcamentoPlanejamento } from "@/components/painel/OrcamentoPlanejamento";
 import { MarketingInvestimento, CrescimentoContratos, SlaEntrega } from "@/components/painel/PlanejamentoModelos";
 
@@ -142,7 +143,7 @@ function PlanejamentoPage() {
       </div>
 
       {carregando ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div> : aba === "geral" ? (
-        <VisaoGeral resumo={resumo} abrir={setAba} />
+        <VisaoGeral resumo={resumo} abrir={setAba} quadro={<QuadroMetas ano={ano} itens={itens} abrir={setAba} />} />
       ) : (
         <PaginaArea ano={ano} membros={membros} area={AREAS.find((a) => a.id === aba)!} itens={itens.filter((i) => i.area === aba)} novo={(tipo) => setEdicao({ area: aba, tipo, status: "planejado", unidade: tipo === "meta" ? "brl" : null })} editar={setEdicao} apagar={apagar} mudarStatus={mudarStatus} desabilitado={semTabela} />
       )}
@@ -156,7 +157,7 @@ function Aba({ ativo, onClick, icon: Icon, nome }: { ativo: boolean; onClick: ()
   return <button onClick={onClick} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold", ativo ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800")}><Icon className="h-4 w-4" /> {nome}</button>;
 }
 
-function VisaoGeral({ resumo, abrir }: { resumo: ResumoItem[]; abrir: (a: Area) => void }) {
+function VisaoGeral({ resumo, abrir, quadro }: { resumo: ResumoItem[]; abrir: (a: Area) => void; quadro: React.ReactNode }) {
   const trimestres = [1, 2, 3, 4];
   return (
     <div className="space-y-5">
@@ -170,6 +171,7 @@ function VisaoGeral({ resumo, abrir }: { resumo: ResumoItem[]; abrir: (a: Area) 
           </button>
         ))}
       </div>
+      {quadro}
       <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
         <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Linha do tempo das iniciativas</p>
         <div className="grid gap-3 md:grid-cols-4">

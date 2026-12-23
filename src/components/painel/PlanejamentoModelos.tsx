@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Save, Plus, Trash2, Megaphone, TrendingUp, Timer } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { nfseValida, vendaFaturada, pedidoValido, type Pedido } from "@/lib/financeiroMetricas";
-import { contratosParaCobrir, crescimentoNecessario, diasUteis, funilReverso, mediana, projecao, recorrenteMensal, vendaAvulsaNecessaria } from "@/lib/planejamentoCalculos";
+import { contratosParaCobrir, planoMarketing, crescimentoNecessario, diasUteis, funilReverso, mediana, projecao, recorrenteMensal, vendaAvulsaNecessaria } from "@/lib/planejamentoCalculos";
 import { cn } from "@/lib/utils";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -83,7 +83,7 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
   const [receita, setReceita] = useState<number[] | null>(null);
   const [real, setReal] = useState<{ ticket: number | null; conversao: number | null }>({ ticket: null, conversao: null });
   const [carregando, setCarregando] = useState(true);
-  const [contr, setContr] = useState<{ rec: number[]; novos: number[] } | null>(null);
+  const [contr, setContr] = useState<{ rec: number[]; novos: number[]; existente: number; valor: number } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -97,7 +97,7 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
       // contratos planejados na aba Comercial: reduzem a venda avulsa e entram como vendas a conquistar
       const cm = await supabase.from("planejamento_modelos").select("dados").eq("ano", ano).eq("chave", "crescimento").maybeSingle();
       const c = cm.data?.dados as Partial<DadosCres> | undefined;
-      if (c?.contratosNovos?.some((n) => n > 0) || (c?.recorrenteHoje ?? 0) > 0) setContr({ rec: recorrenteMensal(c?.recorrenteHoje ?? 0, c?.valorContrato ?? 0, c?.contratosNovos ?? Array(12).fill(0)), novos: c?.contratosNovos ?? Array(12).fill(0) });
+      if (c?.contratosNovos?.some((n) => n > 0) || (c?.recorrenteHoje ?? 0) > 0) setContr({ rec: recorrenteMensal(c?.recorrenteHoje ?? 0, c?.valorContrato ?? 0, c?.contratosNovos ?? Array(12).fill(0)), novos: c?.contratosNovos ?? Array(12).fill(0), existente: c?.recorrenteHoje ?? 0, valor: c?.valorContrato ?? 0 });
       const validos = ((ped.data ?? []) as Pedido[]).filter(pedidoValido);
       const ticket = validos.length ? soma(validos.map((p) => Number(p.valor_venda) || 0)) / validos.length : null;
       const conv = !orc.error && orc.count ? Math.min((validos.length / orc.count) * 100, 100) : null;
@@ -107,10 +107,8 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
     })();
   }, [ano, setDados]);
 
-  const avulsa = useMemo(() => (receita ? (contr ? vendaAvulsaNecessaria(receita, contr.rec) : receita) : Array(12).fill(0)), [receita, contr]);
-  const funil = useMemo(() => funilReverso(avulsa, dados, contr?.novos), [avulsa, dados, contr]);
-  const sugerido = funil.map((f) => f.investimento);
-  const planejado = sugerido.map((s, k) => dados.investimento[k] ?? s);
+  const plano = useMemo(() => planoMarketing(receita ?? Array(12).fill(0), dados, contr ? { recorrenteHoje: contr.existente, valorContrato: contr.valor, contratosNovos: contr.novos } : null), [receita, dados, contr]);
+  const { avulsa, funil, sugerido, investimento: planejado } = plano;
   const totalInv = soma(planejado), totalFat = soma(receita ?? []);
   const mudar = (k: number, v: string) => setDados((d) => ({ ...d, investimento: d.investimento.map((x, j) => (j === k ? (v.trim() === "" ? null : lerNum(v)) : x)) }));
 

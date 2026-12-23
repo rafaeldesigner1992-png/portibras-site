@@ -61,3 +61,18 @@ export function diasUteis(de: Date | string, ate: Date | string): number {
   for (let t = ini + 86400000; t <= fim; t += 86400000) { const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) n++; }
   return n;
 }
+
+export type ModeloMkt = Funil & { investimento: (number | null)[] };
+export type ModeloCres = { base: number; crescimento: number; coberturaRecorrente: number; valorContrato: number; recorrenteHoje: number; contratosNovos: number[] };
+
+/** Plano de marketing mês a mês: a mesma conta da aba Marketing, usada também no quadro de metas. */
+export function planoMarketing(receita: number[], mkt: ModeloMkt, cres?: Partial<ModeloCres> | null) {
+  const novos = cres?.contratosNovos ?? Array(12).fill(0);
+  const temContratos = !!cres && (novos.some((n) => n > 0) || (cres.recorrenteHoje ?? 0) > 0);
+  const rec = temContratos ? recorrenteMensal(cres!.recorrenteHoje ?? 0, cres!.valorContrato ?? 0, novos) : Array(12).fill(0);
+  const avulsa = temContratos ? vendaAvulsaNecessaria(receita, rec) : receita;
+  const funil = funilReverso(avulsa, mkt, temContratos ? novos : undefined);
+  const sugerido = funil.map((f) => f.investimento);
+  const investimento = sugerido.map((s, k) => mkt.investimento?.[k] ?? s);
+  return { temContratos, recorrente: rec, avulsa, novos: temContratos ? novos : Array(12).fill(0), funil, sugerido, investimento };
+}
