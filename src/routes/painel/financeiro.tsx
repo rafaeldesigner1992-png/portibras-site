@@ -7,7 +7,7 @@ import {
   Loader2, Car, Building2, AlertTriangle, Trash2, Pencil,
   BarChart3, Target, Gauge, CreditCard, ChevronDown, ChevronUp, Info,
   RefreshCw, ExternalLink, Clock, CheckCircle2, XCircle, AlertCircle,
-  FileText, Repeat, MoreVertical, CalendarDays, Copy, ChevronLeft, ChevronRight
+  FileText, Repeat, MoreVertical, CalendarDays, Link2, Copy, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -622,6 +622,11 @@ function FinanceiroPage() {
   const [agendaUrl, setAgendaUrl] = useState<string | null>(null);
   const [agendaErro, setAgendaErro] = useState<string | null>(null);
   const [agendaCopiado, setAgendaCopiado] = useState(false);
+  // Ponte com o app Finanças da Família (só leitura)
+  const [modalPonte, setModalPonte] = useState(false);
+  const [ponteUrl, setPonteUrl] = useState<string | null>(null);
+  const [ponteErro, setPonteErro] = useState<string | null>(null);
+  const [ponteCopiado, setPonteCopiado] = useState(false);
   const autoSyncFeito = React.useRef(false);
   const [caConectado, setCaConectado] = useState(false);
   const [filtroMeses, setFiltroMeses] = useState<1 | 2 | 3>(1);
@@ -670,6 +675,24 @@ function FinanceiroPage() {
     } catch (e) {
       setAgendaErro("Não consegui gerar o link. A função ical-vencimentos já foi publicada no Supabase?");
     }
+  }
+  async function abrirPonte() {
+    setMenuAcoes(false);
+    setModalPonte(true);
+    setPonteErro(null);
+    setPonteCopiado(false);
+    if (ponteUrl) return;
+    try {
+      const { data, error } = await supabase.functions.invoke("resumo-familia", { body: { action: "link" } });
+      if (error || !data?.url) throw new Error(error?.message ?? data?.error ?? "sem resposta");
+      setPonteUrl(data.url as string);
+    } catch {
+      setPonteErro("Não consegui gerar o link. Só administradores podem gerar, e a função resumo-familia precisa estar publicada no Supabase.");
+    }
+  }
+  async function copiarPonte() {
+    if (!ponteUrl) return;
+    try { await navigator.clipboard.writeText(ponteUrl); setPonteCopiado(true); setTimeout(() => setPonteCopiado(false), 2000); } catch { /* ignora */ }
   }
   async function copiarAgenda() {
     if (!agendaUrl) return;
@@ -1061,6 +1084,10 @@ function FinanceiroPage() {
                   className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-gray-700">
                   <CalendarDays className="h-4 w-4" /> Agenda de vencimentos
                 </button>
+                <button onClick={abrirPonte}
+                  className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-gray-700">
+                  <Link2 className="h-4 w-4" /> Ligar ao app da família
+                </button>
                 {caConectado && (
                   <button onClick={() => { setMenuAcoes(false); sincronizarCA(); }} disabled={sincronizando}
                     className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3.5 text-left text-sm font-medium text-gray-700 disabled:opacity-50">
@@ -1164,6 +1191,37 @@ function FinanceiroPage() {
                     <p>Ajustes → Agenda → Contas → Adicionar conta → Outra → <strong>Adicionar agenda assinada</strong> e cole o link.</p>
                   </div>
                   <p className="text-[11px] text-gray-400">Este link é privado: quem o tiver consegue ver os vencimentos. Não compartilhe.</p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: ponte com o app Finanças da Família */}
+      {modalPonte && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={e => e.target === e.currentTarget && setModalPonte(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+              <h3 className="flex items-center gap-2 font-semibold text-gray-900"><Link2 className="h-5 w-5 text-blue-600" /> Ligar ao app da família</h3>
+              <button onClick={() => setModalPonte(false)} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="space-y-4 px-5 py-5">
+              <p className="text-sm text-gray-600">O app Finanças da Família lê daqui, <strong>só para leitura</strong>: saldos, custos fixos, contas a pagar e a receber, dívidas, pró-labore e adiantamento. Nada é alterado no Conta Azul nem neste sistema.</p>
+              {ponteErro ? (
+                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{ponteErro}</p>
+              ) : !ponteUrl ? (
+                <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Gerando o link…</div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <code className="min-w-0 flex-1 break-all text-[11px] text-gray-700 select-all">{ponteUrl}</code>
+                    <button onClick={copiarPonte} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-xs font-semibold text-white">
+                      {ponteCopiado ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{ponteCopiado ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
+                  <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">Cole este link no app Finanças da Família (Gestão da empresa → Ligar ao sistema Portibras).</p>
+                  <p className="text-[11px] text-gray-400">Este link é privado e dá acesso aos números financeiros da empresa. Não compartilhe nem envie por mensagem.</p>
                 </>
               )}
             </div>
