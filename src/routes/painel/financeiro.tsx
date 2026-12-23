@@ -1123,6 +1123,14 @@ function FinanceiroPage() {
             <CalendarDays className="h-4 w-4" />
             Agenda
           </button>
+          <button
+            onClick={abrirPonte}
+            className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            title="Gerar o link que liga estes números ao app Finanças da Família"
+          >
+            <Link2 className="h-4 w-4" />
+            App da família
+          </button>
           {abaAtiva === "conta-azul" && caConectado && (
             <>
               <button
