@@ -4,13 +4,33 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 export type Funil = { ticket: number; conversao: number; leadParaOrc: number; cpl: number };
 
 /** De trás para frente: quanto faturar → quantas vendas, orçamentos e contatos → quanto investir. */
-export function funilReverso(faturamento: number[], f: Funil) {
+export function funilReverso(faturamento: number[], f: Funil, vendasExtras?: number[]) {
   const ok = f.ticket > 0 && f.conversao > 0 && f.leadParaOrc > 0;
-  return faturamento.map((fat) => {
+  return faturamento.map((fat, k) => {
     if (!ok) return { vendas: 0, orcamentos: 0, leads: 0, investimento: 0 };
-    const vendas = fat / f.ticket, orcamentos = vendas / (f.conversao / 100), leads = orcamentos / (f.leadParaOrc / 100);
+    const vendas = fat / f.ticket + (vendasExtras?.[k] ?? 0), orcamentos = vendas / (f.conversao / 100), leads = orcamentos / (f.leadParaOrc / 100);
     return { vendas: Math.ceil(vendas), orcamentos: Math.ceil(orcamentos), leads: Math.ceil(leads), investimento: r2(Math.ceil(leads) * f.cpl) };
   });
+}
+
+/**
+ * Receita recorrente de cada mês: contratos que já existem (continuam o ano todo) mais os contratos novos.
+ * Cada contrato novo passa a faturar no mês em que entra e segue faturando até o fim do período (12 meses de contrato).
+ */
+export function recorrenteMensal(existente: number, valorContrato: number, novosPorMes: number[]) {
+  let acumulados = 0;
+  return novosPorMes.map((n) => { acumulados += n; return r2(existente + acumulados * valorContrato); });
+}
+
+/** O que ainda precisa ser vendido avulso em cada mês depois de descontar o que os contratos já garantem. */
+export const vendaAvulsaNecessaria = (planejado: number[], recorrente: number[]) => planejado.map((p, k) => r2(Math.max(p - (recorrente[k] ?? 0), 0)));
+
+/** Quantos contratos novos faltam e como distribuí-los (o mais cedo possível, em partes iguais) para chegar a `alvoMensal` de recorrência em dezembro. */
+export function contratosParaCobrir(existente: number, valorContrato: number, alvoMensal: number, meses = 12) {
+  if (valorContrato <= 0) return null;
+  const total = Math.max(Math.ceil((alvoMensal - existente) / valorContrato), 0);
+  const base = Math.floor(total / meses), resto = total % meses;
+  return { total, porMes: Array.from({ length: meses }, (_, k) => base + (k < resto ? 1 : 0)) };
 }
 
 /** Faturamento mês a mês com crescimento composto sobre a base mensal de hoje. */
