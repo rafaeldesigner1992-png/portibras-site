@@ -30,3 +30,14 @@ export function crescimentoNecessario(base: number, alvoAno: number, meses = 12)
 }
 
 export const mediana = (v: number[]) => { if (!v.length) return null; const s = [...v].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** Dias úteis (seg a sex) entre duas datas: conta os dias depois de `de` até `ate`, inclusive. Sem feriados. */
+export function diasUteis(de: Date | string, ate: Date | string): number {
+  const a = new Date(de), b = new Date(ate);
+  const ini = Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
+  const fim = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate());
+  if (fim <= ini) return 0;
+  let n = 0;
+  for (let t = ini + 86400000; t <= fim; t += 86400000) { const w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) n++; }
+  return n;
+}

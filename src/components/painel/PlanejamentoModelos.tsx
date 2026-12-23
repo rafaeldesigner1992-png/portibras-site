@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Save, Plus, Trash2, Megaphone, TrendingUp, Timer } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { nfseValida, vendaFaturada, pedidoValido, type Pedido } from "@/lib/financeiroMetricas";
-import { crescimentoNecessario, funilReverso, mediana, projecao } from "@/lib/planejamentoCalculos";
+import { crescimentoNecessario, diasUteis, funilReverso, mediana, projecao } from "@/lib/planejamentoCalculos";
 import { cn } from "@/lib/utils";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -241,17 +241,38 @@ const ETAPAS_PADRAO: EtapaSla[] = [
 ];
 export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] }) {
   const { dados, setDados, salvar, tabelaOk, msg } = useModelo<{ etapas: EtapaSla[] }>(ano, "sla", { etapas: ETAPAS_PADRAO });
-  const [real, setReal] = useState<{ tipo: string; n: number; mediana: number }[] | null>(null);
+  type Real = { tipo: string; n: number; mediana: number }[];
+  const [real, setReal] = useState<Real | null>(null);
+  const [exata, setExata] = useState(false); // true = usa a data de conclusão registrada
+  const [pedidos, setPedidos] = useState<{ concl: { dias: number }[]; abertos: { cliente: string; dias: number; etapa: string }[] }>({ concl: [], abertos: [] });
   const carregar = useCallback(async () => {
     const desde = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
-    const { data, error } = await supabase.from("logistica_pedidos").select("tipo_servico, etapa, criado_em, atualizado_em").eq("etapa", "concluido").gte("criado_em", desde).limit(5000);
-    if (error) { setReal([]); return; }
+    let q = await supabase.from("logistica_pedidos").select("tipo_servico, etapa, criado_em, atualizado_em, concluido_em, cliente_empresa, cliente_nome").gte("criado_em", desde).neq("arquivado", true).limit(5000);
+    let comData = true;
+    if (q.error) { // a coluna de conclusão ainda não existe: usa a última alteração como aproximação
+      comData = false;
+      q = await supabase.from("logistica_pedidos").select("tipo_servico, etapa, criado_em, atualizado_em, cliente_empresa, cliente_nome").gte("criado_em", desde).neq("arquivado", true).limit(5000) as typeof q;
+    }
+    if (q.error) { setReal([]); return; }
+    setExata(comData);
     const g: Record<string, number[]> = {};
-    for (const p of data ?? []) { const d = (Date.parse(p.atualizado_em) - Date.parse(p.criado_em)) / 86400000; if (d >= 0) (g[p.tipo_servico || "sem tipo"] ??= []).push(d); }
+    const concl: { dias: number }[] = [];
+    const abertos: { cliente: string; dias: number; etapa: string }[] = [];
+    const agora = new Date();
+    for (const p of (q.data ?? []) as any[]) {
+      if (p.etapa === "concluido") {
+        const fim = comData && p.concluido_em ? p.concluido_em : p.atualizado_em;
+        const d = diasUteis(p.criado_em, fim);
+        (g[p.tipo_servico || "sem tipo"] ??= []).push(d); concl.push({ dias: d });
+      } else if (p.etapa !== "cancelado") abertos.push({ cliente: p.cliente_empresa || p.cliente_nome || "Sem nome", dias: diasUteis(p.criado_em, agora), etapa: p.etapa });
+    }
     setReal(Object.entries(g).map(([tipo, v]) => ({ tipo, n: v.length, mediana: mediana(v)! })).sort((a, b) => b.n - a.n));
+    setPedidos({ concl, abertos });
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
   const total = soma(dados.etapas.map((e) => e.prazo));
+  const dentro = pedidos.concl.length ? Math.round((pedidos.concl.filter((c) => c.dias <= total).length / pedidos.concl.length) * 100) : null;
+  const atrasados = pedidos.abertos.filter((a) => a.dias > total).sort((a, b) => b.dias - a.dias);
   const mud = (i: number, p: Partial<EtapaSla>) => setDados({ etapas: dados.etapas.map((e, k) => (k === i ? { ...e, ...p } : e)) });
   const campoT = "mt-0.5 w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-orange-400";
   return (
@@ -259,9 +280,18 @@ export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] })
       rodape={<Salvar onClick={salvar} ok={tabelaOk} msg={msg} />}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Card t="Prazo total do SLA" v={`${total} dias úteis`} s="soma das etapas abaixo" />
-        {(real ?? []).slice(0, 2).map((r) => <Card key={r.tipo} t={`Hoje · ${r.tipo}`} v={`${num(r.mediana)} dias`} s={`mediana de ${r.n} pedido(s) concluído(s) em 12 meses`} />)}
+        {(real ?? []).slice(0, 2).map((r) => <Card key={r.tipo} t={`Hoje · ${r.tipo}`} v={`${num(r.mediana)} dias úteis`} s={`mediana de ${r.n} pedido(s) concluído(s) em 12 meses`} />)}
         {real && real.length === 0 && <Card t="Hoje" v="—" s="sem pedidos concluídos para medir" />}
+        {dentro !== null && <Card t="Concluídos dentro do SLA" v={`${dentro}%`} s={`${pedidos.concl.length} pedido(s) em 12 meses, contando da criação do pedido`} />}
+        <Card t="Em andamento além do SLA" v={String(atrasados.length)} s={`de ${pedidos.abertos.length} pedido(s) abertos`} />
       </div>
+      {atrasados.length > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-red-700">Pedidos abertos acima de {total} dias úteis</p>
+          <ul className="mt-2 divide-y divide-red-100 text-sm">{atrasados.slice(0, 8).map((a, k) => <li key={k} className="flex justify-between gap-3 py-1"><span className="truncate text-gray-800">{a.cliente} <span className="text-xs text-gray-500">· {a.etapa.replace("_", " ")}</span></span><b className="shrink-0 text-red-700">{a.dias} dias úteis</b></li>)}</ul>
+          {atrasados.length > 8 && <p className="mt-1 text-xs text-red-700">e mais {atrasados.length - 8}.</p>}
+        </div>
+      )}
       <div className="space-y-2">
         {dados.etapas.map((e, i) => (
           <div key={i} className="grid gap-2 rounded-xl border border-gray-200 p-3 md:grid-cols-[1.1fr_2fr_6rem_1fr_2rem]">
@@ -274,7 +304,7 @@ export function SlaEntrega({ ano, membros }: { ano: number; membros: string[] })
         ))}
         <button onClick={() => setDados({ etapas: [...dados.etapas, { nome: "", entregavel: "", prazo: 1, responsavel: "" }] })} className="flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50"><Plus className="h-3.5 w-3.5" /> Adicionar etapa</button>
       </div>
-      <p className="text-[11px] text-gray-500">As etapas e os prazos começam como sugestão: ajuste ao que a equipe consegue cumprir com excelência. O "hoje" é a mediana entre a criação e a última alteração dos pedidos concluídos, uma aproximação até o sistema registrar a data de conclusão.</p>
+      <p className="text-[11px] text-gray-500">As etapas e os prazos começam como sugestão: ajuste ao que a equipe consegue cumprir com excelência. {exata ? "O prazo real conta da criação do pedido até a data de conclusão registrada pelo sistema (dias úteis, sem feriados)." : "O prazo real ainda é aproximado (criação até a última alteração). Rode supabase/migrations/20261226_pedido_conclusao.sql para o sistema passar a registrar a data de conclusão."}</p>
     </Caixa>
   );
 }
