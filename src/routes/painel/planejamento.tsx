@@ -4,6 +4,7 @@ import { Compass, Megaphone, Handshake, Truck, DollarSign, Plus, Pencil, Trash2,
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { OrcamentoPlanejamento } from "@/components/painel/OrcamentoPlanejamento";
 
 export const Route = createFileRoute("/painel/planejamento")({ component: PlanejamentoPage });
 
@@ -142,7 +143,7 @@ function PlanejamentoPage() {
       {carregando ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div> : aba === "geral" ? (
         <VisaoGeral resumo={resumo} abrir={setAba} />
       ) : (
-        <PaginaArea area={AREAS.find((a) => a.id === aba)!} itens={itens.filter((i) => i.area === aba)} novo={(tipo) => setEdicao({ area: aba, tipo, status: "planejado", unidade: tipo === "meta" ? "brl" : null })} editar={setEdicao} apagar={apagar} mudarStatus={mudarStatus} desabilitado={semTabela} />
+        <PaginaArea ano={ano} area={AREAS.find((a) => a.id === aba)!} itens={itens.filter((i) => i.area === aba)} novo={(tipo) => setEdicao({ area: aba, tipo, status: "planejado", unidade: tipo === "meta" ? "brl" : null })} editar={setEdicao} apagar={apagar} mudarStatus={mudarStatus} desabilitado={semTabela} />
       )}
 
       {edicao && <Editor item={edicao} membros={membros} fechar={() => setEdicao(null)} salvar={salvar} />}
@@ -191,13 +192,14 @@ function VisaoGeral({ resumo, abrir }: { resumo: ResumoItem[]; abrir: (a: Area) 
 }
 type ResumoItem = { id: Area; nome: string; icon: typeof Megaphone; cor: string; objetivos: Item[]; metas: Item[]; ini: Item[]; feitas: number; progresso: number | null };
 
-function PaginaArea({ area, itens, novo, editar, apagar, mudarStatus, desabilitado }: { area: (typeof AREAS)[number]; itens: Item[]; novo: (t: Tipo) => void; editar: (i: Item) => void; apagar: (i: Item) => void; mudarStatus: (i: Item, s: Status) => void; desabilitado: boolean }) {
+function PaginaArea({ ano, area, itens, novo, editar, apagar, mudarStatus, desabilitado }: { ano: number; area: (typeof AREAS)[number]; itens: Item[]; novo: (t: Tipo) => void; editar: (i: Item) => void; apagar: (i: Item) => void; mudarStatus: (i: Item, s: Status) => void; desabilitado: boolean }) {
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
         <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400"><Lightbulb className="h-3.5 w-3.5" /> Perguntas para guiar o planejamento de {area.nome}</p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-600">{area.guia.map((g) => <li key={g}>{g}</li>)}</ul>
       </div>
+      {area.id === "financeiro" && <OrcamentoPlanejamento ano={ano} />}
       {(Object.keys(TIPOS) as Tipo[]).map((tipo) => {
         const T = TIPOS[tipo], lista = itens.filter((i) => i.tipo === tipo);
         return (
