@@ -3,6 +3,7 @@ import { Loader2, RefreshCw, Save, Sparkles, Info } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { calcular, sugerirBudget, ymd, type Entrada, type Resultado } from "@/lib/financeiroMetricas";
+import { EstrategiaCaixa } from "@/components/painel/EstrategiaCaixa";
 import { carregarMetaMensal } from "@/lib/metaMensal";
 import { SaldoCard, FluxoFaturamento, MetasAneis, Indicador } from "@/components/painel/IndicadoresVisuais";
 import { Eye, EyeOff } from "lucide-react";
@@ -232,6 +233,12 @@ export function FinanceiroDashboard() {
           </ul>
         </div>
       </div>
+
+      {/* Estratégia de caixa */}
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-gray-900">Estratégia de caixa</h2>
+        <EstrategiaCaixa oculto={oculto} hojeStr={ymd(hoje)} />
+      </section>
 
       {/* Orçamento */}
       <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
