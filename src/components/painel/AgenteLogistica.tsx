@@ -35,6 +35,10 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
   const [venda, setVenda] = useState<{ id: string | null; numero: string | null } | null>(null);
   const [lendoCA, setLendoCA] = useState(false);
   const [autoTentou, setAutoTentou] = useState(false);
+  type VendaCA = { id: string; numero: string | null; cliente_nome: string | null; valor_total: number | null; status: string | null; data_emissao: string | null };
+  const [candidatas, setCandidatas] = useState<VendaCA[] | null>(null);
+  const [buscaVenda, setBuscaVenda] = useState("");
+  const [buscando, setBuscando] = useState(false);
 
   const carregarDocs = useCallback(async () => {
     const lista: Doc[] = [];
@@ -98,6 +102,34 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [venda, ext, tempos, autoTentou, semTabelas]);
+
+  // Pedido sem venda ligada: procura as vendas FATURADAS do mesmo cliente (CNPJ, nome ou termo digitado)
+  async function procurarVendas(termo?: string) {
+    setBuscando(true);
+    const { data: ped } = await supabase.from("logistica_pedidos").select("cnpj, cliente_nome, cliente_empresa, valor_venda").eq("id", pedido.id).maybeSingle();
+    const cnpj = String(ped?.cnpj ?? "").replace(/\D/g, "");
+    const t = (termo ?? "").trim();
+    let q = supabase.from("ca_vendas").select("id, numero, cliente_nome, cliente_documento, valor_total, status, data_emissao").ilike("status", "%FATURAD%").order("data_emissao", { ascending: false }).limit(30);
+    if (t) q = q.or(`cliente_nome.ilike.%${t.replace(/[,%]/g, " ")}%,numero.eq.${t.replace(/\D/g, "") || "0"}`);
+    else {
+      const nome = String(ped?.cliente_empresa || ped?.cliente_nome || "").trim().split(/\s+/).filter((w) => w.length > 3).slice(0, 3).join("%");
+      const filtros = [cnpj.length >= 11 ? `cliente_documento.ilike.%${cnpj}%` : "", nome ? `cliente_nome.ilike.%${nome}%` : ""].filter(Boolean);
+      if (!filtros.length) { setCandidatas([]); setBuscando(false); return; }
+      q = q.or(filtros.join(","));
+    }
+    const { data } = await q;
+    let lista = (data ?? []) as VendaCA[];
+    // mais perto do valor do pedido primeiro
+    const alvo = Number(ped?.valor_venda ?? 0);
+    if (alvo) lista = [...lista].sort((a, b) => Math.abs(Number(a.valor_total ?? 0) - alvo) - Math.abs(Number(b.valor_total ?? 0) - alvo));
+    setCandidatas(lista); setBuscando(false);
+  }
+  async function vincularVenda(v: VendaCA) {
+    const { error } = await supabase.from("logistica_pedidos").update({ ca_venda_id: v.id, ca_venda_numero: v.numero }).eq("id", pedido.id);
+    if (error) { setMsg({ t: "erro", s: "Não consegui ligar a venda: " + error.message }); return; }
+    setVenda({ id: v.id, numero: v.numero }); setCandidatas(null); setAutoTentou(false);
+  }
+  useEffect(() => { if (venda && !venda.id && candidatas === null && !semTabelas) void procurarVendas(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [venda]);
 
   async function abrirDoc(d: Doc) {
     const { data } = await supabase.storage.from(d.bucket).createSignedUrl(d.path, 300);
@@ -276,6 +308,27 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
           </label>
           </div>
         </div>
+        {venda && !venda.id && (
+          <div className="mt-3 rounded-lg border border-gray-200 p-3">
+            <p className="text-xs font-semibold text-gray-700">Escolha a venda fechada deste cliente no Conta Azul</p>
+            {buscando && <p className="mt-2 text-xs text-gray-500">Procurando…</p>}
+            {candidatas && candidatas.length === 0 && !buscando && <p className="mt-2 text-xs text-gray-500">Não achei venda faturada com o CNPJ ou nome deste pedido. Busque pelo nome do cliente ou número da venda:</p>}
+            {candidatas && candidatas.length > 0 && (
+              <ul className="mt-2 divide-y divide-gray-100 text-sm">
+                {candidatas.slice(0, 8).map((v) => (
+                  <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                    <span className="text-gray-800">Venda {v.numero ?? "—"} · {v.cliente_nome} · <strong>{v.valor_total != null ? Number(v.valor_total).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—"}</strong>{v.data_emissao ? ` · ${new Date(v.data_emissao).toLocaleDateString("pt-BR")}` : ""}</span>
+                    <button onClick={() => void vincularVenda(v)} className="rounded-md bg-[#1a6b2f] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#155a27]">É esta</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-2 flex gap-2">
+              <input value={buscaVenda} onChange={(e) => setBuscaVenda(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void procurarVendas(buscaVenda); }} placeholder="Nome do cliente ou nº da venda" className="min-w-0 flex-1 rounded-lg border border-gray-200 px-2 py-1.5 text-sm" />
+              <button onClick={() => void procurarVendas(buscaVenda)} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Buscar</button>
+            </div>
+          </div>
+        )}
         {msg && <p className={cn("mt-3 rounded-lg px-3 py-2 text-sm", msg.t === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>{msg.s}</p>}
       </section>
 
