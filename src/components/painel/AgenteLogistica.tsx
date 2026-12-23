@@ -32,10 +32,14 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
   const [docs, setDocs] = useState<Doc[]>([]);
   const [docsOk, setDocsOk] = useState(false);
   const [subindo, setSubindo] = useState(false);
+  const [venda, setVenda] = useState<{ id: string | null; numero: string | null } | null>(null);
+  const [lendoCA, setLendoCA] = useState(false);
+  const [autoTentou, setAutoTentou] = useState(false);
 
   const carregarDocs = useCallback(async () => {
     const lista: Doc[] = [];
-    const { data: ped } = await supabase.from("logistica_pedidos").select("crm_lead_id").eq("id", pedido.id).maybeSingle();
+    const { data: ped } = await supabase.from("logistica_pedidos").select("crm_lead_id, ca_venda_id, ca_venda_numero").eq("id", pedido.id).maybeSingle();
+    setVenda({ id: (ped?.ca_venda_id as string) ?? null, numero: (ped?.ca_venda_numero as string) ?? null });
     if (ped?.crm_lead_id) {
       const { data: os } = await supabase.from("crm_orcamentos_enviados").select("arquivo_nome, arquivo_path, escolhido").eq("lead_id", ped.crm_lead_id).not("arquivo_path", "is", null).order("escolhido", { ascending: false });
       (os ?? []).slice(0, 1).forEach((o) => lista.push({ nome: o.arquivo_nome || "Orçamento do Comercial", path: o.arquivo_path as string, bucket: "propostas", origem: "comercial" }));
@@ -45,6 +49,55 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
     setDocs(lista); setDocsOk(true);
   }, [pedido.id]);
   useEffect(() => { void carregarDocs(); }, [carregarDocs]);
+
+  type ItemCA = { nome?: string; descricao?: string | null; quantidade?: number; unidade?: string | null; valor_unitario?: number | null; tipo?: string | null };
+  // Lê os itens da venda FECHADA (faturada) direto do Conta Azul e monta o rascunho do plano, sem PDF.
+  async function lerContaAzul(silencioso = false) {
+    if (!venda?.id) { if (!silencioso) setMsg({ t: "erro", s: "Este pedido ainda não está ligado a uma venda faturada do Conta Azul." }); return; }
+    setLendoCA(true); if (!silencioso) setMsg(null);
+    try {
+      let det: { itens?: ItemCA[]; total?: number | null; observacao?: string | null } | null = null;
+      const { data: gravado } = await supabase.from("crm_orcamentos_enviados").select("detalhe").eq("ca_venda_id", venda.id).not("detalhe", "is", null).limit(1).maybeSingle();
+      if (gravado?.detalhe && Array.isArray((gravado.detalhe as { itens?: unknown[] }).itens) && (gravado.detalhe as { itens: unknown[] }).itens.length) det = gravado.detalhe as typeof det;
+      if (!det) {
+        const { data, error } = await supabase.functions.invoke("detalhe-venda-conta-azul", { body: { venda_id: venda.id } });
+        if (error || !data?.ok) throw new Error(`Não consegui buscar a venda no Conta Azul: ${data?.error ?? error?.message ?? "erro"}`);
+        det = data.detalhe;
+      }
+      const itens = (det?.itens ?? []).filter((i) => i.nome);
+      if (!itens.length) throw new Error("A venda do Conta Azul não trouxe itens.");
+      const sem = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const casaServico = (t: string) => tempos.some((x) => x.palavras.split(",").some((w) => w.trim() && sem(t).includes(sem(w.trim()))));
+      const ehServico = (i: ItemCA) => {
+        const t = String(i.tipo ?? "").toLowerCase();
+        if (t.includes("serv")) return true;
+        if (t.includes("prod") || t.includes("mercad")) return false;
+        return casaServico(`${i.nome} ${i.descricao ?? ""}`);
+      };
+      const e: Extracao = {
+        cliente: pedido.cliente_empresa || pedido.cliente_nome || null,
+        materiais: itens.filter((i) => !ehServico(i)).map((i) => ({ descricao: i.nome as string, quantidade: Number(i.quantidade) || 1, unidade: i.unidade || "un", custo_unitario: null })),
+        servicos: itens.filter(ehServico).map((i) => ({ tipo: i.nome as string, descricao: `${i.nome}${i.descricao ? " - " + i.descricao : ""}`, quantidade: Number(i.quantidade) || 1 })),
+        pagamento: det?.total ? { total: det.total } : null,
+        observacoes: det?.observacao ?? null,
+      };
+      const { error } = await supabase.from("logistica_planos").upsert({ pedido_id: pedido.id, status: "rascunho", extracao: e, gerado_em: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+      setExt(e); setStatus("rascunho");
+      setMsg({ t: "ok", s: `Venda ${venda.numero ?? ""} do Conta Azul lida: ${e.materiais.length} material(is) e ${e.servicos.length} serviço(s). Confira a divisão abaixo e aprove.` });
+    } catch (er) { if (!silencioso) setMsg({ t: "erro", s: (er as Error).message }); }
+    setLendoCA(false);
+  }
+  // pedido com venda ligada e sem plano: já monta o rascunho sozinho (nada é lançado até você aprovar)
+  useEffect(() => {
+    if (autoTentou || !venda?.id || ext || tempos.length === 0 || semTabelas) return;
+    setAutoTentou(true);
+    void (async () => {
+      const { data } = await supabase.from("logistica_planos").select("pedido_id").eq("pedido_id", pedido.id).maybeSingle();
+      if (!data) await lerContaAzul(true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [venda, ext, tempos, autoTentou, semTabelas]);
 
   async function abrirDoc(d: Doc) {
     const { data } = await supabase.storage.from(d.bucket).createSignedUrl(d.path, 300);
@@ -175,8 +228,8 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
       <section className="rounded-xl border border-gray-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Paperclip className="h-4 w-4 text-[#1a6b2f]" /> Documentos do pedido</p>
-            <p className="text-xs text-gray-500">{docsOk && !docs.some((d) => d.origem === "comercial") ? "Nenhum PDF veio do Comercial. Anexe aqui o pedido que o cliente fechou." : "O orçamento do Comercial aparece aqui sozinho. Você também pode anexar o pedido do cliente."}</p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Paperclip className="h-4 w-4 text-[#1a6b2f]" /> Anexos do pedido</p>
+            <p className="text-xs text-gray-500">Opcional: guarde aqui o pedido ou a ordem de serviço do cliente. Os itens do plano vêm do Conta Azul.</p>
           </div>
           <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#1a6b2f] px-3 py-2 text-sm font-semibold text-[#1a6b2f] hover:bg-[#1a6b2f]/5", subindo && "pointer-events-none opacity-60")}>
             {subindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Anexar pedido do cliente
@@ -206,14 +259,22 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f]/10 text-[#1a6b2f]"><Bot className="h-5 w-5" /></span>
             <div>
               <p className="text-sm font-semibold text-gray-900">Agente de Logística</p>
-              <p className="text-xs text-gray-500">Lê o PDF do orçamento (Conta Azul) e monta compras, tarefas e prazos.</p>
+              <p className="text-xs text-gray-500">{venda?.id ? `Lê a venda fechada${venda.numero ? " nº " + venda.numero : ""} direto do Conta Azul e monta compras, tarefas e prazos.` : "Este pedido ainda não está ligado a uma venda faturada do Conta Azul. Enquanto isso, use o PDF do orçamento."}</p>
             </div>
           </div>
-          <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-semibold text-white hover:bg-[#155a27]", lendo && "pointer-events-none opacity-60")}>
+          <div className="flex flex-wrap items-center gap-2">
+          {venda?.id && (
+            <button onClick={() => void lerContaAzul()} disabled={lendoCA || lendo} className="inline-flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-semibold text-white hover:bg-[#155a27] disabled:opacity-60">
+              {lendoCA ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {lendoCA ? "Lendo o Conta Azul…" : ext ? "Reler do Conta Azul" : "Ler do Conta Azul"}
+            </button>
+          )}
+          <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold", venda?.id ? "border border-gray-300 text-gray-600 hover:bg-gray-50" : "bg-[#1a6b2f] text-white hover:bg-[#155a27]", (lendo || lendoCA) && "pointer-events-none opacity-60")}>
             {lendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-            {lendo ? "Lendo…" : ext ? "Ler outro PDF" : "Enviar PDF do orçamento"}
+            {lendo ? "Lendo…" : venda?.id ? "Usar PDF" : ext ? "Ler outro PDF" : "Enviar PDF do orçamento"}
             <input type="file" accept="application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void lerPdf(f); e.target.value = ""; }} />
           </label>
+          </div>
         </div>
         {msg && <p className={cn("mt-3 rounded-lg px-3 py-2 text-sm", msg.t === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>{msg.s}</p>}
       </section>
