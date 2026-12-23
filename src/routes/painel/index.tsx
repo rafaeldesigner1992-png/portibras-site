@@ -39,6 +39,7 @@ interface DashboardData {
   // Logística
   atendimentosEmAndamento: number;
   atendimentosProgramados: number;
+  pedidosEmExecucao: number;
   // Contratos CA
   caContratos: number;
   metaContratos: number;
@@ -363,8 +364,7 @@ function DashboardPage() {
 
         // CA — contratos ativos
         supabase.from("ca_contratos")
-          .select("id, valor, status")
-          .eq("status", "active"),
+          .select("id, valor, status"),
 
         // Meta de contratos da tabela metas_kpis
         supabase.from("metas_kpis")
@@ -473,7 +473,9 @@ function DashboardPage() {
 
       // ── Atendimentos
       const atendimentos = atendimentosRes.data ?? [];
-      const atendimentosEmAndamento = atendimentos.filter(a => a.status === "Em andamento").length;
+      // Em atendimento = pedidos abertos na Logística (tudo que não está concluído/cancelado/arquivado)
+      const atendimentosEmAndamento = pedidosL.filter(p => p.etapa !== "concluido" && p.etapa !== "cancelado").length;
+      const pedidosEmExecucao = pedidosL.filter(p => p.etapa === "em_execucao").length;
       const atendimentosProgramados = atendimentos.filter(a => a.status === "Programado").length;
 
       // ── Materiais
@@ -502,7 +504,8 @@ function DashboardPage() {
       const caReceber = aReceber.reduce((s, c) => s + c.aberto, 0);
       const caAtraso = atrasadas.reduce((s, c) => s + c.aberto, 0);
 
-      const caContratos = caContratosRes.data?.length ?? 0;
+      // Mesma regra da página Contratos (aceita ACTIVE/active/ATIVO/ativo...)
+      const caContratos = (caContratosRes.data ?? []).filter(c => ["ACTIVE", "ATIVO"].includes(String(c.status ?? "").trim().toUpperCase())).length;
 
       const metaContratosValor = metaContratosRes.data?.meta_valor
         ? Number(metaContratosRes.data.meta_valor)
@@ -529,6 +532,7 @@ function DashboardPage() {
         funcionariosAtivos,
         atendimentosEmAndamento,
         atendimentosProgramados,
+        pedidosEmExecucao,
         materiaisPendentes,
         valorMateriais,
         caFaturamento,
@@ -721,7 +725,7 @@ function DashboardPage() {
           <KPICard
             titulo="Em Atendimento"
             valor={dados?.atendimentosEmAndamento ?? "—"}
-            subtitulo="Logística em campo"
+            subtitulo={dados ? `Pedidos abertos na Logística · ${dados.pedidosEmExecucao} em execução` : ""}
             icon={Wrench}
             cor="bg-emerald-50 text-emerald-600"
             loading={loading}
