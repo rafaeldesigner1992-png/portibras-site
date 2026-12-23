@@ -10,6 +10,7 @@ import {
   FileText, Repeat, MoreVertical, CalendarDays, Link2, Copy, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { FinanceiroDashboard } from "@/components/painel/FinanceiroDashboard";
 import { CalendarioEconomico } from "@/components/painel/CalendarioEconomico";
 
@@ -1050,6 +1051,7 @@ function FinanceiroPage() {
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="p-8 space-y-6">
+      <MetasDoSetor area="financeiro" />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

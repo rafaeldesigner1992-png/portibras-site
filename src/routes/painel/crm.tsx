@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useAuth } from "@/hooks/useAuth";
 import { useMetaMensal } from "@/lib/metaMensal";
 import { CampoBusca, BarraEtapas, MostradorEficiencia, OrcamentosAbertosCA, TempoDoCard, Comemoracao, ModalVendasMes, useFaturadoDoMes, type VendaFechada, calcularEficiencia, tempoDesde, type PartesEficiencia } from "@/components/painel/CrmTopo";
@@ -3616,6 +3617,7 @@ function CrmPage() {
 
       {/* Painel principal */}
       <div className="flex flex-col flex-1 min-w-0 p-6 overflow-auto">
+        <div className="mb-3"><MetasDoSetor area="comercial" /></div>
         {/* Cabeçalho: título + abas à esquerda · meta, realizado e eficiência no canto superior direito */}
         <div className="mb-3 flex flex-col gap-3 md:flex-row md:flex-nowrap md:items-start md:justify-between md:gap-x-4">
           <div className="flex items-start justify-between gap-3 md:block md:shrink-0">
