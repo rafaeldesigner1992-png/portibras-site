@@ -84,8 +84,15 @@ serve(async (req) => {
     supabase.from("ca_cobrancas").select("id, descricao, cliente_nome, valor, valor_pago, vencimento, status, tipo").gte("vencimento", desde).lte("vencimento", ate).limit(3000),
     supabase.from("financeiro_compras_pagar").select("id, descricao, fornecedor, valor, valor_pago, vencimento, status").gte("vencimento", desde).lte("vencimento", ate).limit(3000),
   ]);
-  const falha = [saldos, custos, dividas, pagarCA, receber, compras].find((r) => r.error);
-  if (falha) return json({ error: "Erro ao ler o Financeiro" }, 500);
+  const consultas: [string, { error: { message?: string } | null }][] = [
+    ["ca_saldos", saldos], ["financeiro_custos_fixos", custos], ["financeiro_dividas", dividas],
+    ["ca_contas_pagar", pagarCA], ["ca_cobrancas", receber], ["financeiro_compras_pagar", compras],
+  ];
+  const falha = consultas.find(([, r]) => r.error);
+  if (falha) {
+    // Só o nome da tabela e a mensagem do banco (sem dados) para achar o problema.
+    return json({ error: `Erro ao ler ${falha[0]}: ${String(falha[1].error?.message ?? "").slice(0, 120)}` }, 500);
+  }
 
   const contas = (saldos.data ?? []).filter((s) => s.ativo !== false).map((s) => ({ nome: s.nome, saldo: n(s.saldo) }));
   const ativos = (custos.data ?? []).filter((c) => c.ativo !== false);
