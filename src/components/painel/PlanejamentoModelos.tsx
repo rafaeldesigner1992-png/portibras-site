@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Save, Plus, Trash2, Megaphone, TrendingUp, Timer } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { nfseValida, vendaFaturada, pedidoValido, type Pedido } from "@/lib/financeiroMetricas";
-import { crescimentoNecessario, diasUteis, funilReverso, mediana, projecao } from "@/lib/planejamentoCalculos";
+import { contratosParaCobrir, crescimentoNecessario, diasUteis, funilReverso, mediana, projecao, recorrenteMensal, vendaAvulsaNecessaria } from "@/lib/planejamentoCalculos";
 import { cn } from "@/lib/utils";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -83,6 +83,7 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
   const [receita, setReceita] = useState<number[] | null>(null);
   const [real, setReal] = useState<{ ticket: number | null; conversao: number | null }>({ ticket: null, conversao: null });
   const [carregando, setCarregando] = useState(true);
+  const [contr, setContr] = useState<{ rec: number[]; novos: number[] } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -93,6 +94,10 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
         supabase.from("crm_orcamentos_enviados").select("id", { count: "exact", head: true }).gte("criado_em", desde),
       ]);
       setReceita(rec);
+      // contratos planejados na aba Comercial: reduzem a venda avulsa e entram como vendas a conquistar
+      const cm = await supabase.from("planejamento_modelos").select("dados").eq("ano", ano).eq("chave", "crescimento").maybeSingle();
+      const c = cm.data?.dados as Partial<DadosCres> | undefined;
+      if (c?.contratosNovos?.some((n) => n > 0) || (c?.recorrenteHoje ?? 0) > 0) setContr({ rec: recorrenteMensal(c?.recorrenteHoje ?? 0, c?.valorContrato ?? 0, c?.contratosNovos ?? Array(12).fill(0)), novos: c?.contratosNovos ?? Array(12).fill(0) });
       const validos = ((ped.data ?? []) as Pedido[]).filter(pedidoValido);
       const ticket = validos.length ? soma(validos.map((p) => Number(p.valor_venda) || 0)) / validos.length : null;
       const conv = !orc.error && orc.count ? Math.min((validos.length / orc.count) * 100, 100) : null;
@@ -102,7 +107,8 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
     })();
   }, [ano, setDados]);
 
-  const funil = useMemo(() => funilReverso(receita ?? Array(12).fill(0), dados), [receita, dados]);
+  const avulsa = useMemo(() => (receita ? (contr ? vendaAvulsaNecessaria(receita, contr.rec) : receita) : Array(12).fill(0)), [receita, contr]);
+  const funil = useMemo(() => funilReverso(avulsa, dados, contr?.novos), [avulsa, dados, contr]);
   const sugerido = funil.map((f) => f.investimento);
   const planejado = sugerido.map((s, k) => dados.investimento[k] ?? s);
   const totalInv = soma(planejado), totalFat = soma(receita ?? []);
@@ -110,14 +116,14 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
 
   if (carregando) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-gray-400" /></div>;
   return (
-    <Caixa titulo={`Investimento em marketing por mês · ${ano}`} icon={Megaphone} cor="#f97316" sub="Parte do faturamento planejado e volta pelo funil: vendas → orçamentos → contatos → investimento."
+    <Caixa titulo={`Investimento em marketing por mês · ${ano}`} icon={Megaphone} cor="#f97316" sub="Parte do faturamento planejado, desconta o que os contratos já garantem e volta pelo funil: vendas → orçamentos → contatos → investimento."
       rodape={<Salvar onClick={salvar} ok={tabelaOk} msg={msg} />}>
       {!receita ? (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Ainda não há faturamento planejado para {ano}. Vá na aba <b>Financeiro</b>, clique em "Calcular faturamento necessário" e salve o orçamento. Depois volte aqui.</p>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card t="Faturamento planejado" v={brl(totalFat)} s="do orçamento salvo no Financeiro" />
+            <Card t="Faturamento planejado" v={brl(totalFat)} s={contr ? `${brl(soma(avulsa))} a vender avulso; o resto vem de contratos` : "do orçamento salvo no Financeiro"} />
             <Card t="Investimento no ano" v={brl(totalInv)} s={totalFat ? `${num((totalInv / totalFat) * 100)}% do faturamento` : undefined} />
             <Card t="Investimento médio/mês" v={brl(totalInv / 12)} />
             <Card t="Contatos necessários/ano" v={num(soma(funil.map((f) => f.leads)))} s={`${num(soma(funil.map((f) => f.vendas)))} vendas · ${num(soma(funil.map((f) => f.orcamentos)))} orçamentos`} />
@@ -133,6 +139,9 @@ export function MarketingInvestimento({ ano }: { ano: number }) {
               <thead><tr className="text-gray-400"><th className="py-1.5 text-left font-semibold">Linha</th>{MESES.map((m) => <th key={m} className="px-1 text-right font-semibold">{m}</th>)}<th className="pl-2 text-right font-semibold">Ano</th></tr></thead>
               <tbody>
                 <Linha n="Faturamento planejado" v={receita} />
+                {contr && <Linha n="Garantido por contratos" v={contr.rec.map((x, k) => Math.min(x, receita[k]))} cls="text-violet-700" />}
+                {contr && <Linha n="Venda avulsa a conquistar" v={avulsa} cls="font-semibold" />}
+                {contr && <Linha n="Contratos novos (aba Comercial)" v={contr.novos} fmt={num} cls="text-violet-700" />}
                 <Linha n="Vendas necessárias" v={funil.map((f) => f.vendas)} fmt={num} />
                 <Linha n="Orçamentos necessários" v={funil.map((f) => f.orcamentos)} fmt={num} />
                 <Linha n="Contatos necessários" v={funil.map((f) => f.leads)} fmt={num} />
@@ -156,9 +165,9 @@ function Linha({ n, v, fmt = brl, cls }: { n: string; v: number[]; fmt?: (x: num
 }
 
 // ───────────────────────── Comercial: crescimento mensal e contratos ─────────────────────────
-type DadosCres = { base: number; crescimento: number; coberturaRecorrente: number; valorContrato: number; recorrenteHoje: number };
+type DadosCres = { base: number; crescimento: number; coberturaRecorrente: number; valorContrato: number; recorrenteHoje: number; contratosNovos: number[] };
 export function CrescimentoContratos({ ano }: { ano: number }) {
-  const { dados, setDados, salvar, tabelaOk, msg } = useModelo<DadosCres>(ano, "crescimento", { base: 0, crescimento: 3, coberturaRecorrente: 30, valorContrato: 0, recorrenteHoje: 0 });
+  const { dados, setDados, salvar, tabelaOk, msg } = useModelo<DadosCres>(ano, "crescimento", { base: 0, crescimento: 3, coberturaRecorrente: 30, valorContrato: 0, recorrenteHoje: 0, contratosNovos: Array(12).fill(0) });
   const [receita, setReceita] = useState<number[] | null>(null);
   const [baseReal, setBaseReal] = useState<number | null>(null);
   const [contratos, setContratos] = useState<{ n: number; total: number } | null>(null);
@@ -188,8 +197,14 @@ export function CrescimentoContratos({ ano }: { ano: number }) {
   const necessarioMes = alvoAno / 12;
   const mesAtinge = proj.findIndex((v) => necessarioMes > 0 && v >= necessarioMes);
   const alvoRecorrente = necessarioMes * (dados.coberturaRecorrente / 100);
-  const faltaRecorrente = Math.max(alvoRecorrente - dados.recorrenteHoje, 0);
-  const contratosNovos = dados.valorContrato > 0 ? Math.ceil(faltaRecorrente / dados.valorContrato) : null;
+  const plano = receita ?? Array(12).fill(0);
+  const novos = dados.contratosNovos ?? Array(12).fill(0);
+  const recMes = recorrenteMensal(dados.recorrenteHoje, dados.valorContrato, novos);
+  const avulsa = vendaAvulsaNecessaria(plano, recMes);
+  const garantido = alvoAno ? Math.min(soma(recMes), alvoAno) : 0;
+  const sugestao = contratosParaCobrir(dados.recorrenteHoje, dados.valorContrato, alvoRecorrente);
+  const totalNovos = soma(novos);
+  const mudarNovos = (k: number, v: string) => setDados({ ...dados, contratosNovos: novos.map((x, j) => (j === k ? Math.max(Math.round(lerNum(v)), 0) : x)) });
 
   if (carregando) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-gray-400" /></div>;
   return (
@@ -216,15 +231,35 @@ export function CrescimentoContratos({ ano }: { ano: number }) {
           </tbody>
         </table>
       </div>
-      <div className="rounded-xl border border-gray-200 p-3">
-        <p className="text-sm font-bold text-gray-900">Contratos recorrentes</p>
-        <p className="text-xs text-gray-500">{contratos ? `No Conta Azul há ${contratos.n} contrato(s) ativo(s), somando ${brl(contratos.total)}.` : "Não consegui ler os contratos do Conta Azul."} Contrato dá previsibilidade: defina quanto do faturamento mensal necessário queremos cobrir com receita recorrente.</p>
-        <div className="mt-3 flex flex-wrap items-end gap-4">
-          <Campo l="Receita recorrente mensal hoje" v={dados.recorrenteHoje} on={(n) => setDados({ ...dados, recorrenteHoje: n })} suf="R$" dica="confira se o valor dos contratos é mensal" />
-          <Campo l="Cobertura desejada" v={dados.coberturaRecorrente} on={(n) => setDados({ ...dados, coberturaRecorrente: n })} suf="% do necessário" />
-          <Campo l="Valor mensal médio por contrato" v={dados.valorContrato} on={(n) => setDados({ ...dados, valorContrato: n })} suf="R$" />
+      <div className="space-y-3 rounded-xl border border-gray-200 p-3">
+        <div>
+          <p className="text-sm font-bold text-gray-900">Contratos recorrentes: quanto do faturamento já fica garantido</p>
+          <p className="text-xs text-gray-500">{contratos ? `No Conta Azul há ${contratos.n} contrato(s) ativo(s), somando ${brl(contratos.total)}.` : "Não consegui ler os contratos do Conta Azul."} Um contrato fatura todo mês durante 12 meses: ao entrar, ele passa a cobrir uma fatia do faturamento mensal e reduz o que precisa ser vendido avulso.</p>
         </div>
-        {alvoAno > 0 && <p className="mt-3 text-sm text-gray-700">Para cobrir {num(dados.coberturaRecorrente)}% de {brl(necessarioMes)}/mês ({brl(alvoRecorrente)}), faltam <b>{brl(faltaRecorrente)}</b> de receita recorrente{contratosNovos !== null && <> — cerca de <b>{contratosNovos} contrato(s) novo(s)</b>{contratosNovos > 0 && <> (≈ {num(contratosNovos / 12)} por mês ao longo de {ano})</>}</>}.</p>}
+        <div className="flex flex-wrap items-end gap-4">
+          <Campo l="Receita recorrente mensal hoje" v={dados.recorrenteHoje} on={(n) => setDados({ ...dados, recorrenteHoje: n })} suf="R$" dica="confira se o valor dos contratos é mensal" />
+          <Campo l="Valor mensal médio por contrato novo" v={dados.valorContrato} on={(n) => setDados({ ...dados, valorContrato: n })} suf="R$" />
+          <Campo l="Meta de cobertura por contratos" v={dados.coberturaRecorrente} on={(n) => setDados({ ...dados, coberturaRecorrente: n })} suf="% do necessário" dica="até dezembro" />
+          {sugestao && sugestao.total > 0 && <button onClick={() => setDados({ ...dados, contratosNovos: sugestao.porMes })} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold hover:bg-gray-100">Distribuir {sugestao.total} contrato(s) novo(s) no ano</button>}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Card t="Contratos novos planejados" v={String(totalNovos)} s={`≈ ${num(totalNovos / 12)} por mês`} />
+          <Card t="Recorrente em dezembro" v={brl(recMes[11])} s={alvoRecorrente ? `${num((recMes[11] / alvoRecorrente) * 100)}% da meta de ${brl(alvoRecorrente)}` : undefined} />
+          <Card t="Faturamento garantido por contratos" v={brl(soma(recMes))} s={alvoAno ? `${num((garantido / alvoAno) * 100)}% do necessário do ano` : "defina o faturamento no Financeiro"} />
+          <Card t="Venda avulsa ainda necessária" v={brl(soma(avulsa))} s={alvoAno ? `${num((soma(avulsa) / alvoAno) * 100)}% do necessário` : undefined} />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1100px] text-xs">
+            <thead><tr className="text-gray-400"><th className="py-1.5 text-left font-semibold">Linha</th>{MESES.map((m) => <th key={m} className="px-1 text-right font-semibold">{m}</th>)}<th className="pl-2 text-right font-semibold">Ano</th></tr></thead>
+            <tbody>
+              <tr className="border-t border-gray-100 font-semibold text-violet-700"><td className="py-1.5">Contratos novos no mês</td>{novos.map((n, k) => <td key={k} className="px-0.5 text-right"><input value={String(n)} onChange={(e) => mudarNovos(k, e.target.value)} inputMode="numeric" className={cn(campo, "w-[4.2rem] text-xs font-bold")} /></td>)}<td className="pl-2 text-right tabular-nums">{totalNovos}</td></tr>
+              <Linha n="Receita recorrente do mês" v={recMes} cls="text-violet-700" />
+              <Linha n="Faturamento planejado" v={plano} />
+              <Linha n="Venda avulsa necessária" v={avulsa} cls="font-bold text-gray-900" />
+            </tbody>
+          </table>
+        </div>
+        <p className="text-[11px] text-gray-500">Cada contrato novo conta a partir do mês em que entra, até dezembro. Contratos que já existem seguem o ano todo. A venda avulsa necessária (faturamento planejado − recorrente) é a que alimenta o investimento de marketing.</p>
       </div>
     </Caixa>
   );
