@@ -472,6 +472,7 @@ interface PedidoLogistico {
   ticket_sla_at: string | null;
   classificacao_op: "fornecimento" | "instalacao" | null;
   prazo_entrega?: string | null;
+  prazo_origem?: string | null;
   data_sinal?: string | null;
 }
 
@@ -2050,6 +2051,16 @@ function LogisticaPage() {
     setAtualizandoEtapa(null);
   }
 
+  const [editandoPrazo, setEditandoPrazo] = useState<string | null>(null);
+  async function salvarPrazo(pedido: PedidoLogistico, novo: string | null) {
+    const updates = { prazo_entrega: novo, prazo_origem: novo ? "manual" : null };
+    setEditandoPrazo(null);
+    const { error } = await supabase.from("logistica_pedidos").update(updates).eq("id", pedido.id);
+    if (error) { alert("Não foi possível salvar o prazo: " + error.message); return; }
+    setPedidosLog(ps => ps.map(p => p.id === pedido.id ? { ...p, ...updates } : p));
+    if (pedidoAberto?.id === pedido.id) setPedidoAberto(p => p ? { ...p, ...updates } : p);
+  }
+
   async function salvarAquisicao() {
     if (!pedidoAberto || !formAquis.nome.trim()) return;
     setSalvandoAquis(true);
@@ -3193,13 +3204,28 @@ function LogisticaPage() {
                               const cor = du === null ? "" : du < 0 ? "bg-red-100 text-red-700" : du <= 3 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700";
                               return (
                             <div className="mt-1 flex items-center justify-between gap-2 border-t border-gray-50 pt-2">
-                              {prazo && du !== null ? (
-                                <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums", cor)} title={`Prazo de entrega: ${prazo.split("-").reverse().join("/")} (dias úteis)`}>
-                                  <Clock className="h-3 w-3" />
-                                  {du < 0 ? `${-du} DU atrasado` : du === 0 ? "entrega hoje" : `${du} DU`}
-                                  <span className="font-medium opacity-70">· {prazo.split("-").reverse().slice(0, 2).join("/")}</span>
+                              {p.etapa === "concluido" ? <span /> : editandoPrazo === p.id ? (
+                                <span className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                                  <input type="date" autoFocus defaultValue={p.prazo_entrega?.slice(0, 10) ?? ""}
+                                    onChange={e => { if (e.target.value) salvarPrazo(p, e.target.value); }}
+                                    onBlur={() => setEditandoPrazo(null)}
+                                    className="rounded border border-gray-300 bg-white px-1 py-0.5 text-[10px] text-gray-800" />
+                                  {p.prazo_entrega && <button onMouseDown={e => { e.preventDefault(); salvarPrazo(p, null); }} className="text-[10px] text-gray-400 hover:text-red-500" title="Remover prazo">limpar</button>}
                                 </span>
-                              ) : <span className="text-[10px] text-gray-300">{p.etapa === "concluido" ? "" : "sem prazo"}</span>}
+                              ) : (
+                                <button onClick={e => { e.stopPropagation(); setEditandoPrazo(p.id); }}
+                                  title={prazo ? `Prazo de entrega: ${prazo.split("-").reverse().join("/")} (dias úteis) · ${p.prazo_origem === "orcamento" ? "vindo do orçamento fechado" : p.prazo_origem === "manual" ? "ajustado manualmente" : "definido pelo plano"} · clique para alterar` : "Definir prazo de entrega"}
+                                  className="text-left">
+                                  {prazo && du !== null ? (
+                                    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums", cor)}>
+                                      <Clock className="h-3 w-3" />
+                                      {du < 0 ? `${-du} DU atrasado` : du === 0 ? "entrega hoje" : `${du} DU`}
+                                      <span className="font-medium opacity-70">· {prazo.split("-").reverse().slice(0, 2).join("/")}</span>
+                                      {p.prazo_origem === "manual" && <span className="opacity-60" title="ajustado">✎</span>}
+                                    </span>
+                                  ) : <span className="rounded-full border border-dashed border-gray-300 px-2 py-0.5 text-[10px] text-gray-400 hover:border-gray-400 hover:text-gray-600">+ definir prazo</span>}
+                                </button>
+                              )}
                               {prox && (
                                 <button
                                   onClick={e => { e.stopPropagation(); moverEtapa(p, prox); }}
