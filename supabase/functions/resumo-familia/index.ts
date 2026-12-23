@@ -88,7 +88,8 @@ serve(async (req) => {
     ["ca_saldos", saldos], ["financeiro_custos_fixos", custos], ["financeiro_dividas", dividas],
     ["ca_contas_pagar", pagarCA], ["ca_cobrancas", receber], ["financeiro_compras_pagar", compras],
   ];
-  const falha = consultas.find(([, r]) => r.error);
+  // "Compras a pagar" é opcional: se a tabela não existir neste projeto, segue sem ela.
+  const falha = consultas.find(([nome, r]) => r.error && nome !== "financeiro_compras_pagar");
   if (falha) {
     // Só o nome da tabela e a mensagem do banco (sem dados) para achar o problema.
     return json({ error: `Erro ao ler ${falha[0]}: ${String(falha[1].error?.message ?? "").slice(0, 120)}` }, 500);
