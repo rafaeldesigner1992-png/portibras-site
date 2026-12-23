@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw, Save, Calculator } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { nfseValida } from "@/lib/financeiroMetricas";
+import { nfseValida, vendaFaturada } from "@/lib/financeiroMetricas";
 import { cn } from "@/lib/utils";
 
 type Linha = { tipo: "receita" | "custo"; nome: string; valores: number[] };
@@ -53,7 +53,12 @@ export function OrcamentoPlanejamento({ ano }: { ano: number }) {
         supabase.from("ca_nfse").select("valor_servicos, situacao, data_emissao").gte("data_emissao", `${ano - 1}-01-01`).lte("data_emissao", `${ano - 1}-12-31`).limit(10000),
       ]);
       setBase(b);
-      setFatAnterior(nf.error ? null : (nf.data ?? []).filter((n: any) => nfseValida(n.situacao)).reduce((s: number, n: any) => s + (Number(n.valor_servicos) || 0), 0));
+      let fa: number | null = nf.error ? null : (nf.data ?? []).filter((n: any) => nfseValida(n.situacao)).reduce((s: number, n: any) => s + (Number(n.valor_servicos) || 0), 0);
+      if (!fa) { // sem notas: usa as vendas faturadas, a mesma regra do Dashboard
+        const vd = await supabase.from("ca_vendas").select("valor_total, status, data_emissao").gte("data_emissao", `${ano - 1}-01-01`).lte("data_emissao", `${ano - 1}-12-31`).limit(10000);
+        if (!vd.error) fa = (vd.data ?? []).filter((v: any) => vendaFaturada(v.status)).reduce((s: number, v: any) => s + (Number(v.valor_total) || 0), 0);
+      }
+      setFatAnterior(fa);
       if (bd.error) { setTabelaOk(false); setLinhas(montar(b, 0)); setOrigem("lancados"); }
       else {
         setTabelaOk(true);
