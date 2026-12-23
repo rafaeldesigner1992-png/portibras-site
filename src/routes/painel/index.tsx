@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   Users, TrendingUp, Briefcase, Wrench, DollarSign,
   Package, ShoppingCart, Loader2, AlertCircle, RefreshCw, Building2,
-  ClipboardList, Activity, Target, Clock, ArrowRight,
+  ClipboardList, Activity, Target, Clock, ArrowRight, AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -45,7 +45,11 @@ interface DashboardData {
   // Financeiro CA
   caFaturamento: number;
   caReceber: number;
+  caAtraso: number;
   caCustos: number;
+  caVendasQtd: number;
+  caReceberQtd: number;
+  caAtrasoQtd: number;
   // Compras
   materiaisPendentes: number;
   valorMateriais: number;
@@ -168,8 +172,9 @@ function ClientesIndicadores({ loading, d }: { loading: boolean; d: DashboardDat
 
 // ─── KPI Card ───────────────────────────────────────────
 function KPICard({
-  titulo, valor, subtitulo, icon: Icon, cor, loading, destaque, className,
+  titulo, valor, subtitulo, icon: Icon, cor, loading, destaque, className, percentual,
 }: {
+  percentual?: string;
   titulo: string; valor: string | number; subtitulo?: React.ReactNode;
   icon: React.ElementType; cor: string; loading?: boolean; destaque?: boolean; className?: string;
 }) {
@@ -188,11 +193,60 @@ function KPICard({
             <p className="mt-1.5 text-2xl font-bold text-gray-900">{valor}</p>
           )}
           {subtitulo && <p className="mt-0.5 text-xs text-gray-400">{subtitulo}</p>}
+          {percentual && !loading && <p className="mt-1.5 inline-block rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-bold tabular-nums text-gray-600">{percentual}</p>}
         </div>
         <div className={`rounded-lg p-2.5 ${cor} ml-3 flex-shrink-0`}>
           <Icon className="h-4 w-4" />
         </div>
       </div>
+    </div>
+  );
+}
+
+
+// ─── Regras do financeiro do Dashboard ──────────────────────────────────────
+// Venda conta quando está FATURADA (nota fiscal emitida) e não foi cancelada depois.
+function statusVenda(st: unknown): string {
+  const raw = String(st ?? "");
+  try { const j = JSON.parse(raw); return `${j?.nome ?? j?.NOME ?? ""} ${j?.descricao ?? j?.DESCRICAO ?? ""}`.toUpperCase(); } catch { return raw.toUpperCase(); }
+}
+const vendaFaturada = (st: unknown) => { const t = statusVenda(st); return /FATURAD/.test(t) && !/CANCEL|ESTORN|DEVOLV/.test(t); };
+const STATUS_RECEBIDO = ["RECEIVED", "PAID", "ACQUITTED", "RECEBIDO", "PAGO"];
+const STATUS_CANCELADO = ["CANCELED", "CANCELLED", "CANCELADO"];
+type Cobranca = { valor: number | string | null; valor_pago: number | string | null; status: string | null; tipo: string | null; vencimento: string | null; pago_em: string | null };
+async function carregarCobrancas(): Promise<{ data: Cobranca[] }> {
+  const tudo: Cobranca[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    const { data, error } = await supabase.from("ca_cobrancas").select("valor, valor_pago, status, tipo, vencimento, pago_em").not("vencimento", "is", null).range(de, de + 999);
+    if (error) break;
+    tudo.push(...((data ?? []) as Cobranca[]));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: tudo };
+}
+// Compara só a data (AAAA-MM-DD), sem fuso
+const diaISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function BarrasFinanceiro({ itens, base }: { itens: { label: string; valor: number; cor: string; sub?: string }[]; base: number }) {
+  const max = Math.max(base, ...itens.map(i => i.valor), 1);
+  return (
+    <div className="space-y-3">
+      {itens.map(i => {
+        const pct = base > 0 ? (i.valor / base) * 100 : null;
+        return (
+          <div key={i.label}>
+            <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-semibold text-gray-700">{i.label}{i.sub && <span className="ml-1.5 font-normal text-gray-400">{i.sub}</span>}</span>
+              <span className="tabular-nums text-gray-500"><b className="text-gray-900">{fmt$(i.valor)}</b> · {pct === null ? "—" : `${pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}</span>
+            </div>
+            <div className="relative h-3 overflow-hidden rounded-full bg-gray-100">
+              <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(i.valor > 0 ? 1.5 : 0, (i.valor / max) * 100)}%`, backgroundColor: i.cor }} />
+              {base > 0 && <div className="absolute bottom-0 top-0 w-px bg-gray-500/70" style={{ left: `${(base / max) * 100}%` }} title="Faturamento = 100%" />}
+            </div>
+          </div>
+        );
+      })}
+      <p className="text-[10px] text-gray-400">A linha vertical marca o faturamento do mês (100%). Percentuais calculados sobre ele.</p>
     </div>
   );
 }
@@ -243,6 +297,7 @@ function DashboardPage() {
   const celularCab = useMediaQuery("(max-width: 639px)");
   const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
   const mesAtual = new Date(agora.getFullYear(), agora.getMonth(), 1).toISOString().slice(0, 10);
+  const proximoMes = new Date(agora.getFullYear(), agora.getMonth() + 1, 1).toISOString().slice(0, 10);
   const seisAno = new Date(agora.getTime() - 180 * 86400000).toISOString().slice(0, 10);
 
   const carregarDados = async () => {
@@ -299,13 +354,12 @@ function DashboardPage() {
 
         // CA — faturamento do mês (vendas emitidas no mês)
         supabase.from("ca_vendas")
-          .select("valor_total, status")
-          .gte("data_emissao", mesAtual),
+          .select("valor_total, status, data_emissao")
+          .gte("data_emissao", mesAtual)
+          .lt("data_emissao", proximoMes),
 
         // CA — a receber (cobranças pendentes, tipo receita)
-        supabase.from("ca_cobrancas")
-          .select("valor, status, tipo")
-          .eq("status", "pending"),
+        carregarCobrancas(),
 
         // CA — contratos ativos
         supabase.from("ca_contratos")
@@ -319,10 +373,10 @@ function DashboardPage() {
           .maybeSingle(),
 
         // CA — despesas do mês (tipo despesa — cobrancas pagas ou pendentes no mês)
-        supabase.from("ca_cobrancas")
-          .select("valor, tipo, vencimento")
-          .in("tipo", ["despesa", "saida", "expense"])
-          .gte("vencimento", mesAtual),
+        supabase.from("ca_contas_pagar")
+          .select("valor, status, vencimento")
+          .gte("vencimento", mesAtual)
+          .lt("vencimento", proximoMes),
 
         // Pedidos na Logística (em andamento ou concluídos nos últimos 6 meses) → cliente em atendimento
         supabase.from("logistica_pedidos")
@@ -428,15 +482,25 @@ function DashboardPage() {
       const valorMateriais = 0; // logistica_materiais_comprar não tem valor_total
 
       // ── Conta Azul
-      const caVendas = caVendasRes.data ?? [];
-      // Faturamento: soma todas as vendas do mês (emitidas, independente do status)
-      const caFaturamento = caVendas.reduce((s, v) => s + (v.valor_total ?? 0), 0);
+      // Faturamento: vendas do mês FATURADAS (nota emitida) e não canceladas depois
+      const caVendas = (caVendasRes.data ?? []).filter(v => vendaFaturada(v.status));
+      const caFaturamento = caVendas.reduce((s, v) => s + (Number(v.valor_total) || 0), 0);
 
-      const caCobrancas = caCobrancasRes.data ?? [];
-      // A receber: apenas cobranças do tipo receita pendentes
-      const caReceber = caCobrancas
-        .filter(c => c.tipo === "receita" || c.tipo === "income" || !c.tipo)
-        .reduce((s, c) => s + (c.valor ?? 0), 0);
+      // Recebíveis: tudo que ainda NÃO foi recebido. A receber = vencimento de hoje em diante, sem limite de data;
+      // Em atraso = vencimento antes de hoje.
+      const hojeStr = diaISO(new Date());
+      const abertas = (caCobrancasRes.data ?? [])
+        .filter(c => !c.tipo || ["receita", "income"].includes(c.tipo))
+        .filter(c => {
+          const st = String(c.status ?? "").toUpperCase();
+          return !c.pago_em && !STATUS_RECEBIDO.includes(st) && !STATUS_CANCELADO.includes(st) && !!c.vencimento;
+        })
+        .map(c => ({ aberto: Math.max(0, (Number(c.valor) || 0) - (Number(c.valor_pago) || 0)), venc: String(c.vencimento).slice(0, 10) }))
+        .filter(c => c.aberto > 0);
+      const aReceber = abertas.filter(c => c.venc >= hojeStr);
+      const atrasadas = abertas.filter(c => c.venc < hojeStr);
+      const caReceber = aReceber.reduce((s, c) => s + c.aberto, 0);
+      const caAtraso = atrasadas.reduce((s, c) => s + c.aberto, 0);
 
       const caContratos = caContratosRes.data?.length ?? 0;
 
@@ -444,8 +508,8 @@ function DashboardPage() {
         ? Number(metaContratosRes.data.meta_valor)
         : 20; // padrão 20 se não configurado
 
-      const caDespesas = caDespesasRes.data ?? [];
-      const caCustos = caDespesas.reduce((s, d) => s + (d.valor ?? 0), 0);
+      const caDespesas = (caDespesasRes.data ?? []).filter(d => !STATUS_CANCELADO.includes(String(d.status ?? "").toUpperCase()));
+      const caCustos = caDespesas.reduce((s, d) => s + (Number(d.valor) || 0), 0);
 
       setDados({
         totalClientes,
@@ -469,6 +533,10 @@ function DashboardPage() {
         valorMateriais,
         caFaturamento,
         caReceber,
+        caAtraso,
+        caVendasQtd: caVendas.length,
+        caReceberQtd: aReceber.length,
+        caAtrasoQtd: atrasadas.length,
         caContratos,
         metaContratos: metaContratosValor,
         caCustos,
@@ -716,33 +784,40 @@ function DashboardPage() {
             Ver financeiro <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <KPICard
-            titulo="Faturamento do Mês"
-            valor={dados ? fmt$(dados.caFaturamento) : "—"}
-            subtitulo={agora.toLocaleString("pt-BR", { month: "long", year: "numeric" })}
-            icon={TrendingUp}
-            cor="bg-green-50 text-green-600"
-            loading={loading}
-            destaque
-          />
-          <KPICard
-            titulo="A Receber (Pendente)"
-            valor={dados ? fmt$(dados.caReceber) : "—"}
-            subtitulo="Cobranças em aberto"
-            icon={DollarSign}
-            cor="bg-amber-50 text-amber-600"
-            loading={loading}
-          />
-          <KPICard
-            titulo="Custos do Mês"
-            valor={dados ? fmt$(dados.caCustos) : "—"}
-            subtitulo="Despesas / saídas no mês"
-            icon={Package}
-            cor="bg-red-50 text-red-600"
-            loading={loading}
-          />
-        </div>
+        {(() => {
+          const base = dados?.caFaturamento ?? 0;
+          const pct = (v: number) => base > 0 ? `${((v / base) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do faturamento` : "—";
+          return (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <KPICard titulo="Faturamento do Mês" valor={dados ? fmt$(dados.caFaturamento) : "—"}
+                  subtitulo={dados ? `${dados.caVendasQtd} venda${dados.caVendasQtd !== 1 ? "s" : ""} faturada${dados.caVendasQtd !== 1 ? "s" : ""} · ${agora.toLocaleString("pt-BR", { month: "long" })}` : ""}
+                  percentual={dados && base > 0 ? "100% · base" : undefined} icon={TrendingUp} cor="bg-green-50 text-green-600" loading={loading} destaque />
+                <KPICard titulo="A Receber" valor={dados ? fmt$(dados.caReceber) : "—"}
+                  subtitulo={dados ? `${dados.caReceberQtd} lançamento${dados.caReceberQtd !== 1 ? "s" : ""} · de hoje em diante` : ""}
+                  percentual={dados ? pct(dados.caReceber) : undefined} icon={DollarSign} cor="bg-amber-50 text-amber-600" loading={loading} />
+                <KPICard titulo="Recebimentos em Atraso" valor={dados ? fmt$(dados.caAtraso) : "—"}
+                  subtitulo={dados ? `${dados.caAtrasoQtd} lançamento${dados.caAtrasoQtd !== 1 ? "s" : ""} vencido${dados.caAtrasoQtd !== 1 ? "s" : ""}` : ""}
+                  percentual={dados ? pct(dados.caAtraso) : undefined} icon={AlertTriangle} cor="bg-red-50 text-red-600" loading={loading} />
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+                <KPICard titulo="Custos do Mês" valor={dados ? fmt$(dados.caCustos) : "—"} subtitulo="Contas a pagar com vencimento no mês"
+                  percentual={dados ? pct(dados.caCustos) : undefined} icon={Package} cor="bg-red-50 text-red-600" loading={loading} />
+                {dados && !loading && (
+                  <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:col-span-2">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Financeiro em proporção ao faturamento</p>
+                    <BarrasFinanceiro base={base} itens={[
+                      { label: "Faturamento", valor: dados.caFaturamento, cor: "#22c55e" },
+                      { label: "A receber", valor: dados.caReceber, cor: "#fbbf24" },
+                      { label: "Em atraso", valor: dados.caAtraso, cor: "#ef4444" },
+                      { label: "Custos", valor: dados.caCustos, cor: "#f97316" },
+                    ]} />
+                  </div>
+                )}
+              </div>
+            </>
+          );
+        })()}
         {dados && dados.caFaturamento === 0 && dados.caReceber === 0 && !loading && (
           <p className="mt-2 text-xs text-gray-400">
             💡 Nenhum dado do Conta Azul ainda. Sincronize em{" "}
@@ -868,32 +943,6 @@ function DashboardPage() {
                 </div>
               </div>
 
-              {/* Financeiro */}
-              <div className="flex flex-col items-center gap-3">
-                <DonutChart
-                  size={130}
-                  centerLabel={dados.caFaturamento > 0 ? fmt$(dados.caFaturamento).replace("R$","") : "R$0"}
-                  centerSub="faturado"
-                  data={[
-                    { label: "Faturamento", value: dados.caFaturamento, color: "#22c55e" },
-                    { label: "A Receber", value: dados.caReceber, color: "#fbbf24" },
-                    { label: "Custos", value: dados.caCustos, color: "#f87171" },
-                  ].filter(d => d.value > 0)}
-                />
-                <div className="space-y-1 text-center">
-                  <p className="text-xs font-semibold text-gray-700">Financeiro do Mês</p>
-                  {[
-                    { label: "Faturado", valor: dados.caFaturamento, cor: "#22c55e" },
-                    { label: "A Receber", valor: dados.caReceber, cor: "#fbbf24" },
-                    { label: "Custos", valor: dados.caCustos, cor: "#f87171" },
-                  ].map(i => (
-                    <div key={i.label} className="flex items-center gap-1.5 justify-center">
-                      <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ backgroundColor: i.cor }} />
-                      <span className="text-[11px] text-gray-600">{i.label}: <strong>{fmt$(i.valor)}</strong></span>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
         ) : null}
