@@ -13,7 +13,19 @@ export type Perfil =
   | "financeiro"
   | "logistica";
 
+export interface Cargo {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  perfil_base: Perfil;
+  modulos: string[];
+  visao: "gerencia" | "comercial" | "logistica" | "financeiro" | "marketing";
+  ativo: boolean;
+}
+
 export interface Usuario {
+  cargo_id?: string | null;
+  cargo?: Cargo | null;
   id: string;
   email: string;
   nome: string;

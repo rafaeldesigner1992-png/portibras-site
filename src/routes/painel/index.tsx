@@ -313,7 +313,7 @@ function DashboardPage() {
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState<Date | null>(null);
 
   // Painel por função: cada perfil abre na sua visão; o administrador pode alternar entre todas
-  const visaoPadrao: Visao = usuario ? VISAO_DO_PERFIL[usuario.perfil] ?? "direcao" : "direcao";
+  const visaoPadrao: Visao = usuario ? (usuario.cargo?.ativo && VISOES[usuario.cargo.visao] ? usuario.cargo.visao : VISAO_DO_PERFIL[usuario.perfil] ?? "direcao") : "direcao";
   const [visaoEscolhida, setVisaoEscolhida] = useState<Visao | null>(() => { try { return localStorage.getItem("portibras_visao") as Visao | null; } catch { return null; } });
   const eAdmin = usuario?.perfil === "admin";
   const visao: Visao = eAdmin && visaoEscolhida && VISOES[visaoEscolhida] ? visaoEscolhida : visaoPadrao;

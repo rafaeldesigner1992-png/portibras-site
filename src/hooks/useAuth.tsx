@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Usuario, Perfil } from "@/lib/supabase";
+import type { Usuario, Perfil, Cargo } from "@/lib/supabase";
 
 interface AuthContextType {
   usuario: Usuario | null;
@@ -73,8 +73,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .single();
 
       if (data) {
-        try { localStorage.setItem("portibras_perfil_offline", JSON.stringify(data)); } catch { /* sem espaço */ }
-        setUsuario(data as Usuario);
+        // Cargo: define quais módulos a pessoa vê. Sem cargo (ou tabela ainda não criada), vale o perfil antigo.
+        let cargo: Cargo | null = null;
+        if ((data as Usuario).cargo_id) {
+          const { data: c } = await supabase.from("cargos").select("*").eq("id", (data as Usuario).cargo_id as string).maybeSingle();
+          cargo = (c as Cargo | null) ?? null;
+        }
+        const completo = { ...(data as Usuario), cargo } as Usuario;
+        try { localStorage.setItem("portibras_perfil_offline", JSON.stringify(completo)); } catch { /* sem espaço */ }
+        setUsuario(completo);
       } else {
         // Tabela usuarios ainda não tem este usuário — cria entrada mínima
         const { data: { user } } = await supabase.auth.getUser();
@@ -116,6 +123,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   function temAcesso(modulo: string) {
     if (!usuario) return false;
+    // Administradores (Rafael e Marília) enxergam tudo; os demais seguem o cargo, ou o perfil se não houver cargo
+    if (usuario.perfil === "admin") return true;
+    if (usuario.cargo && usuario.cargo.ativo) return usuario.cargo.modulos.includes(modulo);
     return ACESSO_POR_PERFIL[usuario.perfil]?.includes(modulo) ?? false;
   }
 

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { supabase, PERFIS } from "@/lib/supabase";
+import { supabase, PERFIS, type Cargo } from "@/lib/supabase";
 import type { Usuario, Perfil } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { UserPlus, Search, MoreVertical, Check, X, ClipboardList } from "lucide-react";
@@ -35,8 +35,17 @@ function PessoasPage() {
     email: "",
     senha: "",
     perfil: "vendedor" as Perfil,
+    cargoSel: "",   // "admin" | id do cargo | "" (sem cargo: vale o perfil antigo)
     ativo: true,
   });
+  const [cargos, setCargos] = useState<Cargo[]>([]);
+  useEffect(() => { supabase.from("cargos").select("*").eq("ativo", true).order("nome").then(({ data }) => setCargos((data ?? []) as Cargo[])); }, []);
+  // Resolve a escolha do formulário em perfil + cargo_id (perfil_base do cargo mantém o que depende do perfil antigo)
+  const resolverCargo = (): { perfil: Perfil; cargo_id: string | null } => {
+    if (form.cargoSel === "admin") return { perfil: "admin", cargo_id: null };
+    const c = cargos.find(x => x.id === form.cargoSel);
+    return c ? { perfil: c.perfil_base, cargo_id: c.id } : { perfil: form.perfil, cargo_id: null };
+  };
 
   useEffect(() => {
     carregarUsuarios();
@@ -53,14 +62,14 @@ function PessoasPage() {
   }
 
   function abrirCriar() {
-    setForm({ nome: "", email: "", senha: "", perfil: "vendedor", ativo: true });
+    setForm({ nome: "", email: "", senha: "", perfil: "vendedor", cargoSel: "", ativo: true });
     setSelecionado(null);
     setErro(null);
     setModal("criar");
   }
 
   function abrirEditar(u: Usuario) {
-    setForm({ nome: u.nome, email: u.email, senha: "", perfil: u.perfil, ativo: u.ativo });
+    setForm({ nome: u.nome, email: u.email, senha: "", perfil: u.perfil, cargoSel: u.perfil === "admin" ? "admin" : (u.cargo_id ?? ""), ativo: u.ativo });
     setSelecionado(u);
     setErro(null);
     setModal("editar");
@@ -99,7 +108,7 @@ function PessoasPage() {
         id: userId,
         email: form.email,
         nome: form.nome,
-        perfil: form.perfil,
+        ...resolverCargo(),
         ativo: form.ativo,
       });
       if (dbError) {
@@ -108,9 +117,13 @@ function PessoasPage() {
       }
       setSucesso("Usuário criado com sucesso!");
     } else if (modal === "editar" && selecionado) {
+      if (selecionado.id === usuarioLogado?.id && resolverCargo().perfil !== "admin") {
+        setErro("Você não pode tirar o seu próprio acesso de administrador.");
+        return;
+      }
       const { error } = await supabase
         .from("usuarios")
-        .update({ nome: form.nome, perfil: form.perfil, ativo: form.ativo })
+        .update({ nome: form.nome, ...resolverCargo(), ativo: form.ativo })
         .eq("id", selecionado.id);
       if (error) {
         setErro("Erro ao atualizar: " + error.message);
@@ -233,7 +246,7 @@ function PessoasPage() {
                   <td className="px-6 py-4 text-sm text-gray-500">{u.email}</td>
                   <td className="px-6 py-4">
                     <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", PERFIS[u.perfil]?.cor)}>
-                      {PERFIS[u.perfil]?.label}
+                      {u.perfil === "admin" ? PERFIS.admin.label : (cargos.find(c => c.id === u.cargo_id)?.nome ?? PERFIS[u.perfil]?.label)}
                     </span>
                   </td>
                   <td className="px-6 py-4">
@@ -335,15 +348,17 @@ function PessoasPage() {
               )}
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Perfil de acesso</label>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">Cargo / nível de acesso</label>
                 <select
-                  value={form.perfil}
-                  onChange={(e) => setForm({ ...form, perfil: e.target.value as Perfil })}
+                  value={form.cargoSel}
+                  onChange={(e) => setForm({ ...form, cargoSel: e.target.value })}
                   className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1a6b2f] focus:ring-2 focus:ring-[#1a6b2f]/20"
                 >
-                  {Object.entries(PERFIS).map(([key, { label }]) => (
-                    <option key={key} value={key}>{label}</option>
+                  <option value="admin">Administrador — vê e edita tudo</option>
+                  {cargos.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nome}</option>
                   ))}
+                  <option value="">Sem cargo (usa o perfil antigo: {PERFIS[form.perfil]?.label})</option>
                 </select>
               </div>
 

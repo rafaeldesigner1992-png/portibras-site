@@ -1,4 +1,5 @@
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { moduloDaRota } from "@/lib/modulos";
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
@@ -13,8 +14,13 @@ export const Route = createFileRoute("/painel")({
 });
 
 function PainelLayout() {
-  const { usuario, loading } = useAuth();
+  const { usuario, loading, temAcesso } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Página fora do cargo: volta para o painel. Cargos e Configurações são só da administração.
+  const moduloExigido = moduloDaRota(pathname);
+  const bloqueada = !!usuario && ((moduloExigido !== null && !temAcesso(moduloExigido)) || ((pathname === "/painel/cargos" || pathname === "/painel/configuracoes") && usuario.perfil !== "admin"));
+  useEffect(() => { if (bloqueada) navigate({ to: "/painel" }); }, [bloqueada, navigate]);
   const mainRef = useRef<HTMLElement>(null);
   const { escuro, acento } = useTema();
 
@@ -90,7 +96,7 @@ function PainelLayout() {
         {/* painel-main: base das regras responsivas em styles.css */}
         <div className="flex min-w-0 flex-1 flex-col">
           <main ref={mainRef} className="painel-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
-            <Outlet />
+            {bloqueada ? null : <Outlet />}
           </main>
         </div>
       </div>

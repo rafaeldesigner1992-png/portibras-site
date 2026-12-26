@@ -19,7 +19,7 @@ import {
   LayoutGrid,
   Globe,
   X,
-  Trophy, Award,
+  Trophy, Award, ShieldCheck,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -186,6 +186,14 @@ export function MobileNav() {
             </div>
 
             <div className="flex gap-2.5 px-4 pt-1">
+              {usuario?.perfil === "admin" && (
+                <Link
+                  to="/painel/cargos"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] py-3 text-sm font-medium text-white/80 active:scale-[0.98]"
+                >
+                  <ShieldCheck className="h-4 w-4" /> Cargos
+                </Link>
+              )}
               {usuario?.perfil === "admin" && (
                 <Link
                   to="/painel/configuracoes"

@@ -32,7 +32,7 @@ import {
   Plus,
   Check,
   Camera,
-  Trophy, Award,
+  Trophy, Award, ShieldCheck,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -360,6 +360,11 @@ export function PainelSidebar() {
             <button onClick={() => setPaletaAberta(v => !v)} title="Esquema de cores" aria-label="Esquema de cores" className={cn("sb-btn", paletaAberta && "sb-btn-on", recolhido && "!h-8 !w-8")}>
               <Palette className="h-[18px] w-[18px]" />
             </button>
+            {usuario?.perfil === "admin" && (
+              <Link to="/painel/cargos" title="Cargos e Acessos" aria-label="Cargos e Acessos" className={cn("sb-btn", pathname === "/painel/cargos" && "sb-btn-on", recolhido && "!h-8 !w-8")}>
+                <ShieldCheck className="h-[18px] w-[18px]" />
+              </Link>
+            )}
             {usuario?.perfil === "admin" && (
               <Link to="/painel/configuracoes" title="Configurações" aria-label="Configurações" className={cn("sb-btn", pathname === "/painel/configuracoes" && "sb-btn-on", recolhido && "!h-8 !w-8")}>
                 <Settings className="h-[18px] w-[18px]" />
