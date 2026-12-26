@@ -25,6 +25,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PERFIS } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { agruparPorSetor } from "@/lib/menuSetores";
+import { VISAO_DO_PERFIL } from "@/lib/visoes";
 
 // Candidatos para a barra de baixo, em ordem de prioridade.
 // Mostramos os 4 primeiros que o perfil do usuário pode acessar.
@@ -149,7 +151,7 @@ export function MobileNav() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{usuario?.nome ?? "PORTIBRAS"}</p>
                   {usuario && (
-                    <p className="text-xs text-white/50">{PERFIS[usuario.perfil]?.label}</p>
+                    <p className="text-xs text-white/50">{usuario.perfil === "admin" ? PERFIS.admin.label : (usuario.cargo?.nome ?? PERFIS[usuario.perfil]?.label)}</p>
                   )}
                 </div>
               </div>
@@ -164,25 +166,32 @@ export function MobileNav() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 overflow-y-auto px-4 pb-3 pt-1">
-              {menu.map((item, idx) => {
-                const Icon = item.icon;
-                const ativo = isAtivo(item.href);
-                return (
-                  <Link
-                    key={`${item.href}-${idx}`}
-                    to={item.href}
-                    className={cn(
-                      "flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 transition-colors active:scale-[0.98]",
-                      ativo
-                        ? "border-[#5eea8a]/40 bg-[#5eea8a]/12 text-[color:var(--ac-soft)]"
-                        : "border-white/8 bg-white/[0.06] text-white/90"
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span className="mt-2 text-[13px] font-semibold leading-tight">{item.label}</span>
-                  </Link>
-                );
-              })}
+              {agruparPorSetor(menu, usuario?.cargo?.ativo ? usuario.cargo.visao : usuario ? VISAO_DO_PERFIL[usuario.perfil] : null).map(g => (
+                <div key={g.id} className="col-span-2">
+                  <p className="mb-1.5 mt-1 px-1 text-[11px] font-bold uppercase tracking-wide text-white/40">{g.label}</p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {g.itens.map((item, idx) => {
+                      const Icon = item.icon;
+                      const ativo = isAtivo(item.href);
+                      return (
+                        <Link
+                          key={`${item.href}-${idx}`}
+                          to={item.href}
+                          className={cn(
+                            "flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 transition-colors active:scale-[0.98]",
+                            ativo
+                              ? "border-[#5eea8a]/40 bg-[#5eea8a]/12 text-[color:var(--ac-soft)]"
+                              : "border-white/8 bg-white/[0.06] text-white/90"
+                          )}
+                        >
+                          <Icon className="h-5 w-5" />
+                          <span className="mt-2 text-[13px] font-semibold leading-tight">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="flex gap-2.5 px-4 pt-1">

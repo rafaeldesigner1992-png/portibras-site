@@ -41,6 +41,8 @@ import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTema, ACENTOS } from "@/lib/tema";
 import { salvarPreferencias } from "@/lib/preferencias";
+import { agruparPorSetor } from "@/lib/menuSetores";
+import { VISAO_DO_PERFIL } from "@/lib/visoes";
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 
@@ -272,9 +274,8 @@ export function PainelSidebar() {
   const { escuro, modo, acento, setModo, setAcento, alternarModo } = useTema();
   const [paletaAberta, setPaletaAberta] = useState(false);
   const itensVisiveis = MENU.filter((item) => temAcesso(item.modulo));
-  const FERRAMENTAS = new Set(["/painel/hunter", "/painel/script-vendas", "/painel/marketing", "/painel/portal", "/painel/pessoas", "/painel/organograma"]);
-  const principais = itensVisiveis.filter(i => !FERRAMENTAS.has(i.href));
-  const ferramentas = itensVisiveis.filter(i => FERRAMENTAS.has(i.href));
+  const visaoDaPessoa = usuario?.cargo?.ativo ? usuario.cargo.visao : usuario ? VISAO_DO_PERFIL[usuario.perfil] : null;
+  const grupos = agruparPorSetor(itensVisiveis, visaoDaPessoa);
 
   const ItemMenu = ({ item }: { item: typeof MENU[number] }) => {
     const Icon = item.icon;
@@ -309,20 +310,15 @@ export function PainelSidebar() {
         </button>
 
         <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {!recolhido && <p className="sb-label mb-1.5 px-2">Menu: {principais.length}</p>}
-          <ul className="space-y-0.5">
-            {principais.map(item => <ItemMenu key={item.modulo + item.href} item={item} />)}
-          </ul>
-
-          {ferramentas.length > 0 && (
-            <>
-              {!recolhido && <p className="sb-label mb-1.5 mt-4 px-2">Ferramentas: {ferramentas.length}</p>}
-              {recolhido && <div className="my-2 h-px bg-gray-200/70" />}
-              <ul className={cn("space-y-0.5", !recolhido && "sb-card rounded-2xl p-1.5")}>
-                {ferramentas.map(item => <ItemMenu key={item.modulo + item.href} item={item} />)}
+          {grupos.map((g, i) => (
+            <div key={g.id} className={i > 0 ? "mt-3" : ""}>
+              {!recolhido && <p className="sb-label mb-1 px-2">{g.label}</p>}
+              {recolhido && i > 0 && <div className="mx-auto mb-2 h-px w-8 bg-gray-200/70" />}
+              <ul className="space-y-0.5">
+                {g.itens.map(item => <ItemMenu key={item.modulo + item.href} item={item} />)}
               </ul>
-            </>
-          )}
+            </div>
+          ))}
         </nav>
 
         {/* Aparência e conta */}
