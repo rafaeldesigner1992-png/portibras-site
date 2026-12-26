@@ -133,37 +133,34 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
       {carregando && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-gray-300" /></div>}
       {!carregando && linhas.length === 0 && <p className="rounded-xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">Nenhum contrato neste filtro.</p>}
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
         {linhas.map(({ c, s }) => {
           const o = ops[c.ref]; const hist = (porContrato[c.ref] ?? []).slice().sort((a, b) => (b.data_agendada ?? "").localeCompare(a.data_agendada ?? ""));
           const abre = aberto === c.ref; const parado = !ativo(c);
           return (
-            <article key={c.ref} className={cn("rounded-xl border bg-white p-4", parado ? "border-gray-200 opacity-70" : "border-gray-200")}>
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
+            <article key={c.ref} className={cn("border-b border-gray-100 last:border-0", parado && "opacity-70")}>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <div className="min-w-0 flex-1 basis-60">
                   <p className="truncate text-sm font-bold text-gray-900">{c.cliente}</p>
-                  <p className="truncate text-xs text-gray-500">{c.titulo}{c.valor != null ? ` · ${brl(c.valor)}${c.periodicidade ? `/${c.periodicidade}` : ""}` : ""}</p>
+                  <p className="truncate text-[11px] text-gray-500">{c.titulo}{c.valor != null ? ` · ${brl(c.valor)}${c.periodicidade ? `/${c.periodicidade}` : ""}` : ""} · a cada {o?.frequencia_meses ?? 6} meses{o?.portas ? ` · ${o.portas} portas` : ""}</p>
+                  {(o?.endereco || o?.contato_nome || o?.contato_tel) && <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-gray-400"><MapPin className="h-3 w-3 shrink-0" />{[o?.endereco, o?.contato_nome, o?.contato_tel].filter(Boolean).join(" · ")}</p>}
                 </div>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold", parado ? "bg-gray-100 text-gray-500" : s.cor)}>{parado ? "Pausado" : s.rot}</span>
+                <div className="basis-52 text-left sm:text-right">
+                  <span className={cn("inline-block rounded-full px-2 py-0.5 text-[10px] font-bold", parado ? "bg-gray-100 text-gray-500" : s.cor)}>{parado ? "Pausado" : s.rot}</span>
+                  {!parado && <p className="mt-0.5 text-[11px] text-gray-500">{s.detalhe}</p>}
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {!parado && <button onClick={() => agendar(c)} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#155824]"><CalendarPlus className="h-3.5 w-3.5" />Agendar</button>}
+                  <button onClick={() => setEditar(c)} className="flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700"><Pencil className="h-3 w-3" />Dados</button>
+                  <button onClick={() => setAberto(abre ? null : c.ref)} className="flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700"><History className="h-3 w-3" />{hist.length}{abre ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</button>
+                  <button onClick={() => alternarAtividade(c)} title={parado ? "Reativar" : "Pausar"} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">{parado ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
+                </div>
               </div>
-              {!parado && <p className="mt-1 text-xs font-medium text-gray-600">{s.detalhe}</p>}
-              {o?.endereco && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gray-500"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />{o.endereco}</p>}
-              {(o?.contato_nome || o?.contato_tel) && <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500"><Phone className="h-3.5 w-3.5 shrink-0 text-gray-400" />{[o.contato_nome, o.contato_tel].filter(Boolean).join(" · ")}</p>}
-              <p className="mt-1.5 text-[11px] text-gray-400">Conta Azul/Financeiro: {ROT_FIN(c.statusFin || "—")}{c.vencimento ? ` · próx. vencimento ${dBR(c.vencimento)}` : ""} · visita a cada {o?.frequencia_meses ?? 6} meses{o?.portas ? ` · ${o.portas} portas` : ""}</p>
-
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-3">
-                {!parado && <button onClick={() => agendar(c)} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#155824]"><CalendarPlus className="h-3.5 w-3.5" />Agendar visita</button>}
-                <button onClick={() => setEditar(c)} className="flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700"><Pencil className="h-3 w-3" />Dados</button>
-                <button onClick={() => setAberto(abre ? null : c.ref)} className="flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700"><History className="h-3 w-3" />Visitas ({hist.length}){abre ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</button>
-                <span className="flex-1" />
-                <button onClick={() => alternarAtividade(c)} title={parado ? "Reativar" : "Pausar"} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">{parado ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
-              </div>
-
               {abre && (
-                <ul className="mt-3 space-y-1">
+                <ul className="space-y-1 bg-gray-50 px-4 py-3">
                   {hist.length === 0 && <li className="text-xs text-gray-400">Nenhuma visita ligada a este contrato ainda.</li>}
                   {hist.map(a => (
-                    <li key={a.id}><button onClick={() => onAbrirAtendimento(a.id)} className="flex w-full items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-left text-xs hover:bg-gray-100">
+                    <li key={a.id}><button onClick={() => onAbrirAtendimento(a.id)} className="flex w-full items-center gap-2 rounded-lg bg-white px-3 py-2 text-left text-xs hover:bg-gray-100">
                       <span className="font-semibold text-gray-800">{dBR(a.data_agendada)}{a.hora_inicio ? ` · ${a.hora_inicio.slice(0, 5)}` : ""}</span>
                       <span className="flex-1 truncate text-gray-500">{a.responsaveis?.join(", ") || "sem responsável"}</span>
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", a.status === "Concluído" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700")}>{a.status}</span>
