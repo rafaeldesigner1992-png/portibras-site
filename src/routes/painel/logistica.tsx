@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
 import { EntregaveisAba } from "@/components/entregas/Entregaveis";
+import { ContratosLogistica } from "@/components/painel/ContratosLogistica";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // ─── Dados da PORTIBRAS ───────────────────────────────────────────────────────
@@ -565,6 +566,7 @@ interface Atendimento {
   cliente_email: string | null;
   cliente_email_cc: string | null;
   crm_lead_id: string | null;
+  contrato_ref?: string | null;
 }
 
 interface Material {
@@ -654,6 +656,7 @@ const EMPTY_ATEND = {
   agendado_com_cliente: false, em_sistema: false,
   cliente_email: "", cliente_nome: "", cliente_email_cc: "",
   cliente_id: "" as string,
+  contrato_ref: "" as string,
 };
 
 const EMPTY_MAT = {
@@ -938,7 +941,7 @@ function GanttView({ atendimentos, carregando }: { atendimentos: Atendimento[]; 
 }
 
 function LogisticaPage() {
-  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis">("pedidos");
+  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis" | "contratos">("pedidos");
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -1019,6 +1022,7 @@ function LogisticaPage() {
 
   // ── Atendimentos ──────────────────────────────────────────────────────────
   const [atendimentos, setAtendimentos] = useState<Atendimento[]>([]);
+  const [voltarContratos, setVoltarContratos] = useState(false);
   const [carregandoAtend, setCarregandoAtend] = useState(false);
   const [modalAtend, setModalAtend] = useState(false);
   const [selAtend, setSelAtend] = useState<Atendimento | null>(null);
@@ -1645,6 +1649,7 @@ function LogisticaPage() {
     if (aba === "pedidos") carregarPedidosLog();
     if (aba === "atendimentos") { carregarAtendimentos(); carregarPedidosFechados(); carregarSemanasFechadas(); }
     if (aba === "gantt") carregarPedidosLog();
+    if (aba === "contratos") carregarAtendimentos();
     if (aba === "compras") { carregarAtendimentos().then((atends) => { carregarCompras(atends); carregarMatComprar(); }); }
     if (aba === "estoque") { carregarEstoque(); carregarSuprimentos(); }
     if (aba === "vistorias") carregarVistorias();
@@ -2151,6 +2156,7 @@ function LogisticaPage() {
         cliente_nome: (atend as any).cliente_nome || "",
         cliente_email_cc: (atend as any).cliente_email_cc || "",
         cliente_id: atend.cliente_id || "",
+        contrato_ref: atend.contrato_ref || "",
       });
     } else {
       setSelAtend(null);
@@ -2179,6 +2185,7 @@ function LogisticaPage() {
       cliente_email: formAtend.cliente_email?.trim() || null,
       cliente_email_cc: formAtend.cliente_email_cc?.trim() || null,
       cliente_id: formAtend.cliente_id || null,
+      ...(formAtend.contrato_ref ? { contrato_ref: formAtend.contrato_ref } : {}),
     };
 
     // Detecta reagendamento: se edição e data mudou
@@ -2234,6 +2241,7 @@ function LogisticaPage() {
     setModalAtend(false);
     await carregarAtendimentos();
     setSalvandoAtend(false);
+    if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); }
   }
 
   async function gerarAppSheet(tipo: "servico" | "vistoria") {
@@ -2862,6 +2870,7 @@ function LogisticaPage() {
             { key: "compras",      label: "Compras",      icon: ShoppingBag },
             { key: "entregas",     label: "Entregas",     icon: Truck },
             { key: "entregaveis",  label: "Entregáveis",  icon: PackageCheck },
+            { key: "contratos",    label: "Contratos",    icon: FileText },
             { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
             { key: "gantt",        label: "Gantt",        icon: BarChart2 },
             { key: "estoque",      label: "Estoque",      icon: Package },
@@ -6109,7 +6118,7 @@ function LogisticaPage() {
               <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
                 <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
                   <h3 className="font-semibold text-gray-900">{selAtend ? "Editar Atendimento" : "Novo Atendimento"}</h3>
-                  <button onClick={() => setModalAtend(false)} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
+                  <button onClick={() => { setModalAtend(false); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
                 </div>
                 <div className="max-h-[70vh] overflow-y-auto p-6 space-y-4">
                   {/* ── Vínculo com pedido/vistoria/ticket ── */}
@@ -6381,7 +6390,7 @@ function LogisticaPage() {
                   )}
                 </div>
                 <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-4">
-                  <button onClick={() => { setModalAtend(false); setAppSheetStatus(null); }} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
+                  <button onClick={() => { setModalAtend(false); setAppSheetStatus(null); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
                   <button onClick={salvarAtend} disabled={salvandoAtend || !formAtend.titulo.trim()}
                     className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-5 py-2 text-sm font-semibold text-white hover:bg-[#155824] disabled:opacity-50">
                     {salvandoAtend ? <><Loader2 className="h-4 w-4 animate-spin" /> Salvando...</> : "Salvar"}
@@ -6447,6 +6456,18 @@ function LogisticaPage() {
       {/* ═══════ ABA GANTT ═══════ */}
       {aba === "entregas" && <EntregasAba />}
       {aba === "entregaveis" && <EntregaveisAba />}
+      {aba === "contratos" && (
+        <ContratosLogistica
+          atendimentos={atendimentos}
+          onAgendar={(p) => {
+            setBuscaVinculo(""); setAppSheetStatus(null); setPedidoVinculadoId(null); setTarefasPedidoVinculado([]); setTarefasSelecionadas([]);
+            setSelAtend(null);
+            setFormAtend({ ...EMPTY_ATEND, titulo: p.titulo, classificacao: "Serviço", cliente_nome: p.cliente_nome, cliente_email: p.cliente_email, endereco: p.endereco, responsaveis: p.responsaveis, atividade: p.atividade, descricao: p.descricao, contrato_ref: p.contrato_ref });
+            setVoltarContratos(true); setAba("atendimentos"); setModalAtend(true);
+          }}
+          onAbrirAtendimento={(id) => { const a = atendimentos.find(x => x.id === id); if (a) { setVoltarContratos(true); setAba("atendimentos"); abrirModalAtend(a); } }}
+        />
+      )}
 
       {aba === "gantt" && (
         <GanttEntregas pedidos={pedidosLog} carregando={carregandoPedLog} onAbrir={(p) => { abrirPedido(p as PedidoLogistico); setAba("pedidos"); }} />
