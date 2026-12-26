@@ -33,6 +33,7 @@ import { Route as PainelPremiacaoRouteImport } from './routes/painel/premiacao'
 import { Route as PainelPortalRouteImport } from './routes/painel/portal'
 import { Route as PainelPlanejamentoRouteImport } from './routes/painel/planejamento'
 import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
+import { Route as PainelPerfilRouteImport } from './routes/painel/perfil'
 import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
 import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
 import { Route as PainelMetasRouteImport } from './routes/painel/metas'
@@ -168,6 +169,11 @@ const PainelPessoasRoute = PainelPessoasRouteImport.update({
   path: '/pessoas',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelPerfilRoute = PainelPerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelOrganogramaRoute = PainelOrganogramaRouteImport.update({
   id: '/organograma',
   path: '/organograma',
@@ -259,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/perfil': typeof PainelPerfilRoute
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
@@ -297,6 +304,7 @@ export interface FileRoutesByTo {
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/perfil': typeof PainelPerfilRoute
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
@@ -338,6 +346,7 @@ export interface FileRoutesById {
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
+  '/painel/perfil': typeof PainelPerfilRoute
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
@@ -380,6 +389,7 @@ export interface FileRouteTypes {
     | '/painel/metas'
     | '/painel/orcamentos'
     | '/painel/organograma'
+    | '/painel/perfil'
     | '/painel/pessoas'
     | '/painel/planejamento'
     | '/painel/portal'
@@ -418,6 +428,7 @@ export interface FileRouteTypes {
     | '/painel/metas'
     | '/painel/orcamentos'
     | '/painel/organograma'
+    | '/painel/perfil'
     | '/painel/pessoas'
     | '/painel/planejamento'
     | '/painel/portal'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/painel/metas'
     | '/painel/orcamentos'
     | '/painel/organograma'
+    | '/painel/perfil'
     | '/painel/pessoas'
     | '/painel/planejamento'
     | '/painel/portal'
@@ -658,6 +670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelPessoasRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/perfil': {
+      id: '/painel/perfil'
+      path: '/perfil'
+      fullPath: '/painel/perfil'
+      preLoaderRoute: typeof PainelPerfilRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/organograma': {
       id: '/painel/organograma'
       path: '/organograma'
@@ -773,6 +792,7 @@ interface PainelRouteChildren {
   PainelMetasRoute: typeof PainelMetasRoute
   PainelOrcamentosRoute: typeof PainelOrcamentosRoute
   PainelOrganogramaRoute: typeof PainelOrganogramaRoute
+  PainelPerfilRoute: typeof PainelPerfilRoute
   PainelPessoasRoute: typeof PainelPessoasRoute
   PainelPlanejamentoRoute: typeof PainelPlanejamentoRoute
   PainelPortalRoute: typeof PainelPortalRoute
@@ -797,6 +817,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelMetasRoute: PainelMetasRoute,
   PainelOrcamentosRoute: PainelOrcamentosRoute,
   PainelOrganogramaRoute: PainelOrganogramaRoute,
+  PainelPerfilRoute: PainelPerfilRoute,
   PainelPessoasRoute: PainelPessoasRoute,
   PainelPlanejamentoRoute: PainelPlanejamentoRoute,
   PainelPortalRoute: PainelPortalRoute,

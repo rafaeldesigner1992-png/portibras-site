@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { Bell, Camera, CalendarClock, MessageCircle, Users, X } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Bell, Camera, CalendarClock, MessageCircle, User, Users, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useFotoUsuario } from "@/lib/fotoUsuario";
 import { useClimaHoje, diasParaFimDoAno } from "@/lib/clima";
@@ -143,6 +143,7 @@ export function TopoPainel() {
               <div className="fixed inset-0 z-40" onClick={() => setPerfilAberto(false)} />
               <div className="absolute right-0 top-9 z-50 w-48 rounded-2xl border border-black/5 p-1.5 text-gray-800 shadow-2xl" style={{ background: "var(--pd-solid, #fff)" }}>
                 <p className="truncate px-3 pb-1 pt-1.5 text-xs font-bold md:hidden">{usuario?.nome}</p>
+                <Link to="/painel/perfil" onClick={() => setPerfilAberto(false)} className="sb-item w-full !py-2 text-xs"><User className="h-4 w-4" />Meu painel</Link>
                 <button type="button" onClick={() => { setPerfilAberto(false); fotoInput.current?.click(); }} className="sb-item w-full !py-2 text-xs"><Camera className="h-4 w-4" />{foto ? "Trocar foto" : "Adicionar foto"}</button>
                 {foto && <button type="button" onClick={() => { setPerfilAberto(false); void removerFoto(); }} className="sb-item w-full !py-2 text-xs hover:!text-red-500"><X className="h-4 w-4" />Remover foto</button>}
               </div>
