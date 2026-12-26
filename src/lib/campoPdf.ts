@@ -1,0 +1,149 @@
+// PDF do Serviço de Campo (DTE). Funciona offline: usa as fotos guardadas no aparelho.
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import { lerFotoLocal, listarItensLocais, calcularResumo, nomeMaterial, urlFoto, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
+
+const VERDE: [number, number, number] = [26, 107, 47];
+
+const blobParaDataUrl = (b: Blob) =>
+  new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+
+async function foto(item: Item, tipo: TipoFoto): Promise<string | null> {
+  try {
+    const local = await lerFotoLocal(item.id, tipo);
+    if (local) return await blobParaDataUrl(local);
+    const campo = tipo === "antes" ? item.foto_antes : tipo === "depois" ? item.foto_depois : item.foto_inviabilidade;
+    const url = await urlFoto(campo);
+    if (!url) return null;
+    const r = await fetch(url);
+    return r.ok ? await blobParaDataUrl(await r.blob()) : null;
+  } catch { return null; }
+}
+
+async function logo(): Promise<string | null> {
+  try { const r = await fetch("/logo-portibras.png"); return r.ok ? await blobParaDataUrl(await r.blob()) : null; } catch { return null; }
+}
+
+const fmtData = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
+const fmtHora = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—");
+
+export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): Promise<Blob> {
+  const itens = itensEntrada ?? (await listarItensLocais(servico.id));
+  const resumo = calcularResumo(itens);
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const M = 14;
+
+  const lg = await logo();
+  const cabecalho = () => {
+    doc.setFillColor(...VERDE); doc.rect(0, 0, W, 18, "F");
+    if (lg) { try { doc.addImage(lg, "PNG", M, 3, 30, 12, undefined, "FAST"); } catch { /* sem logo */ } }
+    doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+    doc.text("DTE · Documento Técnico de Execução", W - M, 11, { align: "right" });
+    doc.setTextColor(0);
+  };
+  const rodape = () => {
+    const n = doc.getNumberOfPages();
+    for (let p = 1; p <= n; p++) {
+      doc.setPage(p); doc.setFontSize(8); doc.setTextColor(120);
+      doc.text(`PORTIBRAS · Portas corta-fogo · ${servico.cliente_nome}`, M, H - 7);
+      doc.text(`Página ${p} de ${n}`, W - M, H - 7, { align: "right" });
+    }
+  };
+
+  cabecalho();
+  let y = 28;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(...VERDE);
+  doc.text(servico.cliente_nome, M, y, { maxWidth: W - 2 * M }); y += doc.splitTextToSize(servico.cliente_nome, W - 2 * M).length * 7;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(60);
+  if (servico.endereco) { doc.text(servico.endereco, M, y, { maxWidth: W - 2 * M }); y += doc.splitTextToSize(servico.endereco, W - 2 * M).length * 5; }
+  y += 2;
+
+  autoTable(doc, {
+    startY: y, theme: "plain", styles: { fontSize: 9, cellPadding: 1.2 },
+    columnStyles: { 0: { fontStyle: "bold", cellWidth: 38 } },
+    body: [
+      ["Data", fmtData(servico.data_servico)],
+      ["Horário", `${servico.hora_inicio || "—"} às ${servico.hora_termino || "—"}`],
+      ["Técnico responsável", servico.tecnico_nome || "—"],
+      ["Acompanhante", servico.acompanhado ? servico.nome_acompanhante || "Sim" : "Sem acompanhante"],
+      ["Descrição do serviço", servico.descricao || "—"],
+    ],
+  });
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+
+  // Resumo
+  autoTable(doc, {
+    startY: y, head: [["Portas", "Manutenções", "Instalações", "Inviabilidades", "Condenações"]],
+    body: [[resumo.portas, resumo.manutencao, resumo.execucoes, resumo.inviabilidades, resumo.condenacoes]],
+    headStyles: { fillColor: VERDE }, styles: { halign: "center", fontSize: 10 },
+  });
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+
+  const tabMat = (titulo: string, q: Record<string, number>, cor: [number, number, number]) => {
+    const linhas = Object.entries(q).map(([k, v]) => [nomeMaterial(k), String(v)]);
+    if (!linhas.length) return;
+    autoTable(doc, { startY: y, head: [[titulo, "Qtd"]], body: linhas, headStyles: { fillColor: cor }, styles: { fontSize: 9 }, columnStyles: { 1: { halign: "center", cellWidth: 20 } } });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+  };
+  tabMat("Materiais aplicados", resumo.materiais, VERDE);
+  tabMat("Materiais condenados", resumo.condenados, [180, 60, 40]);
+
+  // Uma seção por porta
+  for (let n = 0; n < itens.length; n++) {
+    const it = itens[n];
+    doc.addPage(); cabecalho(); y = 26;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...VERDE);
+    const local = [it.bloco_ala && `Bloco/Ala ${it.bloco_ala}`, it.andar_coluna && `Andar ${it.andar_coluna}`, it.tipo_referencia].filter(Boolean).join(" · ");
+    doc.text(`Porta ${n + 1}${local ? " — " + local : ""}`, M, y); y += 6;
+    doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.setTextColor(60);
+
+    const linhas: string[][] = [];
+    linhas.push(["Execução", it.execucao_possivel ? (it.tipo_servico === "instalacao" ? "Instalação" : "Manutenção") : "Inviável"]);
+    if (!it.execucao_possivel) linhas.push(["Motivo", it.motivo_inviabilidade || "—"]);
+    if (it.execucao_possivel) {
+      linhas.push(["Teste de funcionamento", it.teste_funcionamento || "—"]);
+      linhas.push(["Antes / Depois", `${fmtHora(it.ts_antes)} / ${fmtHora(it.ts_depois)}`]);
+    }
+    const mats = Object.entries(it.materiais ?? {}).filter(([, v]) => v > 0).map(([k, v]) => `${v}× ${nomeMaterial(k)}`).join(", ");
+    if (mats) linhas.push(["Materiais aplicados", mats]);
+    const cond = Object.entries(it.condenados ?? {}).filter(([, v]) => v > 0).map(([k, v]) => `${v}× ${nomeMaterial(k)}`).join(", ");
+    if (cond) linhas.push(["Materiais condenados", cond]);
+    if (it.motivo_falha) linhas.push(["Motivo da falha", it.motivo_falha]);
+    if (it.solucao_proposta) linhas.push(["Solução proposta", it.solucao_proposta]);
+    if (it.medida_largura || it.medida_altura) linhas.push(["Medidas (L × A × E)", `${it.medida_largura ?? "—"} × ${it.medida_altura ?? "—"} × ${it.medida_espessura ?? "—"}${it.cor ? " · " + it.cor : ""}`]);
+    autoTable(doc, { startY: y, theme: "plain", styles: { fontSize: 9, cellPadding: 1.2 }, columnStyles: { 0: { fontStyle: "bold", cellWidth: 42 } }, body: linhas });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+
+    const fotos: [string, string | null][] = it.execucao_possivel
+      ? [["Antes", await foto(it, "antes")], ["Depois", await foto(it, "depois")]]
+      : [["Evidência da inviabilidade", await foto(it, "inviabilidade")]];
+    const colW = (W - 2 * M - 6) / 2;
+    const imgH = Math.min(95, H - y - 16);
+    fotos.forEach(([rot, img], idx) => {
+      const x = M + idx * (colW + 6);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...VERDE); doc.text(rot, x, y);
+      if (img) { try { doc.addImage(img, "JPEG", x, y + 2, colW, imgH, undefined, "FAST"); } catch { /* imagem inválida */ } }
+      else { doc.setDrawColor(210); doc.rect(x, y + 2, colW, imgH); doc.setFont("helvetica", "normal"); doc.setTextColor(150); doc.text("sem foto", x + colW / 2, y + imgH / 2, { align: "center" }); }
+    });
+  }
+
+  if (servico.observacoes) {
+    doc.addPage(); cabecalho();
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...VERDE); doc.text("Observações", M, 28);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(40);
+    doc.text(servico.observacoes, M, 36, { maxWidth: W - 2 * M });
+  }
+
+  rodape();
+  return doc.output("blob");
+}
+
+export async function baixarPdfServico(servico: Servico, itens?: Item[]) {
+  const blob = await gerarPdfServico(servico, itens);
+  const nome = `DTE ${servico.cliente_nome} ${fmtData(servico.data_servico).replace(/\//g, "-")}.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, "");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}

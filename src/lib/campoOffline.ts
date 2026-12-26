@@ -1,0 +1,240 @@
+// Serviço de Campo — armazenamento offline (IndexedDB) + sincronização com o Supabase.
+// Tudo é gravado primeiro no aparelho; quando há internet, a fila é enviada.
+import { supabase } from "@/lib/supabase";
+
+export const MATERIAIS = [
+  { k: "dobradica_com_mola", l: "Dobradiça com mola" },
+  { k: "dobradica_helicoidal_esquerda", l: "Dobradiça helicoidal esq." },
+  { k: "dobradica_helicoidal_direita", l: "Dobradiça helicoidal dir." },
+  { k: "fechadura_sobrepor_sem_chave", l: "Fechadura sobrepor s/ chave" },
+  { k: "fechadura_sobrepor_com_chave", l: "Fechadura sobrepor c/ chave" },
+  { k: "fechadura_sobrepor_com_chave_invertida", l: "Fechadura sobrepor c/ chave invertida" },
+  { k: "fechadura_embutir_sem_chave", l: "Fechadura embutir s/ chave" },
+  { k: "fechadura_embutir_com_chave", l: "Fechadura embutir c/ chave" },
+  { k: "barra_antipanico_simples", l: "Barra antipânico simples" },
+  { k: "barra_antipanico_dupla", l: "Barra antipânico dupla" },
+  { k: "mola_aerea", l: "Mola aérea" },
+  { k: "selecionador_de_folha", l: "Selecionador de folha" },
+  { k: "porta_corta_fogo", l: "Porta corta-fogo" },
+  { k: "contramarco", l: "Contramarco" },
+  { k: "pintura_de_porta", l: "Pintura de porta" },
+  { k: "placa_pcf", l: "Placa fotoluminescente PCF" },
+  { k: "placa_pavimento", l: "Placa fotoluminescente pavimento" },
+  { k: "placa_saida", l: "Placa fotoluminescente saída" },
+] as const;
+
+export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? k;
+
+export type Qtds = Record<string, number>;
+export type TipoFoto = "antes" | "depois" | "inviabilidade";
+
+export interface Servico {
+  id: string;
+  cliente_id: string | null;
+  cliente_nome: string;
+  endereco: string | null;
+  data_servico: string;
+  hora_inicio: string | null;
+  hora_termino: string | null;
+  acompanhado: boolean;
+  nome_acompanhante: string | null;
+  descricao: string | null;
+  tecnico_nome: string | null;
+  status: "em_andamento" | "finalizado";
+  resumo: Resumo | null;
+  observacoes: string | null;
+  _dirty?: boolean;
+}
+
+export interface Item {
+  id: string;
+  servico_id: string;
+  ordem: number;
+  bloco_ala: string | null;
+  andar_coluna: string | null;
+  tipo_referencia: string | null;
+  execucao_possivel: boolean;
+  motivo_inviabilidade: string | null;
+  tipo_servico: "manutencao" | "instalacao" | null;
+  teste_funcionamento: string | null;
+  confirmacao_tecnica: boolean;
+  qtd_manutencao: number | null;
+  materiais: Qtds;
+  condenados: Qtds;
+  motivo_falha: string | null;
+  solucao_proposta: string | null;
+  medida_largura: number | null;
+  medida_altura: number | null;
+  medida_espessura: number | null;
+  cor: string | null;
+  foto_antes: string | null;
+  foto_depois: string | null;
+  foto_inviabilidade: string | null;
+  ts_antes: string | null;
+  ts_depois: string | null;
+  _dirty?: boolean;
+}
+
+export interface Resumo {
+  portas: number;
+  manutencao: number;
+  execucoes: number;
+  inviabilidades: number;
+  condenacoes: number;
+  materiais: Qtds;
+  condenados: Qtds;
+}
+
+export interface ClienteCache { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null; }
+
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+// ── IndexedDB ────────────────────────────────────────────────────────────────
+let _db: Promise<IDBDatabase> | null = null;
+function db(): Promise<IDBDatabase> {
+  if (_db) return _db;
+  _db = new Promise((resolve, reject) => {
+    const req = indexedDB.open("portibras-campo", 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      d.createObjectStore("servicos", { keyPath: "id" });
+      const it = d.createObjectStore("itens", { keyPath: "id" });
+      it.createIndex("servico_id", "servico_id");
+      d.createObjectStore("fotos", { keyPath: "key" }); // key = itemId:tipo
+      d.createObjectStore("clientes", { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return _db;
+}
+async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const r = fn(d.transaction(store, mode).objectStore(store));
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+export const listarServicosLocais = async () =>
+  ((await tx<Servico[]>("servicos", "readonly", s => s.getAll())) ?? []).sort((a, b) => (b.data_servico + b.id).localeCompare(a.data_servico + a.id));
+export const salvarServicoLocal = (s: Servico) => tx("servicos", "readwrite", st => st.put({ ...s, _dirty: true }));
+export const lerServicoLocal = (id: string) => tx<Servico | undefined>("servicos", "readonly", s => s.get(id));
+export const listarItensLocais = async (servicoId: string) =>
+  ((await tx<Item[]>("itens", "readonly", s => s.index("servico_id").getAll(servicoId))) ?? []).sort((a, b) => a.ordem - b.ordem);
+export const salvarItemLocal = (i: Item) => tx("itens", "readwrite", st => st.put({ ...i, _dirty: true }));
+export const removerItemLocal = (id: string) => tx("itens", "readwrite", st => st.delete(id));
+
+export async function guardarFoto(itemId: string, tipo: TipoFoto, blob: Blob) {
+  await tx("fotos", "readwrite", s => s.put({ key: `${itemId}:${tipo}`, blob, enviada: false }));
+}
+export async function lerFotoLocal(itemId: string, tipo: TipoFoto): Promise<Blob | null> {
+  const r = await tx<{ blob: Blob } | undefined>("fotos", "readonly", s => s.get(`${itemId}:${tipo}`));
+  return r?.blob ?? null;
+}
+
+export async function cachearClientes(lista: ClienteCache[]) {
+  const d = await db();
+  await new Promise<void>((res, rej) => {
+    const t = d.transaction("clientes", "readwrite");
+    const s = t.objectStore("clientes");
+    s.clear();
+    lista.forEach(c => s.put(c));
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+}
+export const clientesLocais = () => tx<ClienteCache[]>("clientes", "readonly", s => s.getAll());
+
+// ── Foto: reduz para ~1600px / JPEG 0.72 (economiza espaço e dados) ─────────
+export async function comprimirFoto(arquivo: File, maxLado = 1600, qualidade = 0.72): Promise<Blob> {
+  const bmp = await createImageBitmap(arquivo);
+  const esc = Math.min(1, maxLado / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * esc);
+  c.height = Math.round(bmp.height * esc);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error("falha ao comprimir"))), "image/jpeg", qualidade));
+}
+
+// ── Resumo (totais por serviço) ─────────────────────────────────────────────
+export function calcularResumo(itens: Item[]): Resumo {
+  const r: Resumo = { portas: itens.length, manutencao: 0, execucoes: 0, inviabilidades: 0, condenacoes: 0, materiais: {}, condenados: {} };
+  for (const i of itens) {
+    if (!i.execucao_possivel) r.inviabilidades++;
+    else if (i.tipo_servico === "instalacao") r.execucoes++;
+    else r.manutencao += i.qtd_manutencao ?? 1;
+    for (const [k, v] of Object.entries(i.materiais ?? {})) if (v > 0) r.materiais[k] = (r.materiais[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(i.condenados ?? {})) if (v > 0) { r.condenados[k] = (r.condenados[k] ?? 0) + v; r.condenacoes += v; }
+  }
+  return r;
+}
+
+// ── Sincronização ────────────────────────────────────────────────────────────
+export async function pendentes(): Promise<number> {
+  const [s, i] = await Promise.all([
+    tx<Servico[]>("servicos", "readonly", st => st.getAll()),
+    tx<Item[]>("itens", "readonly", st => st.getAll()),
+  ]);
+  const f = await tx<{ key: string; enviada: boolean }[]>("fotos", "readonly", st => st.getAll());
+  return s.filter(x => x._dirty).length + i.filter(x => x._dirty).length + f.filter(x => !x.enviada).length;
+}
+
+const COL_FOTO: Record<TipoFoto, "foto_antes" | "foto_depois" | "foto_inviabilidade"> = { antes: "foto_antes", depois: "foto_depois", inviabilidade: "foto_inviabilidade" };
+
+export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
+  if (!navigator.onLine) return { ok: false, erro: "Sem internet" };
+  try {
+    const servicos = (await tx<Servico[]>("servicos", "readonly", s => s.getAll())).filter(s => s._dirty);
+    for (const s of servicos) {
+      const itens = await listarItensLocais(s.id);
+      // 1) fotos pendentes deste serviço
+      for (const it of itens) {
+        for (const tipo of ["antes", "depois", "inviabilidade"] as TipoFoto[]) {
+          const reg = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
+          if (!reg || reg.enviada) continue;
+          const path = `${s.id}/${it.id}-${tipo}.jpg`;
+          const { error } = await supabase.storage.from("servico-fotos").upload(path, reg.blob, { contentType: "image/jpeg", upsert: true });
+          if (error) throw new Error(`foto: ${error.message}`);
+          await tx("fotos", "readwrite", st => st.put({ ...reg, enviada: true }));
+          it[COL_FOTO[tipo]] = path;
+          await tx("itens", "readwrite", st => st.put({ ...it, _dirty: true }));
+        }
+      }
+      // 2) linhas
+      const resumo = calcularResumo(itens);
+      const { _dirty: _a, ...sBanco } = s;
+      const { error: e1 } = await supabase.from("servicos_campo").upsert({ ...sBanco, resumo, atualizado_em: new Date().toISOString() });
+      if (e1) throw new Error(e1.message);
+      if (itens.length) {
+        const linhas = itens.map(({ _dirty: _b, ...i }) => ({ ...i, atualizado_em: new Date().toISOString() }));
+        const { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
+        if (e2) throw new Error(e2.message);
+      }
+      await tx("servicos", "readwrite", st => st.put({ ...s, resumo, _dirty: false }));
+      for (const it of itens) await tx("itens", "readwrite", st => st.put({ ...it, _dirty: false }));
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+// Baixa serviços já sincronizados (para ver/baixar PDF em outro aparelho)
+export async function baixarDoServidor(): Promise<void> {
+  const { data: ss } = await supabase.from("servicos_campo").select("*").order("data_servico", { ascending: false }).limit(60);
+  for (const s of (ss ?? []) as Servico[]) {
+    const local = await lerServicoLocal(s.id);
+    if (local?._dirty) continue;
+    await tx("servicos", "readwrite", st => st.put({ ...s, _dirty: false }));
+    const { data: its } = await supabase.from("servicos_campo_itens").select("*").eq("servico_id", s.id);
+    for (const i of (its ?? []) as Item[]) await tx("itens", "readwrite", st => st.put({ ...i, _dirty: false }));
+  }
+}
+
+export async function urlFoto(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  const { data } = await supabase.storage.from("servico-fotos").createSignedUrl(path, 3600);
+  return data?.signedUrl ?? null;
+}

@@ -1,0 +1,383 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, CheckCircle2, ChevronLeft, CloudOff, FileDown, Loader2, Plus, RefreshCw, Trash2, Wifi, X } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/hooks/useAuth";
+import { cn } from "@/lib/utils";
+import {
+  MATERIAIS, baixarDoServidor, cachearClientes, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal,
+  listarItensLocais, listarServicosLocais, pendentes, removerItemLocal, salvarItemLocal, salvarServicoLocal, sincronizar, uid,
+  type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
+} from "@/lib/campoOffline";
+import { baixarPdfServico } from "@/lib/campoPdf";
+import { DEFEITOS, MOTIVOS_INVIABILIDADE, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
+
+export const Route = createFileRoute("/painel/campo")({ component: CampoPage });
+
+const agoraHM = () => new Date().toTimeString().slice(0, 5);
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const fmtData = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
+
+// ── Página ───────────────────────────────────────────────────────────────────
+function CampoPage() {
+  const { usuario } = useAuth();
+  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+  const [pend, setPend] = useState(0);
+  const [sync, setSync] = useState<"idle" | "enviando" | "erro">("idle");
+  const [erroSync, setErroSync] = useState("");
+  const [servicos, setServicos] = useState<Servico[]>([]);
+  const [aberto, setAberto] = useState<Servico | null>(null);
+  const [novo, setNovo] = useState(false);
+  const [filtro, setFiltro] = useState<"em_andamento" | "finalizado">("em_andamento");
+
+  const recarregar = useCallback(async () => {
+    setServicos(await listarServicosLocais());
+    setPend(await pendentes());
+  }, []);
+
+  const enviar = useCallback(async () => {
+    setSync("enviando");
+    const r = await sincronizar();
+    setSync(r.ok ? "idle" : "erro");
+    setErroSync(r.erro ?? "");
+    if (r.ok) await baixarDoServidor().catch(() => undefined);
+    await recarregar();
+  }, [recarregar]);
+
+  // Service worker (abre sem internet) + guarda a lista de clientes no aparelho
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").then(async () => {
+        const reg = await navigator.serviceWorker.ready;
+        const urls = Array.from(new Set(performance.getEntriesByType("resource").map(r => r.name).filter(u => u.startsWith(location.origin))));
+        reg.active?.postMessage({ type: "cache", urls: [...urls, "/logo-portibras.png", "/manifest.webmanifest"] });
+      }).catch(() => undefined);
+    }
+    (async () => {
+      await recarregar();
+      if (!navigator.onLine) return;
+      const todos: ClienteCache[] = [];
+      for (let de = 0; de < 20000; de += 1000) {
+        const { data, error } = await supabase.from("clientes").select("id, nome, endereco, bairro, cidade, uf, cep").order("nome").range(de, de + 999);
+        if (error) break;
+        todos.push(...((data ?? []) as ClienteCache[]));
+        if (!data || data.length < 1000) break;
+      }
+      if (todos.length) await cachearClientes(todos);
+      await enviar();
+    })();
+    const on = () => { setOnline(true); enviar(); };
+    const off = () => setOnline(false);
+    window.addEventListener("online", on); window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const lista = servicos.filter(s => s.status === filtro);
+
+  if (aberto) {
+    return <ServicoView servico={aberto} online={online} onVoltar={async () => { setAberto(null); await recarregar(); }} onMudou={recarregar} onEnviar={enviar} />;
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="mr-auto">
+          <h1 className="text-xl font-bold text-gray-900">Serviço de Campo</h1>
+          <p className="text-xs text-gray-500">Funciona sem internet. Tudo é enviado quando o sinal voltar.</p>
+        </div>
+        <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", online ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700")}>
+          {online ? <Wifi className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}{online ? "Online" : "Offline"}
+        </span>
+        <button onClick={enviar} disabled={!online || sync === "enviando"} className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-50">
+          {sync === "enviando" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {pend > 0 ? `Enviar (${pend})` : "Sincronizado"}
+        </button>
+      </div>
+      {sync === "erro" && <p className="mb-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">Não consegui enviar: {erroSync}. Seus dados continuam salvos neste aparelho.</p>}
+
+      <div className="mb-3 flex items-center gap-2">
+        {([["em_andamento", "Em andamento"], ["finalizado", "Finalizados"]] as const).map(([k, r]) => (
+          <button key={k} onClick={() => setFiltro(k)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", filtro === k ? "bg-[#1a6b2f] text-white" : "bg-gray-100 text-gray-600")}>{r}</button>
+        ))}
+        <button onClick={() => setNovo(true)} className="ml-auto flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Novo serviço</button>
+      </div>
+
+      <div className="space-y-2">
+        {lista.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nenhum serviço {filtro === "em_andamento" ? "em andamento" : "finalizado"}.</p>}
+        {lista.map(s => (
+          <button key={s.id} onClick={() => setAberto(s)} className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-gray-900">{s.cliente_nome}</p>
+              <p className="truncate text-xs text-gray-500">{s.endereco || "sem endereço"}</p>
+              <p className="mt-0.5 text-[11px] text-gray-400">{fmtData(s.data_servico)} · {s.descricao || "Serviço"}</p>
+            </div>
+            {s._dirty && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">no aparelho</span>}
+          </button>
+        ))}
+      </div>
+
+      {novo && <NovoServico tecnico={usuario?.nome ?? null} onFechar={() => setNovo(false)} onCriar={async s => { await salvarServicoLocal(s); setNovo(false); setAberto(s); await recarregar(); }} />}
+    </div>
+  );
+}
+
+// ── Novo serviço ─────────────────────────────────────────────────────────────
+function NovoServico({ tecnico, onFechar, onCriar }: { tecnico: string | null; onFechar: () => void; onCriar: (s: Servico) => void }) {
+  const [clientes, setClientes] = useState<ClienteCache[]>([]);
+  const [busca, setBusca] = useState("");
+  const [cli, setCli] = useState<ClienteCache | null>(null);
+  const [descricao, setDescricao] = useState("Manutenção de portas corta-fogo");
+  const [acomp, setAcomp] = useState("");
+  useEffect(() => { clientesLocais().then(setClientes); }, []);
+  const achados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return q.length < 2 ? [] : clientes.filter(c => c.nome.toLowerCase().includes(q)).slice(0, 8);
+  }, [busca, clientes]);
+  const enderecoDe = (c: ClienteCache) => [c.endereco, c.bairro, c.cidade && c.uf ? `${c.cidade} - ${c.uf}` : c.cidade, c.cep].filter(Boolean).join(", ");
+
+  function criar() {
+    const nome = cli?.nome ?? busca.trim();
+    if (!nome) return;
+    onCriar({
+      id: uid(), cliente_id: cli?.id ?? null, cliente_nome: nome, endereco: cli ? enderecoDe(cli) : null, data_servico: hojeISO(),
+      hora_inicio: agoraHM(), hora_termino: null, acompanhado: !!acomp.trim(), nome_acompanhante: acomp.trim() || null, descricao: descricao.trim() || null,
+      tecnico_nome: tecnico, status: "em_andamento", resumo: null, observacoes: null,
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 sm:rounded-2xl">
+        <div className="mb-3 flex items-center"><h2 className="mr-auto text-lg font-bold">Novo serviço</h2><button onClick={onFechar}><X className="h-5 w-5 text-gray-400" /></button></div>
+        <label className="text-xs font-semibold text-gray-500">Cliente</label>
+        {cli ? (
+          <div className="mb-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{cli.nome}</p><p className="truncate text-xs text-gray-500">{enderecoDe(cli)}</p></div>
+            <button onClick={() => setCli(null)} className="text-xs font-semibold text-[#1a6b2f]">Alterar</button>
+          </div>
+        ) : (
+          <div className="relative mb-3">
+            <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Digite o nome do condomínio…" className="w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+            {achados.length > 0 && (
+              <div className="mt-1 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow">
+                {achados.map(c => <button key={c.id} onClick={() => setCli(c)} className="block w-full border-b border-gray-100 p-2.5 text-left text-sm last:border-0 hover:bg-gray-50">{c.nome}<span className="block text-[11px] text-gray-400">{c.endereco}</span></button>)}
+              </div>
+            )}
+            {clientes.length === 0 && <p className="mt-1 text-[11px] text-amber-600">Lista de clientes ainda não baixada neste aparelho. Abra esta tela uma vez com internet.</p>}
+          </div>
+        )}
+        <label className="text-xs font-semibold text-gray-500">Descrição do serviço</label>
+        <input value={descricao} onChange={e => setDescricao(e.target.value)} className="mb-3 w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+        <label className="text-xs font-semibold text-gray-500">Acompanhante (opcional)</label>
+        <input value={acomp} onChange={e => setAcomp(e.target.value)} placeholder="Nome de quem acompanha" className="mb-4 w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+        <button onClick={criar} disabled={!cli && busca.trim().length < 2} className="w-full rounded-xl bg-[#1a6b2f] py-3 text-sm font-bold text-white disabled:opacity-40">Iniciar serviço</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Serviço aberto ───────────────────────────────────────────────────────────
+function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico: Servico; online: boolean; onVoltar: () => void; onMudou: () => void; onEnviar: () => Promise<void> }) {
+  const [s, setS] = useState(servico);
+  const [itens, setItens] = useState<Item[]>([]);
+  const [editando, setEditando] = useState<Item | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const resumo = useMemo(() => calcularResumo(itens), [itens]);
+
+  const carregar = useCallback(async () => setItens(await listarItensLocais(s.id)), [s.id]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  function novaPorta() {
+    setEditando({
+      id: uid(), servico_id: s.id, ordem: itens.length + 1, bloco_ala: null, andar_coluna: null, tipo_referencia: "Única", execucao_possivel: true, motivo_inviabilidade: null,
+      tipo_servico: "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
+      medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
+    });
+  }
+
+  async function finalizar() {
+    const f: Servico = { ...s, status: "finalizado", hora_termino: agoraHM(), resumo: calcularResumo(itens) };
+    await salvarServicoLocal(f); setS(f); onMudou(); if (online) await onEnviar();
+  }
+  async function reabrir() { const f: Servico = { ...s, status: "em_andamento", hora_termino: null }; await salvarServicoLocal(f); setS(f); onMudou(); }
+  async function salvarObs(v: string) { const f = { ...s, observacoes: v || null }; await salvarServicoLocal(f); setS(f); }
+
+  async function pdf() { setGerando(true); try { await baixarPdfServico({ ...s, resumo }, itens); } finally { setGerando(false); } }
+
+  return (
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <button onClick={onVoltar} className="mb-3 flex items-center gap-1 text-sm font-semibold text-[#1a6b2f]"><ChevronLeft className="h-4 w-4" />Serviços</button>
+      <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <p className="text-base font-bold text-gray-900">{s.cliente_nome}</p>
+        <p className="text-xs text-gray-500">{s.endereco}</p>
+        <p className="mt-1 text-xs text-gray-400">{fmtData(s.data_servico)} · {s.hora_inicio || "—"}{s.hora_termino ? ` – ${s.hora_termino}` : ""} · {s.tecnico_nome || "—"}{s.nome_acompanhante ? ` · acomp.: ${s.nome_acompanhante}` : ""}</p>
+        <p className="text-xs text-gray-400">{s.descricao}</p>
+        <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
+          {([["Portas", resumo.portas], ["Manut.", resumo.manutencao], ["Instal.", resumo.execucoes], ["Inviáv.", resumo.inviabilidades], ["Cond.", resumo.condenacoes]] as const).map(([r, v]) => (
+            <div key={r} className="rounded-lg bg-gray-50 py-1.5"><p className="text-base font-bold text-gray-900">{v}</p><p className="text-[10px] uppercase text-gray-400">{r}</p></div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-2 flex items-center"><h2 className="mr-auto text-sm font-bold text-gray-700">Portas</h2>
+        {s.status === "em_andamento" && <button onClick={novaPorta} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Adicionar porta</button>}
+      </div>
+      <div className="space-y-2">
+        {itens.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhuma porta registrada ainda.</p>}
+        {itens.map((i, n) => (
+          <button key={i.id} onClick={() => setEditando(i)} className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">{n + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{[i.bloco_ala && `Bloco ${i.bloco_ala}`, i.andar_coluna && `Andar ${i.andar_coluna}`].filter(Boolean).join(" · ") || "Porta sem local"}</p>
+              <p className="text-xs text-gray-500">{!i.execucao_possivel ? "Inviável" : i.tipo_servico === "instalacao" ? "Instalação" : "Manutenção"}{Object.values(i.condenados ?? {}).some(v => v > 0) ? " · com condenados" : ""}</p>
+            </div>
+            {i._dirty && <span className="h-2 w-2 rounded-full bg-amber-400" title="só neste aparelho" />}
+          </button>
+        ))}
+      </div>
+
+      <label className="mt-4 block text-xs font-semibold text-gray-500">Observações gerais</label>
+      <textarea defaultValue={s.observacoes ?? ""} onBlur={e => salvarObs(e.target.value)} rows={3} className="w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button onClick={pdf} disabled={gerando || itens.length === 0} className="flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-bold text-gray-700 disabled:opacity-40">
+          {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Gerar PDF
+        </button>
+        {s.status === "em_andamento"
+          ? <button onClick={finalizar} disabled={itens.length === 0} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1a6b2f] px-4 py-3 text-sm font-bold text-white disabled:opacity-40"><CheckCircle2 className="h-4 w-4" />Finalizar serviço</button>
+          : <button onClick={reabrir} className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-600">Reabrir</button>}
+      </div>
+
+      {editando && (
+        <ItemForm
+          item={editando}
+          existe={itens.some(i => i.id === editando.id)}
+          somenteLeitura={s.status === "finalizado"}
+          onFechar={() => setEditando(null)}
+          onSalvo={async it => { await salvarItemLocal(it); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
+          onExcluir={async id => { await removerItemLocal(id); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ── Formulário da porta ──────────────────────────────────────────────────────
+function ItemForm({ item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }: {
+  item: Item; existe: boolean; somenteLeitura: boolean; onFechar: () => void; onSalvo: (i: Item) => void; onExcluir: (id: string) => void;
+}) {
+  const [i, setI] = useState<Item>(item);
+  const set = <K extends keyof Item>(k: K, v: Item[K]) => setI(x => ({ ...x, [k]: v }));
+  const [fotos, setFotos] = useState<Partial<Record<TipoFoto, string>>>({});
+
+  useEffect(() => {
+    let vivos: string[] = [];
+    (async () => {
+      const novo: Partial<Record<TipoFoto, string>> = {};
+      for (const t of ["antes", "depois", "inviabilidade"] as TipoFoto[]) {
+        const b = await lerFotoLocal(item.id, t);
+        if (b) { const u = URL.createObjectURL(b); vivos.push(u); novo[t] = u; }
+      }
+      setFotos(novo);
+    })();
+    return () => vivos.forEach(URL.revokeObjectURL);
+  }, [item.id]);
+
+  async function tirarFoto(t: TipoFoto, f: File | undefined) {
+    if (!f) return;
+    const blob = await comprimirFoto(f);
+    await guardarFoto(i.id, t, blob);
+    setFotos(x => ({ ...x, [t]: URL.createObjectURL(blob) }));
+    const agora = new Date().toISOString();
+    if (t === "antes") set("ts_antes", agora); else if (t === "depois") set("ts_depois", agora);
+  }
+
+  const qtd = (campo: "materiais" | "condenados", k: string, d: number) =>
+    setI(x => { const q: Qtds = { ...x[campo] }; q[k] = Math.max(0, (q[k] ?? 0) + d); if (!q[k]) delete q[k]; return { ...x, [campo]: q }; });
+
+  const foto = (t: TipoFoto, rot: string) => (
+    <label className="relative flex h-32 flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-gray-300 bg-gray-50">
+      {fotos[t] ? <img src={fotos[t]} alt={rot} className="h-full w-full object-cover" /> : <span className="flex flex-col items-center text-xs font-semibold text-gray-400"><Camera className="mb-1 h-6 w-6" />{rot}</span>}
+      {fotos[t] && <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">{rot}</span>}
+      {!somenteLeitura && <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => tirarFoto(t, e.target.files?.[0])} />}
+    </label>
+  );
+
+  const materiais = (campo: "materiais" | "condenados", titulo: string, cor: string) => {
+    const total = Object.values(i[campo] ?? {}).reduce((a, b) => a + b, 0);
+    return (
+      <details className="rounded-xl border border-gray-200 bg-white" open={total > 0}>
+        <summary className={cn("cursor-pointer select-none p-3 text-sm font-bold", cor)}>{titulo}{total > 0 && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{total}</span>}</summary>
+        <div className="divide-y divide-gray-100 border-t border-gray-100">
+          {MATERIAIS.map(m => (
+            <div key={m.k} className="flex items-center gap-2 px-3 py-2">
+              <span className="flex-1 text-sm text-gray-700">{m.l}</span>
+              <button disabled={somenteLeitura} onClick={() => qtd(campo, m.k, -1)} className="h-8 w-8 rounded-full bg-gray-100 text-lg font-bold text-gray-600">−</button>
+              <span className="w-6 text-center text-sm font-bold">{i[campo][m.k] ?? 0}</span>
+              <button disabled={somenteLeitura} onClick={() => qtd(campo, m.k, 1)} className="h-8 w-8 rounded-full bg-[#1a6b2f] text-lg font-bold text-white">+</button>
+            </div>
+          ))}
+        </div>
+      </details>
+    );
+  };
+
+  const campoTxt = "w-full rounded-lg border border-gray-300 p-2.5 text-sm";
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-gray-50">
+      <div className="flex items-center gap-2 border-b border-gray-200 bg-white p-3">
+        <button onClick={onFechar}><ChevronLeft className="h-6 w-6 text-gray-600" /></button>
+        <h2 className="mr-auto text-base font-bold">Porta {i.ordem}</h2>
+        {existe && !somenteLeitura && <button onClick={() => confirm("Excluir esta porta?") && onExcluir(i.id)}><Trash2 className="h-5 w-5 text-red-400" /></button>}
+      </div>
+      <div className="flex-1 space-y-3 overflow-y-auto p-3 pb-28">
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className="text-xs font-semibold text-gray-500">Bloco / Ala</label><input value={i.bloco_ala ?? ""} onChange={e => set("bloco_ala", e.target.value || null)} className={campoTxt} /></div>
+          <div><label className="text-xs font-semibold text-gray-500">Andar / Coluna</label><input value={i.andar_coluna ?? ""} onChange={e => set("andar_coluna", e.target.value || null)} className={campoTxt} /></div>
+        </div>
+        <div><label className="text-xs font-semibold text-gray-500">Tipo da porta</label>
+          <div className="flex flex-wrap gap-1.5">{TIPOS_REFERENCIA.map(t => <button key={t} onClick={() => set("tipo_referencia", t)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", i.tipo_referencia === t ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div>
+        </div>
+        <div><label className="text-xs font-semibold text-gray-500">Foi possível executar?</label>
+          <div className="flex gap-2">{([[true, "Sim"], [false, "Não"]] as const).map(([v, r]) => <button key={r} onClick={() => set("execucao_possivel", v)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-bold", i.execucao_possivel === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r}</button>)}</div>
+        </div>
+
+        {!i.execucao_possivel ? (
+          <>
+            <div><label className="text-xs font-semibold text-gray-500">Motivo da inviabilidade</label>
+              <select value={i.motivo_inviabilidade ?? ""} onChange={e => set("motivo_inviabilidade", e.target.value || null)} className={campoTxt}><option value="">Selecionar…</option>{MOTIVOS_INVIABILIDADE.map(m => <option key={m}>{m}</option>)}</select></div>
+            <div className="flex gap-2">{foto("inviabilidade", "Evidência")}</div>
+          </>
+        ) : (
+          <>
+            <div><label className="text-xs font-semibold text-gray-500">Serviço</label>
+              <div className="flex gap-2">{([["manutencao", "Manutenção"], ["instalacao", "Instalação"]] as const).map(([v, r]) => <button key={v} onClick={() => set("tipo_servico", v)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-bold", i.tipo_servico === v ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r}</button>)}</div></div>
+            <div className="flex gap-2">{foto("antes", "Antes")}{foto("depois", "Depois")}</div>
+            {materiais("materiais", "Materiais aplicados", "text-[#1a6b2f]")}
+            <div><label className="text-xs font-semibold text-gray-500">Teste de funcionamento</label>
+              <div className="flex gap-1.5">{TESTES.map(t => <button key={t} onClick={() => set("teste_funcionamento", t)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-semibold", i.teste_funcionamento === t ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div></div>
+          </>
+        )}
+
+        {materiais("condenados", "Materiais condenados", "text-red-600")}
+        <div><label className="text-xs font-semibold text-gray-500">Problema encontrado</label>
+          <select value={DEFEITOS.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = DEFEITOS.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>
+            <option value="">Nenhum / outro</option>{DEFEITOS.map(d => <option key={d.problema} value={d.problema}>{d.problema}</option>)}</select>
+          <textarea value={i.solucao_proposta ?? ""} onChange={e => set("solucao_proposta", e.target.value || null)} placeholder="Solução proposta" rows={2} className={cn(campoTxt, "mt-2")} /></div>
+        <div><label className="text-xs font-semibold text-gray-500">Medidas da porta (m) e cor</label>
+          <div className="grid grid-cols-4 gap-1.5">
+            {([["medida_largura", "Larg."], ["medida_altura", "Alt."], ["medida_espessura", "Esp."]] as const).map(([k, r]) => (
+              <input key={k} inputMode="decimal" placeholder={r} value={i[k] ?? ""} onChange={e => set(k, e.target.value ? Number(e.target.value.replace(",", ".")) || null : null)} className={campoTxt} />
+            ))}
+            <input placeholder="Cor" value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
+          </div></div>
+      </div>
+      {!somenteLeitura && (
+        <div className="absolute inset-x-0 bottom-0 border-t border-gray-200 bg-white p-3">
+          <button onClick={() => onSalvo({ ...i, confirmacao_tecnica: true })} className="w-full rounded-xl bg-[#1a6b2f] py-3.5 text-sm font-bold text-white">Salvar porta</button>
+        </div>
+      )}
+    </div>
+  );
+}

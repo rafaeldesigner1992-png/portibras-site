@@ -25,6 +25,10 @@ const ACESSO_POR_PERFIL: Record<Perfil, string[]> = {
   logistica: ["dashboard", "logistica"],
 };
 
+function perfilOffline(): Usuario | null {
+  try { const r = localStorage.getItem("portibras_perfil_offline"); return r ? (JSON.parse(r) as Usuario) : null; } catch { return null; }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,9 +38,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         buscarPerfil(session.user.id);
+      } else if (typeof navigator !== "undefined" && !navigator.onLine && perfilOffline()) {
+        // Sem internet: usa o perfil guardado neste aparelho (só libera a tela; os dados continuam protegidos no servidor)
+        setUsuario(perfilOffline());
+        setLoading(false);
       } else {
         setLoading(false);
       }
+    }).catch(() => {
+      const p = perfilOffline();
+      if (p) setUsuario(p);
+      setLoading(false);
     });
 
     // Ouvir mudanças de auth
@@ -61,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .single();
 
       if (data) {
+        try { localStorage.setItem("portibras_perfil_offline", JSON.stringify(data)); } catch { /* sem espaço */ }
         setUsuario(data as Usuario);
       } else {
         // Tabela usuarios ainda não tem este usuário — cria entrada mínima
@@ -82,6 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignora erros de banco e deixa passar com sessão auth válida
     }
+    // Sem rede o perfil não carrega: usa o último guardado neste aparelho
+    setUsuario(u => u ?? perfilOffline());
     setLoading(false);
   }
 
@@ -94,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
+    try { localStorage.removeItem("portibras_perfil_offline"); } catch { /* ok */ }
     await supabase.auth.signOut();
     setUsuario(null);
   }
