@@ -29,6 +29,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;          // Supabase, fontes etc. passam direto
   if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/entrega")) return;            // link público de entrega: nunca passa pelo cache do app
 
   if (req.mode === "navigate") {
     e.respondWith((async () => {

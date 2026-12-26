@@ -13,11 +13,12 @@ import {
   ExternalLink, Clock, Pencil, Trash2, AlertCircle,
   Wrench, CalendarDays as CalendarIcon, Ticket, ChevronRight, MapPin, User, HardHat, Check,
   ClipboardList, ShoppingBag, ChevronDown, ChevronUp, Loader2, BarChart2, FileCheck,
-  ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck,
+  ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
+import { EntregaveisAba } from "@/components/entregas/Entregaveis";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // ─── Dados da PORTIBRAS ───────────────────────────────────────────────────────
@@ -937,7 +938,7 @@ function GanttView({ atendimentos, carregando }: { atendimentos: Atendimento[]; 
 }
 
 function LogisticaPage() {
-  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas">("pedidos");
+  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis">("pedidos");
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -2860,6 +2861,7 @@ function LogisticaPage() {
             { key: "pedidos",      label: "Pedidos",      icon: FileCheck },
             { key: "compras",      label: "Compras",      icon: ShoppingBag },
             { key: "entregas",     label: "Entregas",     icon: Truck },
+            { key: "entregaveis",  label: "Entregáveis",  icon: PackageCheck },
             { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
             { key: "gantt",        label: "Gantt",        icon: BarChart2 },
             { key: "estoque",      label: "Estoque",      icon: Package },
@@ -6444,6 +6446,7 @@ function LogisticaPage() {
 
       {/* ═══════ ABA GANTT ═══════ */}
       {aba === "entregas" && <EntregasAba />}
+      {aba === "entregaveis" && <EntregaveisAba />}
 
       {aba === "gantt" && (
         <GanttEntregas pedidos={pedidosLog} carregando={carregandoPedLog} onAbrir={(p) => { abrirPedido(p as PedidoLogistico); setAba("pedidos"); }} />

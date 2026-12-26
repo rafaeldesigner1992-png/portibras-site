@@ -47,7 +47,6 @@ import { Route as PainelContratosRouteImport } from './routes/painel/contratos'
 import { Route as PainelConfiguracoesRouteImport } from './routes/painel/configuracoes'
 import { Route as PainelClientesRouteImport } from './routes/painel/clientes'
 import { Route as PainelCargosRouteImport } from './routes/painel/cargos'
-import { Route as EntregaTokenRouteImport } from './routes/entrega.$token'
 import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
 const PortalRoute = PortalRouteImport.update({
@@ -240,11 +239,6 @@ const PainelCargosRoute = PainelCargosRouteImport.update({
   path: '/cargos',
   getParentRoute: () => PainelRoute,
 } as any)
-const EntregaTokenRoute = EntregaTokenRouteImport.update({
-  id: '/entrega/$token',
-  path: '/entrega/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PainelAuthContaAzulRoute = PainelAuthContaAzulRouteImport.update({
   id: '/auth/conta-azul',
   path: '/auth/conta-azul',
@@ -258,7 +252,6 @@ export interface FileRoutesByFullPath {
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
-  '/entrega/$token': typeof EntregaTokenRoute
   '/painel/cargos': typeof PainelCargosRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
@@ -298,7 +291,6 @@ export interface FileRoutesByTo {
   '/acesso': typeof AcessoRoute
   '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
-  '/entrega/$token': typeof EntregaTokenRoute
   '/painel/cargos': typeof PainelCargosRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
@@ -341,7 +333,6 @@ export interface FileRoutesById {
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
-  '/entrega/$token': typeof EntregaTokenRoute
   '/painel/cargos': typeof PainelCargosRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
@@ -385,7 +376,6 @@ export interface FileRouteTypes {
     | '/diagnostico'
     | '/painel'
     | '/portal'
-    | '/entrega/$token'
     | '/painel/cargos'
     | '/painel/clientes'
     | '/painel/configuracoes'
@@ -425,7 +415,6 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/campo'
     | '/diagnostico'
-    | '/entrega/$token'
     | '/painel/cargos'
     | '/painel/clientes'
     | '/painel/configuracoes'
@@ -467,7 +456,6 @@ export interface FileRouteTypes {
     | '/diagnostico'
     | '/painel'
     | '/portal'
-    | '/entrega/$token'
     | '/painel/cargos'
     | '/painel/clientes'
     | '/painel/configuracoes'
@@ -510,7 +498,6 @@ export interface RootRouteChildren {
   DiagnosticoRoute: typeof DiagnosticoRoute
   PainelRoute: typeof PainelRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
-  EntregaTokenRoute: typeof EntregaTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -781,13 +768,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelCargosRouteImport
       parentRoute: typeof PainelRoute
     }
-    '/entrega/$token': {
-      id: '/entrega/$token'
-      path: '/entrega/$token'
-      fullPath: '/entrega/$token'
-      preLoaderRoute: typeof EntregaTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/painel/auth/conta-azul': {
       id: '/painel/auth/conta-azul'
       path: '/auth/conta-azul'
@@ -889,7 +869,6 @@ const rootRouteChildren: RootRouteChildren = {
   DiagnosticoRoute: DiagnosticoRoute,
   PainelRoute: PainelRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
-  EntregaTokenRoute: EntregaTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

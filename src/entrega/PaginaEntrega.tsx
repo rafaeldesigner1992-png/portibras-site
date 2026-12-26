@@ -1,18 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, Loader2, MapPin, PackageCheck, Phone, ShieldAlert, Truck, X } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { entregaPublica as supabase } from "./cliente";
 import { dataBR, horaBR, prepararFoto } from "@/lib/entregas";
 
-export const Route = createFileRoute("/entrega/$token")({ component: PaginaEntrega });
 
 interface Item { id: string; cliente: string; endereco: string; contato_nome: string | null; contato_tel: string | null; recomendacao: string | null; itens: string | null; data: string; hora: string | null }
 interface Link { titulo: string | null; entregas: Item[] }
 
 const campo = "w-full rounded-xl border border-gray-300 bg-white px-3.5 py-3 text-base text-gray-900 outline-none focus:border-[#1a6b2f] focus:ring-2 focus:ring-[#1a6b2f]/20";
 
-function PaginaEntrega() {
-  const { token } = Route.useParams();
+// O token vem do endereço /entrega/<token>. Nada aqui conversa com o sistema interno.
+const tokenDaUrl = () => decodeURIComponent(window.location.pathname.split("/").filter(Boolean)[1] ?? "");
+
+export function PaginaEntrega() {
+  const token = tokenDaUrl();
   const [dados, setDados] = useState<Link | null | undefined>(undefined);
   const [erroCarga, setErroCarga] = useState(false);
   const [concluidas, setConcluidas] = useState(0);

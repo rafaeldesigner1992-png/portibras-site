@@ -177,6 +177,35 @@ export function AgendarEntrega({ pedido, materiais }: { pedido: PedidoParaEntreg
   );
 }
 
+// ─── Comprovante (dados + fotos) — usado na aba Entregas e no catálogo de Entregáveis ──
+export function ComprovanteEntrega({ e, onFechar }: { e: Entrega; onFechar: () => void }) {
+  const [fotos, setFotos] = useState<string[] | null>(null);
+  useEffect(() => { supabase.from("entregas").select("fotos").eq("id", e.id).single().then(({ data }) => setFotos((data?.fotos as string[] | null) ?? [])); }, [e.id]);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" onClick={onFechar}>
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={ev => ev.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <p className="flex items-center gap-2 text-sm font-bold text-gray-900"><PackageCheck className="h-4 w-4 text-emerald-600" />Comprovante de entrega</p>
+          <button onClick={onFechar} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"><X className="h-4 w-4" /></button>
+        </div>
+        <dl className="space-y-1.5 text-sm text-gray-700">
+          <div><dt className="inline font-semibold">Cliente: </dt><dd className="inline">{e.cliente_nome}</dd></div>
+          <div><dt className="inline font-semibold">Endereço: </dt><dd className="inline">{e.endereco}</dd></div>
+          <div><dt className="inline font-semibold">Agendada para: </dt><dd className="inline">{dataBR(e.data_agendada)}{e.hora_agendada ? ` às ${horaBR(e.hora_agendada)}` : ""}</dd></div>
+          <div><dt className="inline font-semibold">Entregue em: </dt><dd className="inline">{e.entregue_em ? dataHoraBR(e.entregue_em) : "—"}</dd></div>
+          <div><dt className="inline font-semibold">Quem recebeu: </dt><dd className="inline">{e.recebido_por}</dd></div>
+          {e.entregue_por && <div><dt className="inline font-semibold"><User className="mr-1 inline h-3.5 w-3.5" />Quem entregou: </dt><dd className="inline">{e.entregue_por}</dd></div>}
+          {e.observacao_entrega && <div><dt className="inline font-semibold">Observação: </dt><dd className="inline">{e.observacao_entrega}</dd></div>}
+        </dl>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {fotos === null && <div className="col-span-2 flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-gray-300" /></div>}
+          {fotos?.map((f, i) => <a key={i} href={f} target="_blank" rel="noopener noreferrer"><img src={f} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full rounded-xl object-cover" /></a>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Aba "Entregas" da Logística ─────────────────────────────────────────────
 type Filtro = "agendadas" | "entregues" | "todas";
 
@@ -188,7 +217,7 @@ export function EntregasAba() {
   const [filtro, setFiltro] = useState<Filtro>("agendadas");
   const [sel, setSel] = useState<string[]>([]);
   const [modal, setModal] = useState<{ editar?: Entrega } | null>(null);
-  const [comprovante, setComprovante] = useState<{ e: Entrega; fotos: string[] | null } | null>(null);
+  const [comprovante, setComprovante] = useState<Entrega | null>(null);
   const [linkNovo, setLinkNovo] = useState<{ token: string; resumo: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -230,12 +259,6 @@ export function EntregasAba() {
   }
   async function cancelar(e: Entrega) { if (confirm(`Cancelar a entrega de "${e.cliente_nome}"? O link deixa de mostrá-la.`)) { await supabase.from("entregas").update({ status: "cancelada" }).eq("id", e.id); await carregar(); } }
   async function excluir(e: Entrega) { if (confirm(`Excluir o registro da entrega de "${e.cliente_nome}"? Isso apaga também as fotos.`)) { await supabase.from("entregas").delete().eq("id", e.id); await carregar(); } }
-  async function verComprovante(e: Entrega) {
-    setComprovante({ e, fotos: null });
-    const { data } = await supabase.from("entregas").select("fotos").eq("id", e.id).single();
-    setComprovante({ e, fotos: (data?.fotos as string[] | null) ?? [] });
-  }
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -297,7 +320,7 @@ export function EntregasAba() {
                       <a href={`https://wa.me/?text=${encodeURIComponent(`Entrega PORTIBRAS — ${e.cliente_nome}\n${linkEntrega(tokens[e.lote_id])}`)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700"><MessageCircle className="h-3 w-3" />WhatsApp</a>
                     </>
                   )}
-                  {e.status === "entregue" && <button onClick={() => verComprovante(e)} className="flex items-center gap-1 rounded-md bg-[#1a6b2f]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#1a6b2f]"><Camera className="h-3 w-3" />Ver comprovante</button>}
+                  {e.status === "entregue" && <button onClick={() => setComprovante(e)} className="flex items-center gap-1 rounded-md bg-[#1a6b2f]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#1a6b2f]"><Camera className="h-3 w-3" />Ver comprovante</button>}
                   <span className="flex-1" />
                   {e.status === "agendada" && <>
                     <button onClick={() => setModal({ editar: e })} title="Editar" className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100"><Pencil className="h-3.5 w-3.5" /></button>
@@ -313,29 +336,7 @@ export function EntregasAba() {
 
       {modal && <ModalEntrega editar={modal.editar} onFechar={() => setModal(null)} onSalvo={() => void carregar()} />}
 
-      {comprovante && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" onClick={() => setComprovante(null)}>
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={ev => ev.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <p className="flex items-center gap-2 text-sm font-bold text-gray-900"><PackageCheck className="h-4 w-4 text-emerald-600" />Comprovante de entrega</p>
-              <button onClick={() => setComprovante(null)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"><X className="h-4 w-4" /></button>
-            </div>
-            <dl className="space-y-1.5 text-sm text-gray-700">
-              <div><dt className="inline font-semibold">Cliente: </dt><dd className="inline">{comprovante.e.cliente_nome}</dd></div>
-              <div><dt className="inline font-semibold">Endereço: </dt><dd className="inline">{comprovante.e.endereco}</dd></div>
-              <div><dt className="inline font-semibold">Agendada para: </dt><dd className="inline">{dataBR(comprovante.e.data_agendada)}{comprovante.e.hora_agendada ? ` às ${horaBR(comprovante.e.hora_agendada)}` : ""}</dd></div>
-              <div><dt className="inline font-semibold">Entregue em: </dt><dd className="inline">{comprovante.e.entregue_em ? dataHoraBR(comprovante.e.entregue_em) : "—"}</dd></div>
-              <div><dt className="inline font-semibold">Quem recebeu: </dt><dd className="inline">{comprovante.e.recebido_por}</dd></div>
-              {comprovante.e.entregue_por && <div><dt className="inline font-semibold"><User className="mr-1 inline h-3.5 w-3.5" />Quem entregou: </dt><dd className="inline">{comprovante.e.entregue_por}</dd></div>}
-              {comprovante.e.observacao_entrega && <div><dt className="inline font-semibold">Observação: </dt><dd className="inline">{comprovante.e.observacao_entrega}</dd></div>}
-            </dl>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {comprovante.fotos === null && <div className="col-span-2 flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-gray-300" /></div>}
-              {comprovante.fotos?.map((f, i) => <a key={i} href={f} target="_blank" rel="noopener noreferrer"><img src={f} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full rounded-xl object-cover" /></a>)}
-            </div>
-          </div>
-        </div>
-      )}
+      {comprovante && <ComprovanteEntrega e={comprovante} onFechar={() => setComprovante(null)} />}
     </div>
   );
 }
