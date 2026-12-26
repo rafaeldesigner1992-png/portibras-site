@@ -13,10 +13,11 @@ import {
   ExternalLink, Clock, Pencil, Trash2, AlertCircle,
   Wrench, CalendarDays as CalendarIcon, Ticket, ChevronRight, MapPin, User, HardHat, Check,
   ClipboardList, ShoppingBag, ChevronDown, ChevronUp, Loader2, BarChart2, FileCheck,
-  ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle,
+  ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
+import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // ─── Dados da PORTIBRAS ───────────────────────────────────────────────────────
@@ -936,7 +937,7 @@ function GanttView({ atendimentos, carregando }: { atendimentos: Atendimento[]; 
 }
 
 function LogisticaPage() {
-  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos">("pedidos");
+  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas">("pedidos");
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -2858,6 +2859,7 @@ function LogisticaPage() {
           {([
             { key: "pedidos",      label: "Pedidos",      icon: FileCheck },
             { key: "compras",      label: "Compras",      icon: ShoppingBag },
+            { key: "entregas",     label: "Entregas",     icon: Truck },
             { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
             { key: "gantt",        label: "Gantt",        icon: BarChart2 },
             { key: "estoque",      label: "Estoque",      icon: Package },
@@ -3729,6 +3731,14 @@ function LogisticaPage() {
                             })}
                           </div>
                         </div>
+
+                        {/* Entrega dos materiais (só fornecimento) */}
+                        {pedidoAberto.classificacao_op === "fornecimento" && (
+                          <AgendarEntrega
+                            pedido={{ id: pedidoAberto.id, cliente_nome: pedidoAberto.cliente_nome, cliente_empresa: pedidoAberto.cliente_empresa, cliente_endereco: pedidoAberto.cliente_endereco, cliente_telefone: pedidoAberto.cliente_telefone }}
+                            materiais={aquisicoes.map(a => ({ nome: a.nome, quantidade: a.quantidade, unidade: a.unidade }))}
+                          />
+                        )}
 
                         {/* Status de compra + cobrança */}
                         {(() => {
@@ -6433,6 +6443,8 @@ function LogisticaPage() {
       )}
 
       {/* ═══════ ABA GANTT ═══════ */}
+      {aba === "entregas" && <EntregasAba />}
+
       {aba === "gantt" && (
         <GanttEntregas pedidos={pedidosLog} carregando={carregandoPedLog} onAbrir={(p) => { abrirPedido(p as PedidoLogistico); setAba("pedidos"); }} />
       )}
