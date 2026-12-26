@@ -92,7 +92,7 @@ serve(async (req) => {
     "METHOD:PUBLISH",
     "X-WR-CALNAME:PORTIBRAS - Atendimentos",
     "X-WR-TIMEZONE:America/Sao_Paulo",
-    "X-WR-CALDESC:Agenda técnica de atendimentos PORTIBRAS",
+    "X-WR-CALDESC:Agenda técnica de atendimentos e entregas PORTIBRAS",
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",
     // Bloco VTIMEZONE obrigatório para Google Calendar reconhecer TZID=America/Sao_Paulo
@@ -159,6 +159,55 @@ serve(async (req) => {
     if (a.endereco) lines.push(foldLine(`LOCATION:${escIcal(a.endereco)}`));
     lines.push(`STATUS:${vcalStatus}`);
     // Cor por classificação (Google Calendar suporta X-APPLE-CALENDAR-COLOR e X-MICROSOFT-CDO-BUSYSTATUS mas não cores por evento via iCal padrão)
+    lines.push("END:VEVENT");
+  }
+
+
+  // ── Entregas de materiais (aba Entregas da Logística) — mesmo calendário, prefixo "📦 Entrega" ──
+  // Se a tabela ainda não existe (SQL 20270101_entregas.sql não rodou), simplesmente não entra nada.
+  const { data: entregas, error: errEnt } = await supabase
+    .from("entregas")
+    .select("id, lote_id, cliente_nome, endereco, contato_nome, contato_tel, recomendacao, itens, data_agendada, hora_agendada, status, recebido_por, entregue_em")
+    .neq("status", "cancelada")
+    .gte("data_agendada", desde.toISOString().slice(0, 10))
+    .lte("data_agendada", ate.toISOString().slice(0, 10));
+  if (errEnt) console.warn("[ical-feed] entregas indisponíveis:", errEnt.message);
+
+  const tokens: Record<string, string> = {};
+  const idsLote = [...new Set((entregas ?? []).map((e) => e.lote_id).filter(Boolean))] as string[];
+  if (idsLote.length) {
+    const { data: ls } = await supabase.from("entrega_lotes").select("id, token").in("id", idsLote);
+    (ls ?? []).forEach((l) => { tokens[l.id] = l.token; });
+  }
+
+  for (const e of (entregas ?? [])) {
+    const start = toIcalUtc(e.data_agendada, e.hora_agendada);
+    const fim = start.allDay
+      ? { value: e.data_agendada.replace(/-/g, ""), allDay: true }
+      : toIcalUtc(e.data_agendada, String(Number(e.hora_agendada.split(":")[0]) + 1).padStart(2, "0") + ":" + e.hora_agendada.split(":")[1]);
+    const feita = e.status === "entregue";
+    const desc: string[] = [feita ? "Status: Entregue" : "Status: Agendada"];
+    if (e.contato_nome || e.contato_tel) desc.push(`Contato: ${[e.contato_nome, e.contato_tel].filter(Boolean).join(" · ")}`);
+    if (e.recomendacao) desc.push(`Recomendação: ${e.recomendacao}`);
+    if (e.itens) desc.push(`Materiais: ${String(e.itens).replace(/\n/g, "; ")}`);
+    if (feita && e.recebido_por) desc.push(`Recebido por: ${e.recebido_por}`);
+    if (!feita && e.lote_id && tokens[e.lote_id]) desc.push(`Link de entrega: https://www.portibras.com.br/entrega/${tokens[e.lote_id]}`);
+
+    lines.push("BEGIN:VEVENT");
+    lines.push(`UID:entrega-${e.id}@portibras.com.br`);
+    lines.push(`DTSTAMP:${now}`);
+    lines.push(`LAST-MODIFIED:${now}`);
+    if (start.allDay) {
+      lines.push(`DTSTART;VALUE=DATE:${start.value}`);
+      lines.push(`DTEND;VALUE=DATE:${fim.value}`);
+    } else {
+      lines.push(`DTSTART:${start.value}`);
+      lines.push(`DTEND:${fim.value}`);
+    }
+    lines.push(foldLine(`SUMMARY:${escIcal(`📦 Entrega — ${e.cliente_nome}`)}`));
+    lines.push(foldLine(`DESCRIPTION:${escIcal(desc.join("\n"))}`));
+    if (e.endereco) lines.push(foldLine(`LOCATION:${escIcal(e.endereco)}`));
+    lines.push(`STATUS:${feita ? "CONFIRMED" : "TENTATIVE"}`);
     lines.push("END:VEVENT");
   }
 
