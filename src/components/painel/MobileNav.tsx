@@ -19,6 +19,7 @@ import {
   LayoutGrid,
   Globe,
   X,
+  Trophy, Award,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,6 +40,8 @@ const BARRA_ITENS = [
 // Menu completo (mesmos itens da sidebar do computador)
 const MENU_ITENS = [
   { modulo: "dashboard",   label: "Dashboard",         href: "/painel",               icon: LayoutDashboard },
+  { modulo: "meritos",     label: "Ranking",           href: "/painel/ranking",       icon: Trophy },
+  { modulo: "meritos",     label: "Premiação",         href: "/painel/premiacao",     icon: Award },
   { modulo: "dashboard",   label: "Metas & KPIs",      href: "/painel/metas",         icon: Target },
   { modulo: "crm",         label: "CRM",     href: "/painel/crm",           icon: Users },
   { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },

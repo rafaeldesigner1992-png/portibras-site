@@ -14,15 +14,15 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 const ACESSO_POR_PERFIL: Record<Perfil, string[]> = {
   // Admin: acesso total a todos os módulos
-  admin: ["dashboard", "crm", "hunter", "contratos", "orcamentos", "pessoas", "logistica", "financeiro", "organograma", "marketing", "portal"],
+  admin: ["meritos", "dashboard", "crm", "hunter", "contratos", "orcamentos", "pessoas", "logistica", "financeiro", "organograma", "marketing", "portal"],
   // Vendedor: área comercial completa + dashboard; sem financeiro, pessoas ou organograma
-  vendedor: ["dashboard", "crm", "hunter", "contratos", "orcamentos"],
+  vendedor: ["meritos", "dashboard", "crm", "hunter", "contratos", "orcamentos"],
   // Técnico: logística (agenda de campo) + contratos/OS para saber o escopo do serviço
-  tecnico: ["logistica", "contratos"],
+  tecnico: ["meritos", "logistica", "contratos"],
   // Financeiro: dashboard + módulo financeiro; sem dados comerciais ou RH
-  financeiro: ["dashboard", "financeiro"],
+  financeiro: ["meritos", "dashboard", "financeiro"],
   // Logística/Operações: logística + dashboard operacional
-  logistica: ["dashboard", "logistica"],
+  logistica: ["meritos", "dashboard", "logistica"],
 };
 
 function perfilOffline(): Usuario | null {

@@ -32,6 +32,7 @@ import {
   Plus,
   Check,
   Camera,
+  Trophy, Award,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -45,6 +46,8 @@ const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom d
 
 const MENU = [
   { modulo: "dashboard",   label: "Dashboard",        href: "/painel",               icon: LayoutDashboard },
+  { modulo: "meritos",     label: "Ranking",          href: "/painel/ranking",       icon: Trophy },
+  { modulo: "meritos",     label: "Premiação",        href: "/painel/premiacao",     icon: Award },
   { modulo: "dashboard",   label: "Metas & KPIs",     href: "/painel/metas",         icon: Target },
   { modulo: "crm",         label: "CRM",    href: "/painel/crm",           icon: Users },
   { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },

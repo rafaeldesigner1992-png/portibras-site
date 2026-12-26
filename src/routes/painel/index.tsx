@@ -10,6 +10,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { RankingTop3 } from "@/components/painel/RankingTop3";
+import { PainelIA } from "@/components/painel/PainelIA";
+import { VISOES, VISAO_DO_PERFIL, type Secao, type Visao } from "@/lib/visoes";
+import { faixaPeriodo, mesmoTecnico, calcularRanking } from "@/lib/ranking";
 
 export const Route = createFileRoute("/painel/")({
   component: DashboardPage,
@@ -286,12 +290,52 @@ function BarraMeta({
 }
 
 // ─── Página Principal ────────────────────────────────────
+// Indicadores que cada visão envia para a IA (só números já exibidos no painel)
+function metricasDaVisao(v: Visao, d: DashboardData | null): Record<string, unknown> {
+  if (!d) return {};
+  const comercial = { leads_abertos: d.leadsAbertos, leads_por_etapa: d.leadsPorEtapa, fechados_6m: d.fechados6m, maturacao_media_dias: d.maturacaoMediaDias, clientes_ativos: d.clientesAtivos, clientes_inativos: d.clientesInativos, clientes_para_renovar: d.clientesParaRenovar, contratos_ativos: d.caContratos, meta_contratos: d.metaContratos };
+  const logistica = { atendimentos_em_andamento: d.atendimentosEmAndamento, atendimentos_programados: d.atendimentosProgramados, pedidos_em_execucao: d.pedidosEmExecucao, clientes_na_logistica: d.clientesNaLogistica, ativos_sem_servico: d.clientesAtivosSemServico, materiais_pendentes: d.materiaisPendentes, valor_materiais_pendentes: d.valorMateriais };
+  const financeiro = { faturamento_mes: d.caFaturamento, vendas_faturadas_mes: d.caVendasQtd, a_receber: d.caReceber, a_receber_titulos: d.caReceberQtd, em_atraso: d.caAtraso, em_atraso_titulos: d.caAtrasoQtd, custos_mes: d.caCustos };
+  switch (v) {
+    case "comercial": return comercial;
+    case "logistica": return logistica;
+    case "financeiro": return { ...financeiro, materiais_pendentes_valor: d.valorMateriais };
+    case "marketing": return { leads_abertos: d.leadsAbertos, leads_por_etapa: d.leadsPorEtapa, fechados_6m: d.fechados6m, clientes_prospects: d.clientesProspects, total_clientes: d.totalClientes, nota: "Dados de anúncios (Google/Meta) ficam na página Marketing / Ads e não estão neste resumo." };
+    default: return { comercial, logistica, financeiro };
+  }
+}
+
 function DashboardPage() {
   const { usuario } = useAuth();
   const [dados, setDados] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState<Date | null>(null);
+
+  // Painel por função: cada perfil abre na sua visão; o administrador pode alternar entre todas
+  const visaoPadrao: Visao = usuario ? VISAO_DO_PERFIL[usuario.perfil] ?? "direcao" : "direcao";
+  const [visaoEscolhida, setVisaoEscolhida] = useState<Visao | null>(() => { try { return localStorage.getItem("portibras_visao") as Visao | null; } catch { return null; } });
+  const eAdmin = usuario?.perfil === "admin";
+  const visao: Visao = eAdmin && visaoEscolhida && VISOES[visaoEscolhida] ? visaoEscolhida : visaoPadrao;
+  const ver = (k: Secao) => VISOES[visao].secoes.includes(k);
+  const trocarVisao = (v: Visao) => { setVisaoEscolhida(v); try { localStorage.setItem("portibras_visao", v); } catch { /* ok */ } };
+
+  // O que a pessoa vem fazendo (serviços concluídos no mês e no trimestre) — alimenta a IA
+  const [atividade, setAtividade] = useState<Record<string, unknown>>({});
+  useEffect(() => {
+    if (!usuario) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const m = faixaPeriodo("mes"), t = faixaPeriodo("trimestre");
+        const [rm, rt] = await Promise.all([calcularRanking(m.ini, m.fim), calcularRanking(t.ini, t.fim)]);
+        const pos = (r: typeof rm) => r.findIndex(l => mesmoTecnico(l.nome, usuario.nome));
+        const eu = (r: typeof rm) => { const i = pos(r); return i >= 0 ? { posicao: i + 1, de: r.length, concluidos: r[i].concluidos, portas: r[i].portas } : { posicao: null, de: r.length, concluidos: 0, portas: 0 }; };
+        if (vivo) setAtividade({ servicos_concluidos_mes: eu(rm), servicos_concluidos_trimestre: eu(rt), lider_do_trimestre: rt[0] ? { nome: rt[0].nome, concluidos: rt[0].concluidos } : null });
+      } catch { /* sem dados de atividade */ }
+    })();
+    return () => { vivo = false; };
+  }, [usuario]);
 
   const agora = new Date();
   const hora = agora.getHours();
@@ -600,8 +644,27 @@ function DashboardPage() {
         </div>
       )}
 
+      {/* ── Seletor de visão (administrador) ── */}
+      {eAdmin && (
+        <div className="-mt-2 flex flex-wrap gap-1.5">
+          {(Object.keys(VISOES) as Visao[]).map(v => (
+            <button key={v} onClick={() => trocarVisao(v)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", v === visao ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200")}>{VISOES[v].label}</button>
+          ))}
+        </div>
+      )}
+      {!eAdmin && <p className="-mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Painel · {VISOES[visao].label} — {VISOES[visao].descricao}</p>}
+
+      {/* ── Ranking: top 3 do trimestre ── */}
+      <RankingTop3 />
+
+      {/* ── IA: o que você vem fazendo × indicadores × objetivos ── */}
+      {usuario && (
+        <PainelIA usuarioId={usuario.id} nome={usuario.nome} perfil={usuario.perfil} visao={visao} pronto={!!dados && !loading}
+          atividade={atividade} metricas={metricasDaVisao(visao, dados)} />
+      )}
+
       {/* ── Seção: Clientes na Base ── */}
-      <section>
+      <section hidden={!ver("clientes")}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <Building2 className="h-3.5 w-3.5" />
@@ -615,7 +678,7 @@ function DashboardPage() {
       </section>
 
       {/* ── Seção: CRM ── */}
-      <section>
+      <section hidden={!ver("crm")}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <ClipboardList className="h-3.5 w-3.5" />
@@ -707,7 +770,7 @@ function DashboardPage() {
       </section>
 
       {/* ── Seção: Operacional ── */}
-      <section>
+      <section hidden={!ver("operacional")}>
         <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
           <Activity className="h-3.5 w-3.5" />
           Operacional
@@ -778,7 +841,7 @@ function DashboardPage() {
       </section>
 
       {/* ── Seção: Financeiro ── */}
-      <section>
+      <section hidden={!ver("financeiro")}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <DollarSign className="h-3.5 w-3.5" />
@@ -831,7 +894,7 @@ function DashboardPage() {
       </section>
 
       {/* ── Seção: Compras ── */}
-      <section>
+      <section hidden={!ver("compras")}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <ShoppingCart className="h-3.5 w-3.5" />
@@ -862,7 +925,7 @@ function DashboardPage() {
       </section>
 
       {/* ── Visão Geral (Donut) ── */}
-      <section>
+      <section hidden={!ver("geral")}>
         <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
           <TrendingUp className="h-3.5 w-3.5" />
           Visão Geral

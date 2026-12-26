@@ -28,6 +28,8 @@ import { Route as PortalConversasRouteImport } from './routes/portal/conversas'
 import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
 import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
 import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
+import { Route as PainelRankingRouteImport } from './routes/painel/ranking'
+import { Route as PainelPremiacaoRouteImport } from './routes/painel/premiacao'
 import { Route as PainelPortalRouteImport } from './routes/painel/portal'
 import { Route as PainelPlanejamentoRouteImport } from './routes/painel/planejamento'
 import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
@@ -140,6 +142,16 @@ const PainelScriptVendasRoute = PainelScriptVendasRouteImport.update({
   path: '/script-vendas',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelRankingRoute = PainelRankingRouteImport.update({
+  id: '/ranking',
+  path: '/ranking',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelPremiacaoRoute = PainelPremiacaoRouteImport.update({
+  id: '/premiacao',
+  path: '/premiacao',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelPortalRoute = PainelPortalRouteImport.update({
   id: '/portal',
   path: '/portal',
@@ -243,6 +255,8 @@ export interface FileRoutesByFullPath {
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
+  '/painel/premiacao': typeof PainelPremiacaoRoute
+  '/painel/ranking': typeof PainelRankingRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
@@ -278,6 +292,8 @@ export interface FileRoutesByTo {
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
+  '/painel/premiacao': typeof PainelPremiacaoRoute
+  '/painel/ranking': typeof PainelRankingRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
@@ -316,6 +332,8 @@ export interface FileRoutesById {
   '/painel/pessoas': typeof PainelPessoasRoute
   '/painel/planejamento': typeof PainelPlanejamentoRoute
   '/painel/portal': typeof PainelPortalRoute
+  '/painel/premiacao': typeof PainelPremiacaoRoute
+  '/painel/ranking': typeof PainelRankingRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
@@ -355,6 +373,8 @@ export interface FileRouteTypes {
     | '/painel/pessoas'
     | '/painel/planejamento'
     | '/painel/portal'
+    | '/painel/premiacao'
+    | '/painel/ranking'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
@@ -390,6 +410,8 @@ export interface FileRouteTypes {
     | '/painel/pessoas'
     | '/painel/planejamento'
     | '/painel/portal'
+    | '/painel/premiacao'
+    | '/painel/ranking'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
@@ -427,6 +449,8 @@ export interface FileRouteTypes {
     | '/painel/pessoas'
     | '/painel/planejamento'
     | '/painel/portal'
+    | '/painel/premiacao'
+    | '/painel/ranking'
     | '/painel/script-vendas'
     | '/portal/agendamentos'
     | '/portal/chamados'
@@ -587,6 +611,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelScriptVendasRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/ranking': {
+      id: '/painel/ranking'
+      path: '/ranking'
+      fullPath: '/painel/ranking'
+      preLoaderRoute: typeof PainelRankingRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/premiacao': {
+      id: '/painel/premiacao'
+      path: '/premiacao'
+      fullPath: '/painel/premiacao'
+      preLoaderRoute: typeof PainelPremiacaoRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/portal': {
       id: '/painel/portal'
       path: '/portal'
@@ -718,6 +756,8 @@ interface PainelRouteChildren {
   PainelPessoasRoute: typeof PainelPessoasRoute
   PainelPlanejamentoRoute: typeof PainelPlanejamentoRoute
   PainelPortalRoute: typeof PainelPortalRoute
+  PainelPremiacaoRoute: typeof PainelPremiacaoRoute
+  PainelRankingRoute: typeof PainelRankingRoute
   PainelScriptVendasRoute: typeof PainelScriptVendasRoute
   PainelIndexRoute: typeof PainelIndexRoute
   PainelAuthContaAzulRoute: typeof PainelAuthContaAzulRoute
@@ -739,6 +779,8 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelPessoasRoute: PainelPessoasRoute,
   PainelPlanejamentoRoute: PainelPlanejamentoRoute,
   PainelPortalRoute: PainelPortalRoute,
+  PainelPremiacaoRoute: PainelPremiacaoRoute,
+  PainelRankingRoute: PainelRankingRoute,
   PainelScriptVendasRoute: PainelScriptVendasRoute,
   PainelIndexRoute: PainelIndexRoute,
   PainelAuthContaAzulRoute: PainelAuthContaAzulRoute,
