@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Trophy } from "lucide-react";
-import { faixaPeriodo, iniciais, rankingComCache, type LinhaRanking } from "@/lib/ranking";
+import { Trophy } from "lucide-react";
+import { faixaPeriodo, rankingComCache, type LinhaRanking } from "@/lib/ranking";
 
-const MEDALHA = ["bg-amber-400 text-white", "bg-slate-400 text-white", "bg-orange-500 text-white"];
+const COR = ["text-amber-300", "text-slate-300", "text-orange-300"];
 
-// Card do Dashboard: ícone de troféu + os 3 que mais concluíram no trimestre
-export function RankingTop3() {
+// Widget discreto do Dashboard: os 3 que mais concluíram no trimestre. Fundo escuro fixo = bom contraste nos dois temas.
+export function RankingTop3({ className = "" }: { className?: string }) {
   const [linhas, setLinhas] = useState<LinhaRanking[] | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -16,24 +16,19 @@ export function RankingTop3() {
   }, []);
   const top = (linhas ?? []).slice(0, 3);
   return (
-    <Link to="/painel/ranking" className="flex items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-4 shadow-sm transition hover:shadow-md">
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-white shadow"><Trophy className="h-6 w-6" /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700">Ranking do trimestre</p>
-        {linhas === null ? <p className="text-sm text-gray-400">Carregando…</p>
-          : top.length === 0 ? <p className="text-sm text-gray-500">Ninguém concluiu serviços neste trimestre ainda.</p>
-          : <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
-              {top.map((l, i) => (
-                <span key={l.nome} className="flex items-center gap-1.5 text-sm">
-                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${MEDALHA[i]}`}>{i + 1}</span>
-                  <span className="hidden h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-[10px] font-bold text-gray-600 sm:flex">{iniciais(l.nome)}</span>
-                  <span className="font-semibold text-gray-800">{l.nome.split(" ")[0]}</span>
-                  <span className="text-xs text-gray-400">{l.concluidos}</span>
-                </span>
-              ))}
-            </div>}
-      </div>
-      <ArrowRight className="h-4 w-4 shrink-0 text-amber-500" />
+    <Link to="/painel/ranking" title="Ver o ranking completo" className={`flex items-center gap-2.5 rounded-2xl bg-neutral-900 px-3 py-2 text-white shadow-sm ring-1 ring-white/10 transition hover:ring-white/25 ${className}`}>
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-amber-300"><Trophy className="h-3.5 w-3.5" /></span>
+      {linhas === null ? <span className="text-xs text-white/50">Ranking…</span>
+        : top.length === 0 ? <span className="text-xs text-white/60">Ranking do trimestre: sem conclusões ainda</span>
+        : <div className="flex items-center gap-3">
+            {top.map((l, i) => (
+              <span key={l.nome} className="flex items-baseline gap-1 text-xs">
+                <span className={`font-black ${COR[i]}`}>{i + 1}º</span>
+                <span className="max-w-[72px] truncate font-semibold text-white">{l.nome.split(" ")[0]}</span>
+                <span className="tabular-nums text-white/55">{l.concluidos}</span>
+              </span>
+            ))}
+          </div>}
     </Link>
   );
 }
