@@ -332,6 +332,7 @@ function gerarManualPdf(pedido: { cliente_empresa: string | null; cliente_nome: 
 }
 
 export const Route = createFileRoute("/painel/logistica")({
+  validateSearch: (s: Record<string, unknown>): { aba?: string } => ({ aba: typeof s.aba === "string" ? s.aba : undefined }),
   component: LogisticaPage,
 });
 
@@ -1028,7 +1029,21 @@ function LogisticaPage() {
   // ── Atendimentos ──────────────────────────────────────────────────────────
   const [atendimentos, setAtendimentos] = useState<Atendimento[]>([]);
   const [voltarContratos, setVoltarContratos] = useState(false);
+  // A aba vem do menu lateral (?aba=...) e a URL acompanha a aba aberta
+  const searchAba = Route.useSearch().aba;
+  const navegarLog = Route.useNavigate();
+  useEffect(() => {
+    if (searchAba && searchAba !== aba && ["pedidos", "compras", "entregas", "entregaveis", "contratos", "atendimentos", "gantt", "estoque", "suprimentos", "equipe", "tecnico"].includes(searchAba)) setAba(searchAba as typeof aba);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchAba]);
+  useEffect(() => {
+    if (searchAba !== aba) void navegarLog({ search: { aba }, replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba]);
   const [contratosVinc, setContratosVinc] = useState<{ ref: string; cliente: string; titulo: string; clienteId: string | null }[]>([]);
+
+  const [carregandoAtend, setCarregandoAtend] = useState(false);
+  const [modalAtend, setModalAtend] = useState(false);
   useEffect(() => {
     if (!modalAtend || contratosVinc.length > 0) return;
     (async () => {
@@ -1043,8 +1058,6 @@ function LogisticaPage() {
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalAtend]);
-  const [carregandoAtend, setCarregandoAtend] = useState(false);
-  const [modalAtend, setModalAtend] = useState(false);
   const [selAtend, setSelAtend] = useState<Atendimento | null>(null);
   const [formAtend, setFormAtend] = useState<typeof EMPTY_ATEND>({ ...EMPTY_ATEND });
   const [salvandoAtend, setSalvandoAtend] = useState(false);
@@ -2902,41 +2915,7 @@ function LogisticaPage() {
       <div className="mb-3"><MetasDoSetor area="logistica" /></div>
       {/* Cabeçalho compacto: título + abas em botões */}
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <h1 className="text-xl font-bold text-gray-900">Logística</h1>
-        <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 scrollbar-none">
-          <div className="logi-abas inline-flex gap-1.5 rounded-full p-1">
-          {([
-            { key: "pedidos",      label: "Pedidos",      icon: FileCheck },
-            { key: "compras",      label: "Compras",      icon: ShoppingBag },
-            { key: "entregas",     label: "Entregas",     icon: Truck },
-            { key: "entregaveis",  label: "Entregáveis",  icon: PackageCheck },
-            { key: "contratos",    label: "Contratos",    icon: FileText },
-            { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
-            { key: "gantt",        label: "Gantt",        icon: BarChart2 },
-            { key: "estoque",      label: "Estoque",      icon: Package },
-            { key: "equipe",       label: "Equipe",       icon: HardHat },
-            { key: "tecnico",      label: "Área Técnica", icon: Wrench },
-          ] as const).map(({ key, label, icon: Icon }) => {
-            const ativo = aba === key;
-            let badge = 0; let badgeCor = "bg-orange-500";
-            if (key === "pedidos") badge = pedidosLog.filter(p => p.etapa === "tratamento").length;
-            if (key === "estoque") badge = abaixoMinimo.length;
-            if (key === "atendimentos") { badge = atendimentos.filter(a => a.status === "Programado" || a.status === "Em andamento").length; badgeCor = "bg-emerald-500"; }
-            if (key === "tecnico") { badge = ticketsAbertos.length; badgeCor = "bg-blue-500"; }
-            return (
-              <button key={key} onClick={() => setAba(key)}
-                className={cn(
-                  "logi-aba flex flex-shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150",
-                  ativo && "logi-aba-ativa"
-                )}>
-                <Icon className="h-3.5 w-3.5" />
-                <span className="whitespace-nowrap">{label}</span>
-                {badge > 0 && <span className={cn("flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white", badgeCor)}>{badge}</span>}
-              </button>
-            );
-          })}
-          </div>
-        </div>
+        <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
         <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>
       </div>
 

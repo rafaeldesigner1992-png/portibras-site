@@ -33,6 +33,7 @@ import {
   Check,
   Camera,
   Trophy, Award, ShieldCheck,
+  FileCheck, ShoppingBag, Truck, PackageCheck, ClipboardList, BarChart2, HardHat,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -71,6 +72,20 @@ const MENU = [
 
 const STORAGE_KEY = "portibras_sidebar_collapsed";
 
+// Abas da Logística: aparecem dentro do menu (pasta "Logística")
+const LOGISTICA_ABAS = [
+  { key: "pedidos", label: "Pedidos", icon: FileCheck },
+  { key: "compras", label: "Compras", icon: ShoppingBag },
+  { key: "entregas", label: "Entregas", icon: Truck },
+  { key: "entregaveis", label: "Entregáveis", icon: PackageCheck },
+  { key: "contratos", label: "Contratos", icon: FileText },
+  { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
+  { key: "gantt", label: "Gantt", icon: BarChart2 },
+  { key: "estoque", label: "Estoque", icon: Package },
+  { key: "equipe", label: "Equipe", icon: HardHat },
+  { key: "tecnico", label: "Área Técnica", icon: Wrench },
+] as const;
+
 type TicketForm = {
   busca: string;
   pedidoId: string;
@@ -107,6 +122,9 @@ export function PainelSidebar() {
     return () => window.removeEventListener("keydown", esc);
   }, [aberto]);
 
+  const abaLogistica = pathname.startsWith("/painel/logistica") ? ((routerState.location.search as { aba?: string } | undefined)?.aba ?? "pedidos") : null;
+  const [pastaLog, setPastaLog] = useState(false);
+  useEffect(() => { if (abaLogistica) setPastaLog(true); }, [abaLogistica]);
   const [modalAberto, setModalAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [pedidosOpts, setPedidosOpts] = useState<PedidoOpt[]>([]);
@@ -312,7 +330,7 @@ export function PainelSidebar() {
         onClick={e => {
           if (aberta) return setFlutuante(null);
           const r = e.currentTarget.getBoundingClientRect();
-          const alturaPainel = g.itens.length * 44 + 64;
+          const alturaPainel = g.itens.length * 44 + 64 + (g.itens.some(i => i.href === "/painel/logistica") ? 10 * 36 : 0);
           setFlutuante({ id: g.id, top: Math.max(12, Math.min(r.top, window.innerHeight - alturaPainel - 12)), left: r.right + 14 });
         }}>
         {conteudo}
@@ -422,6 +440,35 @@ export function PainelSidebar() {
             <ul className="space-y-0.5">
               {grupoAberto.itens.map(item => {
                 const Icon = item.icon; const on = ehAtivo(item.href);
+                if (item.href === "/painel/logistica") {
+                  return (
+                    <li key={item.modulo + item.href}>
+                      <button type="button" role="menuitem" aria-expanded={pastaLog} onClick={() => setPastaLog(v => !v)}
+                        className={cn("flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition", on ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white")}>
+                        <Icon className="h-[18px] w-[18px] flex-shrink-0" />
+                        <span className="flex-1 truncate">{item.label}</span>
+                        <ChevronRight className={cn("h-4 w-4 opacity-60 transition-transform", pastaLog && "rotate-90")} />
+                      </button>
+                      {pastaLog && (
+                        <ul className="mb-1 ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+                          {LOGISTICA_ABAS.map(a => {
+                            const AIcon = a.icon; const ativa = abaLogistica === a.key;
+                            return (
+                              <li key={a.key}>
+                                <Link to="/painel/logistica" search={{ aba: a.key }} onClick={() => setFlutuante(null)}
+                                  className={cn("flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition", ativa ? "bg-white/15 text-white" : "text-white/65 hover:bg-white/10 hover:text-white")}>
+                                  <AIcon className="h-4 w-4 flex-shrink-0" />
+                                  <span className="flex-1 truncate">{a.label}</span>
+                                  {ativa && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                }
                 return (
                   <li key={item.modulo + item.href}>
                     <Link to={item.href} role="menuitem" onClick={() => setFlutuante(null)}
