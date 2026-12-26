@@ -11,7 +11,7 @@ export function OsAbertas({ meuNome, lista, servicos, onIniciar }: { meuNome: st
   const hoje = hojeISO();
 
   const abertas = lista
-    .filter(c => ["Programado", "Em andamento", "Pendente"].includes(c.status))
+    .filter(c => !!c.data && ["Programado", "Em andamento", "Pendente"].includes(c.status))
     .filter(c => !servicos.some(s => s.status === "finalizado" && (c.origem === "atendimento" ? s.atendimento_id === c.id : s.vistoria_id === c.id)))
     .filter(c => (tipo === "todas" ? true : c.tipo === tipo))
     .filter(c => !soMeus || ehMeu(c, meuNome))
@@ -21,8 +21,8 @@ export function OsAbertas({ meuNome, lista, servicos, onIniciar }: { meuNome: st
     });
 
   const atrasadas = abertas.filter(c => c.data && c.data < hoje).length;
-  const nServ = lista.filter(c => ["Programado", "Em andamento", "Pendente"].includes(c.status) && c.tipo !== "Vistoria").length;
-  const nVist = lista.filter(c => ["Programado", "Em andamento", "Pendente"].includes(c.status) && c.tipo === "Vistoria").length;
+  const nServ = lista.filter(c => !!c.data && ["Programado", "Em andamento", "Pendente"].includes(c.status) && c.tipo !== "Vistoria").length;
+  const nVist = lista.filter(c => !!c.data && ["Programado", "Em andamento", "Pendente"].includes(c.status) && c.tipo === "Vistoria").length;
 
   return (
     <div className="mx-auto max-w-3xl p-4">
@@ -33,7 +33,7 @@ export function OsAbertas({ meuNome, lista, servicos, onIniciar }: { meuNome: st
       </div>
       <label className="mb-3 flex items-center gap-2 text-xs text-gray-500"><input type="checkbox" checked={soMeus} onChange={e => setSoMeus(e.target.checked)} />Só as minhas{atrasadas > 0 && <span className="ml-auto font-bold text-red-500">{atrasadas} atrasada{atrasadas !== 1 ? "s" : ""}</span>}</label>
       <div className="space-y-2">
-        {abertas.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nenhuma OS em aberto.</p>}
+        {abertas.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nenhuma OS agendada em aberto.</p>}
         {abertas.map(c => <Cartao key={c.chave} c={c} servicos={servicos} meuNome={meuNome} onIniciar={onIniciar} />)}
       </div>
     </div>

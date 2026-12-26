@@ -90,57 +90,100 @@ export function Cartao({ c, servicos, meuNome, onIniciar }: { c: Compromisso; se
   );
 }
 
-const segunda = (d: Date) => { const x = new Date(d); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); x.setHours(0, 0, 0, 0); return x; };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+const DIAS_LONGOS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
+// Agenda: calendário do mês inteiro + serviços agendados agrupados por data.
+// Só entra o que tem data na agenda da Logística (sem data = não aparece para o técnico).
 export function Agenda({ meuNome, lista, servicos, onIniciar }: { meuNome: string | null; lista: Compromisso[]; servicos: Servico[]; onIniciar: (id: string) => void }) {
-  const [ini, setIni] = useState(() => segunda(new Date()));
-  const [soMeus, setSoMeus] = useState(true);
   const hoje = hojeISO();
+  const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const [sel, setSel] = useState(hoje);
+  const [soMeus, setSoMeus] = useState(true);
 
-  const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => { const d = new Date(ini); d.setDate(d.getDate() + i); return d; }), [ini]);
-  const visiveis = lista.filter(c => c.status !== "Cancelado" && (!soMeus || ehMeu(c, meuNome)));
-  const porDia = (d: Date) => visiveis.filter(c => c.data === iso(d)).sort((a, b) => (a.hora ?? "99").localeCompare(b.hora ?? "99"));
-  const semana = dias.flatMap(porDia);
-  const clientes = new Set(semana.map(c => c.cliente.toLowerCase())).size;
-  const [sel, setSel] = useState<string>(() => (iso(new Date())));
-  useEffect(() => { const h = iso(segunda(new Date())); if (iso(ini) === h) setSel(hoje); else setSel(iso(ini)); }, [ini, hoje]);
+  const visiveis = useMemo(() => lista.filter(c => c.data && c.status !== "Cancelado" && (!soMeus || ehMeu(c, meuNome))), [lista, soMeus, meuNome]);
+  const porData = useMemo(() => {
+    const m = new Map<string, Compromisso[]>();
+    visiveis.forEach(c => { const k = c.data!; m.set(k, [...(m.get(k) ?? []), c]); });
+    m.forEach(v => v.sort((a, b) => (a.hora ?? "99").localeCompare(b.hora ?? "99")));
+    return m;
+  }, [visiveis]);
 
-  const fim = new Date(ini); fim.setDate(fim.getDate() + 6);
-  const rotulo = `${ini.getDate()}/${ini.getMonth() + 1} a ${fim.getDate()}/${fim.getMonth() + 1}`;
-  const doDia = visiveis.filter(c => c.data === sel).sort((a, b) => (a.hora ?? "99").localeCompare(b.hora ?? "99"));
+  // células do mês (semana começa no domingo, como no modelo)
+  const celulas = useMemo(() => {
+    const primeiro = mes.getDay();
+    const total = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+    return [...Array(primeiro).fill(null), ...Array.from({ length: total }, (_, i) => new Date(mes.getFullYear(), mes.getMonth(), i + 1))] as (Date | null)[];
+  }, [mes]);
+
+  const prefixo = `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, "0")}`;
+  const doMes = visiveis.filter(c => c.data!.startsWith(prefixo));
+  const nClientes = new Set(doMes.map(c => c.cliente.toLowerCase())).size;
+  // Lista: do dia escolhido até o fim do mês exibido
+  const inicioLista = sel.startsWith(prefixo) ? sel : `${prefixo}-01`;
+  const grupos = [...porData.entries()].filter(([d]) => d.startsWith(prefixo) && d >= inicioLista).sort(([a], [b]) => a.localeCompare(b));
+
+  const trocarMes = (delta: number) => {
+    const novo = new Date(mes.getFullYear(), mes.getMonth() + delta, 1);
+    setMes(novo);
+    const ehAtual = novo.getFullYear() === new Date().getFullYear() && novo.getMonth() === new Date().getMonth();
+    setSel(ehAtual ? hoje : iso(novo));
+  };
 
   return (
     <div className="mx-auto max-w-3xl p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <button onClick={() => { const d = new Date(ini); d.setDate(d.getDate() - 7); setIni(d); }} className="rounded-lg bg-gray-100 p-2"><ChevronLeft className="h-4 w-4" /></button>
-        <div className="flex-1 text-center">
-          <p className="text-sm font-bold text-gray-900">Semana {rotulo}</p>
-          <p className="text-[11px] text-gray-500">{semana.length} compromisso{semana.length !== 1 ? "s" : ""} · {clientes} cliente{clientes !== 1 ? "s" : ""}</p>
+      <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
+        <div className="mb-3 flex items-center gap-2">
+          <div className="mr-auto">
+            <p className="text-lg font-bold leading-tight text-gray-900">{MESES[mes.getMonth()]} {mes.getFullYear()}</p>
+            <p className="text-[11px] text-gray-500">{doMes.length} compromisso{doMes.length !== 1 ? "s" : ""} · {nClientes} cliente{nClientes !== 1 ? "s" : ""}</p>
+          </div>
+          <button onClick={() => trocarMes(-1)} className="rounded-full bg-gray-100 p-2 active:bg-gray-200"><ChevronLeft className="h-4 w-4" /></button>
+          <button onClick={() => trocarMes(1)} className="rounded-full bg-gray-100 p-2 active:bg-gray-200"><ChevronRight className="h-4 w-4" /></button>
         </div>
-        <button onClick={() => { const d = new Date(ini); d.setDate(d.getDate() + 7); setIni(d); }} className="rounded-lg bg-gray-100 p-2"><ChevronRight className="h-4 w-4" /></button>
+        <div className="grid grid-cols-7 text-center">
+          {["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map(d => <span key={d} className="pb-1 text-[10px] font-bold tracking-wide text-gray-400">{d}</span>)}
+          {celulas.map((d, i) => {
+            if (!d) return <span key={`v${i}`} />;
+            const k = iso(d); const itens = porData.get(k) ?? [];
+            const temServ = itens.some(c => c.tipo !== "Vistoria"); const temVist = itens.some(c => c.tipo === "Vistoria");
+            const escolhido = k === sel;
+            return (
+              <button key={k} onClick={() => setSel(k)} className="flex flex-col items-center py-1">
+                <span className={cn("flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold", escolhido ? "bg-[#1a6b2f] text-white shadow" : k === hoje ? "text-[#1a6b2f] ring-2 ring-[#1a6b2f]/40" : "text-gray-700")}>{d.getDate()}</span>
+                <span className="mt-0.5 flex h-1.5 gap-0.5">
+                  {temServ && <span className="h-1.5 w-1.5 rounded-full bg-[#1a6b2f]" />}
+                  {temVist && <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex items-center gap-3 text-[11px] text-gray-400">
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-[#1a6b2f]" />Serviço</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Vistoria</span>
+          <label className="ml-auto flex items-center gap-1.5"><input type="checkbox" checked={soMeus} onChange={e => setSoMeus(e.target.checked)} />Só os meus</label>
+        </div>
       </div>
 
-      <div className="mb-3 grid grid-cols-7 gap-1">
-        {dias.map((d, i) => {
-          const n = porDia(d).length; const k = iso(d);
+      <div className="mt-5 space-y-5">
+        {grupos.length === 0 && <p className="rounded-2xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nenhum serviço agendado a partir deste dia.</p>}
+        {grupos.map(([data, itens]) => {
+          const d = new Date(data + "T00:00:00");
           return (
-            <button key={k} onClick={() => setSel(k)} className={cn("flex flex-col items-center rounded-xl py-2 text-center", sel === k ? "bg-[#1a6b2f] text-white" : k === hoje ? "bg-emerald-50 text-[#1a6b2f]" : "bg-white text-gray-600 ring-1 ring-gray-100")}>
-              <span className="text-[10px] font-semibold uppercase">{DIAS[i].slice(0, 3)}</span>
-              <span className="text-base font-bold leading-tight">{d.getDate()}</span>
-              <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full", n ? (sel === k ? "bg-white" : "bg-[#1a6b2f]") : "bg-transparent")} />
-            </button>
+            <section key={data}>
+              <div className="mb-2 flex items-baseline gap-2">
+                <h2 className={cn("text-sm font-bold uppercase tracking-wide", data === hoje ? "text-[#1a6b2f]" : "text-gray-800")}>{DIAS_LONGOS[d.getDay()]}, {d.getDate()}/{String(d.getMonth() + 1).padStart(2, "0")}</h2>
+                {data === hoje && <span className="rounded-full bg-[#1a6b2f] px-2 py-0.5 text-[10px] font-bold text-white">hoje</span>}
+                <span className="ml-auto text-[11px] text-gray-400">{itens.length} serviço{itens.length !== 1 ? "s" : ""}</span>
+              </div>
+              <div className="space-y-2 border-l-2 border-gray-200 pl-3">
+                {itens.map(c => <Cartao key={c.chave} c={c} servicos={servicos} meuNome={meuNome} onIniciar={onIniciar} />)}
+              </div>
+            </section>
           );
         })}
-      </div>
-
-      <label className="mb-3 flex items-center gap-2 text-xs text-gray-500"><input type="checkbox" checked={soMeus} onChange={e => setSoMeus(e.target.checked)} />Só os meus compromissos</label>
-
-      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-400">{DIAS[(new Date(sel + "T00:00:00").getDay() + 6) % 7]}, {sel.split("-").reverse().slice(0, 2).join("/")}{sel === hoje ? " · hoje" : ""}</p>
-      <div className="space-y-2">
-        {doDia.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nada agendado neste dia.</p>}
-        {doDia.map(c => <Cartao key={c.chave} c={c} servicos={servicos} meuNome={meuNome} onIniciar={onIniciar} />)}
       </div>
     </div>
   );

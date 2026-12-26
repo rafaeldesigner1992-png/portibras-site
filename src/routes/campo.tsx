@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ClipboardList, CloudOff, Hammer, Loader2, RefreshCw, Wifi } from "lucide-react";
+import { CalendarDays, ClipboardList, CloudOff, Hammer, Loader2, RefreshCw, Trophy, Wifi } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -8,11 +8,12 @@ import { baixarAgenda, baixarDoServidor, cachearClientes, pendentes, sincronizar
 import { Agenda, useCompromissos } from "@/components/campo/Agenda";
 import { OsAbertas } from "@/components/campo/OsAbertas";
 import { Execucao } from "@/components/campo/Execucao";
+import { Ranking } from "@/components/campo/Ranking";
 import { hojeISO } from "@/lib/campoIniciar";
 
 export const Route = createFileRoute("/campo")({ component: CampoApp });
 
-type Aba = "agenda" | "os" | "execucao";
+type Aba = "agenda" | "os" | "execucao" | "ranking";
 
 function CampoApp() {
   const { usuario, loading, temAcesso } = useAuth();
@@ -30,9 +31,20 @@ function CampoApp() {
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     const antes = link?.getAttribute("href") ?? null;
     link?.setAttribute("href", "/campo.webmanifest");
+    // Topo sólido (sem faixa borrada do iOS): a área da barra de status tem a mesma cor do cabeçalho
+    const tema = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const temaAntes = tema?.getAttribute("content") ?? null;
+    tema?.setAttribute("content", "#1a6b2f");
+    const htmlBg = document.documentElement.style.background; const bodyBg = document.body.style.background;
+    document.documentElement.style.background = "#1a6b2f"; document.body.style.background = "#1a6b2f";
     const tituloAntes = document.title; document.title = "Campo · PORTIBRAS";
     const robots = document.createElement("meta"); robots.name = "robots"; robots.content = "noindex, nofollow"; document.head.appendChild(robots);
-    return () => { if (link && antes) link.setAttribute("href", antes); document.title = tituloAntes; robots.remove(); };
+    return () => {
+      if (link && antes) link.setAttribute("href", antes);
+      if (tema && temaAntes) tema.setAttribute("content", temaAntes);
+      document.documentElement.style.background = htmlBg; document.body.style.background = bodyBg;
+      document.title = tituloAntes; robots.remove();
+    };
   }, []);
 
   useEffect(() => { if (!loading && !usuario) navigate({ to: "/acesso" }); }, [loading, usuario, navigate]);
@@ -92,18 +104,19 @@ function CampoApp() {
   const hoje = hojeISO();
   const meu = usuario.nome;
   const nHoje = lista.filter(c => c.data === hoje && c.status !== "Cancelado" && c.status !== "Concluído").length;
-  const nOs = lista.filter(c => ["Programado", "Em andamento", "Pendente"].includes(c.status)).length;
+  const nOs = lista.filter(c => !!c.data && ["Programado", "Em andamento", "Pendente"].includes(c.status)).length;
   const nExec = servicos.filter(s => s.status === "em_andamento").length;
 
   const abas: { k: Aba; r: string; Icon: typeof CalendarDays; n: number }[] = [
     { k: "agenda", r: "Agenda", Icon: CalendarDays, n: nHoje },
-    { k: "os", r: "OS em aberto", Icon: ClipboardList, n: nOs },
+    { k: "os", r: "OS abertas", Icon: ClipboardList, n: nOs },
     { k: "execucao", r: "Em execução", Icon: Hammer, n: nExec },
+    { k: "ranking", r: "Ranking", Icon: Trophy, n: 0 },
   ];
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-gray-50 pt-[env(safe-area-inset-top)]">
-      <header className="flex items-center gap-2 bg-[#1a6b2f] px-4 py-2.5 text-white">
+    <div className="flex h-[100dvh] flex-col bg-gray-50">
+      <header className="flex items-center gap-2 bg-[#1a6b2f] px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+0.625rem)] text-white">
         <img src="/logo-portibras.png" alt="" className="h-6 w-auto brightness-0 invert" />
         <h1 className="mr-auto text-sm font-bold">Campo</h1>
         <span className={cn("flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold", online ? "bg-white/20" : "bg-amber-400 text-amber-950")}>
@@ -118,13 +131,14 @@ function CampoApp() {
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {aba === "agenda" && <Agenda meuNome={meu} lista={lista} servicos={servicos} onIniciar={iniciar} />}
         {aba === "os" && <OsAbertas meuNome={meu} lista={lista} servicos={servicos} onIniciar={iniciar} />}
+        {aba === "ranking" && <Ranking meuNome={meu} online={online} />}
         {/* Mantido montado para não perder o serviço aberto ao trocar de aba */}
         <div className={aba === "execucao" ? "" : "hidden"}>
           <Execucao online={online} usuarioNome={meu} abrirId={abrirId} onAbrirConsumido={consumido} onMudou={atualizarContagem} onEnviar={enviar} />
         </div>
       </main>
 
-      <nav className="grid grid-cols-3 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav className="grid grid-cols-4 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
         {abas.map(({ k, r, Icon, n }) => (
           <button key={k} onClick={() => setAba(k)} className={cn("relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold", aba === k ? "text-[#1a6b2f]" : "text-gray-400")}>
             <Icon className="h-5 w-5" />{r}
