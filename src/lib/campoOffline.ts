@@ -28,8 +28,14 @@ export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? 
 export type Qtds = Record<string, number>;
 export type TipoFoto = "antes" | "depois" | "inviabilidade";
 
+export interface CheckItem { id: string; grupo: string; texto: string; obrigatorio: boolean; feito: boolean; }
+
 export interface Servico {
   id: string;
+  tipo: "servico" | "vistoria";
+  atendimento_id: string | null;
+  vistoria_id: string | null;
+  checklist: CheckItem[];
   cliente_id: string | null;
   cliente_nome: string;
   endereco: string | null;
@@ -85,6 +91,16 @@ export interface Resumo {
   condenados: Qtds;
 }
 
+export interface AtendimentoCache {
+  id: string; cliente_id: string | null; titulo: string; classificacao: string; status: string; data_agendada: string | null;
+  hora_inicio: string | null; hora_fim: string | null; responsaveis: string[] | null; endereco: string | null; atividade: string | null;
+  descricao: string | null; cliente_nome: string | null;
+}
+export interface VistoriaCache {
+  id: string; cliente_nome: string; cliente_endereco: string | null; cliente_telefone: string | null; status: string;
+  data_agendada: string | null; tecnico_nome: string | null; observacoes: string | null;
+}
+
 export interface ClienteCache { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null; }
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -94,14 +110,15 @@ let _db: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   if (_db) return _db;
   _db = new Promise((resolve, reject) => {
-    const req = indexedDB.open("portibras-campo", 1);
+    const req = indexedDB.open("portibras-campo", 2);
     req.onupgradeneeded = () => {
       const d = req.result;
-      d.createObjectStore("servicos", { keyPath: "id" });
-      const it = d.createObjectStore("itens", { keyPath: "id" });
-      it.createIndex("servico_id", "servico_id");
-      d.createObjectStore("fotos", { keyPath: "key" }); // key = itemId:tipo
-      d.createObjectStore("clientes", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("servicos")) d.createObjectStore("servicos", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("itens")) d.createObjectStore("itens", { keyPath: "id" }).createIndex("servico_id", "servico_id");
+      if (!d.objectStoreNames.contains("fotos")) d.createObjectStore("fotos", { keyPath: "key" }); // key = itemId:tipo
+      if (!d.objectStoreNames.contains("clientes")) d.createObjectStore("clientes", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("agenda")) d.createObjectStore("agenda", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("vistorias")) d.createObjectStore("vistorias", { keyPath: "id" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -212,6 +229,16 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
         const { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
         if (e2) throw new Error(e2.message);
       }
+      // 3) devolve o andamento para a agenda / vistorias da Logística
+      const concluido = s.status === "finalizado";
+      if (s.atendimento_id) {
+        const upd: Record<string, unknown> = { status: concluido ? "Concluído" : "Em andamento" };
+        if (concluido) upd.relatorio_campo = `Serviço de campo ${s.data_servico}: ${resumo.portas} porta(s), ${resumo.manutencao} manutenção(ões), ${resumo.execucoes} instalação(ões), ${resumo.inviabilidades} inviável(is), ${resumo.condenacoes} condenado(s).`;
+        await supabase.from("atendimentos").update(upd).eq("id", s.atendimento_id);
+      }
+      if (s.vistoria_id) {
+        await supabase.from("vistorias").update(concluido ? { status: "concluida", concluida_em: new Date().toISOString() } : { status: "em_andamento" }).eq("id", s.vistoria_id);
+      }
       await tx("servicos", "readwrite", st => st.put({ ...s, resumo, _dirty: false }));
       for (const it of itens) await tx("itens", "readwrite", st => st.put({ ...it, _dirty: false }));
     }
@@ -237,4 +264,38 @@ export async function urlFoto(path: string | null): Promise<string | null> {
   if (!path) return null;
   const { data } = await supabase.storage.from("servico-fotos").createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
+}
+
+// ── Agenda e OS (cópia local do que a Logística tem) ────────────────────────
+async function trocarTudo(store: string, linhas: { id: string }[]) {
+  const d = await db();
+  await new Promise<void>((res, rej) => {
+    const t = d.transaction(store, "readwrite");
+    const st = t.objectStore(store);
+    st.clear(); linhas.forEach(l => st.put(l));
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error);
+  });
+}
+export const agendaLocal = () => tx<AtendimentoCache[]>("agenda", "readonly", s => s.getAll());
+export const vistoriasLocais = () => tx<VistoriaCache[]>("vistorias", "readonly", s => s.getAll());
+
+export async function baixarAgenda(): Promise<void> {
+  if (!navigator.onLine) return;
+  const ini = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
+  const colunas = "id, cliente_id, titulo, classificacao, status, data_agendada, hora_inicio, hora_fim, responsaveis, endereco, atividade, descricao, cliente_nome";
+  const [recentes, abertos, vist] = await Promise.all([
+    supabase.from("atendimentos").select(colunas).gte("data_agendada", ini).neq("status", "Cancelado"),
+    supabase.from("atendimentos").select(colunas).in("status", ["Programado", "Em andamento"]),
+    supabase.from("vistorias").select("id, cliente_nome, cliente_endereco, cliente_telefone, status, data_agendada, tecnico_nome, observacoes").in("status", ["pendente", "agendada", "em_andamento"]),
+  ]);
+  if (!recentes.error && !abertos.error) {
+    const mapa = new Map<string, AtendimentoCache>();
+    [...(recentes.data ?? []), ...(abertos.data ?? [])].forEach(a => mapa.set((a as AtendimentoCache).id, a as AtendimentoCache));
+    await trocarTudo("agenda", [...mapa.values()]);
+  }
+  if (!vist.error) await trocarTudo("vistorias", (vist.data ?? []) as VistoriaCache[]);
+}
+
+export async function servicoDoVinculo(campo: "atendimento_id" | "vistoria_id", id: string): Promise<Servico | undefined> {
+  return (await listarServicosLocais()).find(s => s[campo] === id);
 }

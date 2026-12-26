@@ -53,7 +53,7 @@ const MENU = [
   { modulo: "contratos",   label: "Contratos",         href: "/painel/contratos",     icon: FileText },
   { modulo: "orcamentos",  label: "Orçamentos",        href: "/painel/orcamentos",    icon: Calculator },
   { modulo: "logistica",   label: "Logística",         href: "/painel/logistica",     icon: Package },
-  { modulo: "logistica",   label: "Serviço de Campo",  href: "/painel/campo",         icon: Wrench },
+  { modulo: "logistica",   label: "Serviço de Campo",  href: "/campo",         icon: Wrench },
   { modulo: "financeiro",  label: "Financeiro",        href: "/painel/financeiro",    icon: DollarSign },
   { modulo: "organograma", label: "Planejamento 2027", href: "/painel/planejamento",  icon: Compass },
   { modulo: "organograma", label: "Gestão de Equipe", href: "/painel/pessoas",       icon: UserCog },

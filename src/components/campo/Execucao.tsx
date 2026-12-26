@@ -1,114 +1,55 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCircle2, ChevronLeft, CloudOff, FileDown, Loader2, Plus, RefreshCw, Trash2, Wifi, X } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/hooks/useAuth";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Camera, CheckCircle2, ChevronLeft, FileDown, Loader2, Plus, Trash2, X, Circle, CheckCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  MATERIAIS, baixarDoServidor, cachearClientes, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal,
-  listarItensLocais, listarServicosLocais, pendentes, removerItemLocal, salvarItemLocal, salvarServicoLocal, sincronizar, uid,
-  type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
+  MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, lerServicoLocal,
+  listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, uid,
+  type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
+import { checklistPadrao } from "@/lib/campoChecklist";
 import { DEFEITOS, MOTIVOS_INVIABILIDADE, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
-
-export const Route = createFileRoute("/painel/campo")({ component: CampoPage });
 
 const agoraHM = () => new Date().toTimeString().slice(0, 5);
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const fmtData = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
 
-// ── Página ───────────────────────────────────────────────────────────────────
-function CampoPage() {
-  const { usuario } = useAuth();
-  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
-  const [pend, setPend] = useState(0);
-  const [sync, setSync] = useState<"idle" | "enviando" | "erro">("idle");
-  const [erroSync, setErroSync] = useState("");
+// ── Aba "Em execução": serviços do aparelho + checklist + portas ─────────────
+export function Execucao({ online, usuarioNome, abrirId, onAbrirConsumido, onMudou, onEnviar }: {
+  online: boolean; usuarioNome: string | null; abrirId: string | null; onAbrirConsumido: () => void; onMudou: () => void; onEnviar: () => Promise<void>;
+}) {
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [aberto, setAberto] = useState<Servico | null>(null);
   const [novo, setNovo] = useState(false);
   const [filtro, setFiltro] = useState<"em_andamento" | "finalizado">("em_andamento");
 
-  const recarregar = useCallback(async () => {
-    setServicos(await listarServicosLocais());
-    setPend(await pendentes());
-  }, []);
-
-  const enviar = useCallback(async () => {
-    setSync("enviando");
-    const r = await sincronizar();
-    setSync(r.ok ? "idle" : "erro");
-    setErroSync(r.erro ?? "");
-    if (r.ok) await baixarDoServidor().catch(() => undefined);
-    await recarregar();
-  }, [recarregar]);
-
-  // Service worker (abre sem internet) + guarda a lista de clientes no aparelho
+  const recarregar = useCallback(async () => { setServicos(await listarServicosLocais()); onMudou(); }, [onMudou]);
+  useEffect(() => { recarregar(); }, [recarregar]);
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").then(async () => {
-        const reg = await navigator.serviceWorker.ready;
-        const urls = Array.from(new Set(performance.getEntriesByType("resource").map(r => r.name).filter(u => u.startsWith(location.origin))));
-        reg.active?.postMessage({ type: "cache", urls: [...urls, "/logo-portibras.png", "/manifest.webmanifest"] });
-      }).catch(() => undefined);
-    }
-    (async () => {
-      await recarregar();
-      if (!navigator.onLine) return;
-      const todos: ClienteCache[] = [];
-      for (let de = 0; de < 20000; de += 1000) {
-        const { data, error } = await supabase.from("clientes").select("id, nome, endereco, bairro, cidade, uf, cep").order("nome").range(de, de + 999);
-        if (error) break;
-        todos.push(...((data ?? []) as ClienteCache[]));
-        if (!data || data.length < 1000) break;
-      }
-      if (todos.length) await cachearClientes(todos);
-      await enviar();
-    })();
-    const on = () => { setOnline(true); enviar(); };
-    const off = () => setOnline(false);
-    window.addEventListener("online", on); window.addEventListener("offline", off);
-    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!abrirId) return;
+    (async () => { const s = await lerServicoLocal(abrirId); if (s) setAberto(s); onAbrirConsumido(); })();
+  }, [abrirId, onAbrirConsumido]);
 
   const lista = servicos.filter(s => s.status === filtro);
 
   if (aberto) {
-    return <ServicoView servico={aberto} online={online} onVoltar={async () => { setAberto(null); await recarregar(); }} onMudou={recarregar} onEnviar={enviar} />;
+    return <ServicoView servico={aberto} online={online} onVoltar={async () => { setAberto(null); await recarregar(); }} onMudou={recarregar} onEnviar={onEnviar} />;
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <h1 className="text-xl font-bold text-gray-900">Serviço de Campo</h1>
-          <p className="text-xs text-gray-500">Funciona sem internet. Tudo é enviado quando o sinal voltar.</p>
-        </div>
-        <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", online ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700")}>
-          {online ? <Wifi className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}{online ? "Online" : "Offline"}
-        </span>
-        <button onClick={enviar} disabled={!online || sync === "enviando"} className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-50">
-          {sync === "enviando" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          {pend > 0 ? `Enviar (${pend})` : "Sincronizado"}
-        </button>
-      </div>
-      {sync === "erro" && <p className="mb-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">Não consegui enviar: {erroSync}. Seus dados continuam salvos neste aparelho.</p>}
-
+    <div className="mx-auto max-w-3xl p-4">
       <div className="mb-3 flex items-center gap-2">
         {([["em_andamento", "Em andamento"], ["finalizado", "Finalizados"]] as const).map(([k, r]) => (
           <button key={k} onClick={() => setFiltro(k)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", filtro === k ? "bg-[#1a6b2f] text-white" : "bg-gray-100 text-gray-600")}>{r}</button>
         ))}
-        <button onClick={() => setNovo(true)} className="ml-auto flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Novo serviço</button>
+        <button onClick={() => setNovo(true)} className="ml-auto flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Serviço avulso</button>
       </div>
-
       <div className="space-y-2">
-        {lista.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nenhum serviço {filtro === "em_andamento" ? "em andamento" : "finalizado"}.</p>}
+        {lista.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Nada {filtro === "em_andamento" ? "em andamento" : "finalizado"}. Inicie um serviço pela Agenda ou pelas OS em aberto.</p>}
         {lista.map(s => (
           <button key={s.id} onClick={() => setAberto(s)} className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-gray-900">{s.cliente_nome}</p>
+              <p className="flex items-center gap-1.5 truncate text-sm font-bold text-gray-900">{s.cliente_nome}<span className={cn("rounded px-1.5 py-0.5 text-[9px] font-bold uppercase", s.tipo === "vistoria" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700")}>{s.tipo === "vistoria" ? "Vistoria" : "Serviço"}</span></p>
               <p className="truncate text-xs text-gray-500">{s.endereco || "sem endereço"}</p>
               <p className="mt-0.5 text-[11px] text-gray-400">{fmtData(s.data_servico)} · {s.descricao || "Serviço"}</p>
             </div>
@@ -116,8 +57,7 @@ function CampoPage() {
           </button>
         ))}
       </div>
-
-      {novo && <NovoServico tecnico={usuario?.nome ?? null} onFechar={() => setNovo(false)} onCriar={async s => { await salvarServicoLocal(s); setNovo(false); setAberto(s); await recarregar(); }} />}
+      {novo && <NovoServico tecnico={usuarioNome} onFechar={() => setNovo(false)} onCriar={async s => { await salvarServicoLocal(s); setNovo(false); setAberto(s); await recarregar(); }} />}
     </div>
   );
 }
@@ -143,6 +83,7 @@ function NovoServico({ tecnico, onFechar, onCriar }: { tecnico: string | null; o
       id: uid(), cliente_id: cli?.id ?? null, cliente_nome: nome, endereco: cli ? enderecoDe(cli) : null, data_servico: hojeISO(),
       hora_inicio: agoraHM(), hora_termino: null, acompanhado: !!acomp.trim(), nome_acompanhante: acomp.trim() || null, descricao: descricao.trim() || null,
       tecnico_nome: tecnico, status: "em_andamento", resumo: null, observacoes: null,
+      tipo: "servico", atendimento_id: null, vistoria_id: null, checklist: checklistPadrao("servico"),
     });
   }
 
@@ -196,7 +137,19 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     });
   }
 
+  const [erroFinal, setErroFinal] = useState("");
+  async function marcar(id: string) {
+    if (s.status === "finalizado") return;
+    const f: Servico = { ...s, checklist: (s.checklist ?? []).map(c => (c.id === id ? { ...c, feito: !c.feito } : c)) };
+    await salvarServicoLocal(f); setS(f);
+  }
+  const check = s.checklist ?? [];
+  const checkFeitos = check.filter(c => c.feito).length;
+
   async function finalizar() {
+    const faltam = check.filter(c => c.obrigatorio && !c.feito);
+    if (faltam.length) { setErroFinal(`Faltam ${faltam.length} item(ns) obrigatório(s) no checklist: ${faltam.slice(0, 3).map(c => c.texto).join("; ")}${faltam.length > 3 ? "…" : ""}`); return; }
+    setErroFinal("");
     const f: Servico = { ...s, status: "finalizado", hora_termino: agoraHM(), resumo: calcularResumo(itens) };
     await salvarServicoLocal(f); setS(f); onMudou(); if (online) await onEnviar();
   }
@@ -209,7 +162,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <button onClick={onVoltar} className="mb-3 flex items-center gap-1 text-sm font-semibold text-[#1a6b2f]"><ChevronLeft className="h-4 w-4" />Serviços</button>
       <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <p className="text-base font-bold text-gray-900">{s.cliente_nome}</p>
+        <p className="text-base font-bold text-gray-900">{s.cliente_nome}<span className={cn("ml-2 rounded px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase", s.tipo === "vistoria" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700")}>{s.tipo === "vistoria" ? "Vistoria" : "Serviço"}</span></p>
         <p className="text-xs text-gray-500">{s.endereco}</p>
         <p className="mt-1 text-xs text-gray-400">{fmtData(s.data_servico)} · {s.hora_inicio || "—"}{s.hora_termino ? ` – ${s.hora_termino}` : ""} · {s.tecnico_nome || "—"}{s.nome_acompanhante ? ` · acomp.: ${s.nome_acompanhante}` : ""}</p>
         <p className="text-xs text-gray-400">{s.descricao}</p>
@@ -219,6 +172,29 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           ))}
         </div>
       </div>
+
+      {check.length > 0 && (
+        <details className="mb-4 rounded-xl border border-gray-200 bg-white shadow-sm" open={s.status === "em_andamento" && checkFeitos < check.length}>
+          <summary className="flex cursor-pointer select-none items-center gap-2 p-3 text-sm font-bold text-gray-800">
+            Checklist
+            <span className="ml-auto text-xs font-semibold text-gray-500">{checkFeitos}/{check.length}</span>
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-gray-100"><span className="block h-full rounded-full bg-[#1a6b2f]" style={{ width: `${(checkFeitos / check.length) * 100}%` }} /></span>
+          </summary>
+          <div className="border-t border-gray-100 p-2">
+            {Array.from(new Set(check.map(c => c.grupo))).map(g => (
+              <div key={g} className="mb-2">
+                <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g}</p>
+                {check.filter(c => c.grupo === g).map(c => (
+                  <button key={c.id} onClick={() => marcar(c.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left active:bg-gray-50">
+                    {c.feito ? <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#1a6b2f]" /> : <Circle className="mt-0.5 h-5 w-5 flex-shrink-0 text-gray-300" />}
+                    <span className={cn("text-sm", c.feito ? "text-gray-400 line-through" : "text-gray-800")}>{c.texto}{c.obrigatorio && !c.feito && <span className="ml-1 text-[10px] font-bold text-red-500">obrigatório</span>}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
       <div className="mb-2 flex items-center"><h2 className="mr-auto text-sm font-bold text-gray-700">Portas</h2>
         {s.status === "em_andamento" && <button onClick={novaPorta} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Adicionar porta</button>}
@@ -240,6 +216,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
       <label className="mt-4 block text-xs font-semibold text-gray-500">Observações gerais</label>
       <textarea defaultValue={s.observacoes ?? ""} onBlur={e => salvarObs(e.target.value)} rows={3} className="w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
 
+      {erroFinal && <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-xs font-medium text-amber-800">{erroFinal}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button onClick={pdf} disabled={gerando || itens.length === 0} className="flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-bold text-gray-700 disabled:opacity-40">
           {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Gerar PDF

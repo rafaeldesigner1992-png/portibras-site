@@ -40,7 +40,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
     doc.setFillColor(...VERDE); doc.rect(0, 0, W, 18, "F");
     if (lg) { try { doc.addImage(lg, "PNG", M, 3, 30, 12, undefined, "FAST"); } catch { /* sem logo */ } }
     doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
-    doc.text("DTE · Documento Técnico de Execução", W - M, 11, { align: "right" });
+    doc.text(servico.tipo === "vistoria" ? "DTS · Vistoria Técnica" : "DTE · Documento Técnico de Execução", W - M, 11, { align: "right" });
     doc.setTextColor(0);
   };
   const rodape = () => {
@@ -89,6 +89,14 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
   };
   tabMat("Materiais aplicados", resumo.materiais, VERDE);
   tabMat("Materiais condenados", resumo.condenados, [180, 60, 40]);
+
+  if ((servico.checklist ?? []).length) {
+    autoTable(doc, {
+      startY: y, head: [["Checklist", ""]], headStyles: { fillColor: [90, 90, 90] }, styles: { fontSize: 8.5, cellPadding: 1.2 },
+      body: servico.checklist.map(c => [c.texto, c.feito ? "Feito" : "Não marcado"]), columnStyles: { 1: { cellWidth: 28, halign: "center" } },
+    });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+  }
 
   // Uma seção por porta
   for (let n = 0; n < itens.length; n++) {

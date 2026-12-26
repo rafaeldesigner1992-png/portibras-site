@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PainelRouteImport } from './routes/painel'
 import { Route as DiagnosticoRouteImport } from './routes/diagnostico'
+import { Route as CampoRouteImport } from './routes/campo'
 import { Route as AcessoRouteImport } from './routes/acesso'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
@@ -42,7 +43,6 @@ import { Route as PainelCrmRouteImport } from './routes/painel/crm'
 import { Route as PainelContratosRouteImport } from './routes/painel/contratos'
 import { Route as PainelConfiguracoesRouteImport } from './routes/painel/configuracoes'
 import { Route as PainelClientesRouteImport } from './routes/painel/clientes'
-import { Route as PainelCampoRouteImport } from './routes/painel/campo'
 import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
 const PortalRoute = PortalRouteImport.update({
@@ -58,6 +58,11 @@ const PainelRoute = PainelRouteImport.update({
 const DiagnosticoRoute = DiagnosticoRouteImport.update({
   id: '/diagnostico',
   path: '/diagnostico',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CampoRoute = CampoRouteImport.update({
+  id: '/campo',
+  path: '/campo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AcessoRoute = AcessoRouteImport.update({
@@ -210,11 +215,6 @@ const PainelClientesRoute = PainelClientesRouteImport.update({
   path: '/clientes',
   getParentRoute: () => PainelRoute,
 } as any)
-const PainelCampoRoute = PainelCampoRouteImport.update({
-  id: '/campo',
-  path: '/campo',
-  getParentRoute: () => PainelRoute,
-} as any)
 const PainelAuthContaAzulRoute = PainelAuthContaAzulRouteImport.update({
   id: '/auth/conta-azul',
   path: '/auth/conta-azul',
@@ -224,10 +224,10 @@ const PainelAuthContaAzulRoute = PainelAuthContaAzulRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
-  '/painel/campo': typeof PainelCampoRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
   '/painel/contratos': typeof PainelContratosRoute
@@ -261,8 +261,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
-  '/painel/campo': typeof PainelCampoRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
   '/painel/contratos': typeof PainelContratosRoute
@@ -297,10 +297,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acesso': typeof AcessoRoute
+  '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
-  '/painel/campo': typeof PainelCampoRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
   '/painel/contratos': typeof PainelContratosRoute
@@ -336,10 +336,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acesso'
+    | '/campo'
     | '/diagnostico'
     | '/painel'
     | '/portal'
-    | '/painel/campo'
     | '/painel/clientes'
     | '/painel/configuracoes'
     | '/painel/contratos'
@@ -373,8 +373,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/acesso'
+    | '/campo'
     | '/diagnostico'
-    | '/painel/campo'
     | '/painel/clientes'
     | '/painel/configuracoes'
     | '/painel/contratos'
@@ -408,10 +408,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/acesso'
+    | '/campo'
     | '/diagnostico'
     | '/painel'
     | '/portal'
-    | '/painel/campo'
     | '/painel/clientes'
     | '/painel/configuracoes'
     | '/painel/contratos'
@@ -446,6 +446,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcessoRoute: typeof AcessoRoute
+  CampoRoute: typeof CampoRoute
   DiagnosticoRoute: typeof DiagnosticoRoute
   PainelRoute: typeof PainelRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
@@ -472,6 +473,13 @@ declare module '@tanstack/react-router' {
       path: '/diagnostico'
       fullPath: '/diagnostico'
       preLoaderRoute: typeof DiagnosticoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/campo': {
+      id: '/campo'
+      path: '/campo'
+      fullPath: '/campo'
+      preLoaderRoute: typeof CampoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/acesso': {
@@ -684,13 +692,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelClientesRouteImport
       parentRoute: typeof PainelRoute
     }
-    '/painel/campo': {
-      id: '/painel/campo'
-      path: '/campo'
-      fullPath: '/painel/campo'
-      preLoaderRoute: typeof PainelCampoRouteImport
-      parentRoute: typeof PainelRoute
-    }
     '/painel/auth/conta-azul': {
       id: '/painel/auth/conta-azul'
       path: '/auth/conta-azul'
@@ -702,7 +703,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface PainelRouteChildren {
-  PainelCampoRoute: typeof PainelCampoRoute
   PainelClientesRoute: typeof PainelClientesRoute
   PainelConfiguracoesRoute: typeof PainelConfiguracoesRoute
   PainelContratosRoute: typeof PainelContratosRoute
@@ -724,7 +724,6 @@ interface PainelRouteChildren {
 }
 
 const PainelRouteChildren: PainelRouteChildren = {
-  PainelCampoRoute: PainelCampoRoute,
   PainelClientesRoute: PainelClientesRoute,
   PainelConfiguracoesRoute: PainelConfiguracoesRoute,
   PainelContratosRoute: PainelContratosRoute,
@@ -782,6 +781,7 @@ const PortalRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcessoRoute: AcessoRoute,
+  CampoRoute: CampoRoute,
   DiagnosticoRoute: DiagnosticoRoute,
   PainelRoute: PainelRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
