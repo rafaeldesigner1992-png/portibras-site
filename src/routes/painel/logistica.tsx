@@ -477,6 +477,9 @@ interface PedidoLogistico {
   prazo_entrega?: string | null;
   prazo_origem?: string | null;
   data_sinal?: string | null;
+  contrato_ref?: string | null;
+  contrato_visita?: number | null;
+  atendimento_id?: string | null;
 }
 
 interface ItemAquisicao {
@@ -567,6 +570,7 @@ interface Atendimento {
   cliente_email_cc: string | null;
   crm_lead_id: string | null;
   contrato_ref?: string | null;
+  contrato_visita?: number | null;
 }
 
 interface Material {
@@ -650,13 +654,14 @@ const STATUS_MAT_COR: Record<string, string> = {
 const RESPONSAVEIS_OPCOES = ["Rafael Nunes", "Matheus Alves", "Dinho", "Marco", "Ajudante"];
 
 const EMPTY_ATEND = {
-  titulo: "", classificacao: "Serviço" as const, status: "Programado" as const,
+  titulo: "", classificacao: "Serviço" as Atendimento["classificacao"], status: "Programado" as Atendimento["status"],
   data_agendada: "", hora_inicio: "", hora_fim: "",
   responsaveis: [] as string[], endereco: "", atividade: "", descricao: "",
   agendado_com_cliente: false, em_sistema: false,
   cliente_email: "", cliente_nome: "", cliente_email_cc: "",
   cliente_id: "" as string,
   contrato_ref: "" as string,
+  contrato_visita: null as 1 | 2 | null,
 };
 
 const EMPTY_MAT = {
@@ -1023,6 +1028,21 @@ function LogisticaPage() {
   // ── Atendimentos ──────────────────────────────────────────────────────────
   const [atendimentos, setAtendimentos] = useState<Atendimento[]>([]);
   const [voltarContratos, setVoltarContratos] = useState(false);
+  const [contratosVinc, setContratosVinc] = useState<{ ref: string; cliente: string; titulo: string; clienteId: string | null }[]>([]);
+  useEffect(() => {
+    if (!modalAtend || contratosVinc.length > 0) return;
+    (async () => {
+      const [ca, ct] = await Promise.all([
+        supabase.from("ca_contratos").select("id, nome, cliente_nome, status").limit(1000),
+        supabase.from("contratos").select("id, numero, cliente_id, status, clientes ( nome )").limit(1000),
+      ]);
+      const lista: { ref: string; cliente: string; titulo: string; clienteId: string | null }[] = [];
+      (ca.data ?? []).forEach((c: any) => lista.push({ ref: `ca:${c.id}`, cliente: c.cliente_nome || "Cliente", titulo: c.nome || "Contrato", clienteId: null }));
+      (ct.data ?? []).forEach((c: any) => lista.push({ ref: `ct:${c.id}`, cliente: c.clientes?.nome || "Cliente", titulo: `Contrato ${c.numero}`, clienteId: c.cliente_id ?? null }));
+      setContratosVinc(lista);
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalAtend]);
   const [carregandoAtend, setCarregandoAtend] = useState(false);
   const [modalAtend, setModalAtend] = useState(false);
   const [selAtend, setSelAtend] = useState<Atendimento | null>(null);
@@ -2157,6 +2177,7 @@ function LogisticaPage() {
         cliente_email_cc: (atend as any).cliente_email_cc || "",
         cliente_id: atend.cliente_id || "",
         contrato_ref: atend.contrato_ref || "",
+        contrato_visita: (atend.contrato_visita as 1 | 2 | null) ?? null,
       });
     } else {
       setSelAtend(null);
@@ -2185,7 +2206,7 @@ function LogisticaPage() {
       cliente_email: formAtend.cliente_email?.trim() || null,
       cliente_email_cc: formAtend.cliente_email_cc?.trim() || null,
       cliente_id: formAtend.cliente_id || null,
-      ...(formAtend.contrato_ref ? { contrato_ref: formAtend.contrato_ref } : {}),
+      ...(formAtend.contrato_ref ? { contrato_ref: formAtend.contrato_ref, contrato_visita: formAtend.contrato_visita } : {}),
     };
 
     // Detecta reagendamento: se edição e data mudou
@@ -2195,8 +2216,27 @@ function LogisticaPage() {
       !!formAtend.data_agendada &&
       selAtend.data_agendada !== formAtend.data_agendada;
 
+    let atendId: string | null = selAtend?.id ?? null;
     if (selAtend) await supabase.from("atendimentos").update(payload).eq("id", selAtend.id);
-    else await supabase.from("atendimentos").insert(payload);
+    else {
+      const { data: novo } = await supabase.from("atendimentos").insert(payload).select("id").single();
+      atendId = (novo as { id: string } | null)?.id ?? null;
+    }
+
+    // Contrato: todo agendamento vira (ou atualiza) um card azul no pipeline de pedidos
+    if (formAtend.contrato_ref && atendId) {
+      const etapaPed: EtapaLogistica = formAtend.status === "Concluído" ? "concluido" : formAtend.status === "Cancelado" ? "cancelado" : formAtend.status === "Em andamento" ? "em_execucao" : "tratamento";
+      const dadosPed = { etapa: etapaPed, prazo_entrega: formAtend.data_agendada || null, prazo_origem: formAtend.data_agendada ? "manual" : null, responsavel: formAtend.responsaveis[0] ?? null, cliente_endereco: formAtend.endereco || null };
+      const { data: ped } = await supabase.from("logistica_pedidos").select("id").eq("atendimento_id", atendId).maybeSingle();
+      if (ped) await supabase.from("logistica_pedidos").update(dadosPed).eq("id", (ped as { id: string }).id);
+      else await supabase.from("logistica_pedidos").insert({
+        ...dadosPed, atendimento_id: atendId, contrato_ref: formAtend.contrato_ref, contrato_visita: formAtend.contrato_visita,
+        cliente_nome: formAtend.cliente_nome || formAtend.titulo, cliente_empresa: formAtend.cliente_nome || null, cliente_email: formAtend.cliente_email || null,
+        tipo_servico: "manutencao", tipo_cobranca: "sem_cobranca", is_ticket: false, observacoes: formAtend.descricao || null,
+      });
+      // agendar substitui a data "já realizado" daquele atendimento do contrato
+      if (formAtend.contrato_visita) await supabase.from("logistica_contratos").update({ [`visita${formAtend.contrato_visita}_data`]: null }).eq("ref", formAtend.contrato_ref);
+    }
 
     // Envia email ao cliente se agendamento confirmado com ele e há data + email
     const emailCliente = formAtend.cliente_email?.trim();
@@ -3008,7 +3048,7 @@ function LogisticaPage() {
                       )}
                       {cards.map(p => {
                         const cliente = p.cliente_empresa || p.cliente_nome || "—";
-                        const tipo = p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
+                        const tipo = p.contrato_ref ? "Contrato" : p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
                         const prox = PROX[p.etapa];
                         const dias = Math.floor((Date.now() - new Date(p.criado_em).getTime()) / 86_400_000);
                         const cob = COB_STYLE[p.tipo_cobranca];
@@ -3175,13 +3215,14 @@ function LogisticaPage() {
                         return (
                           <div
                             key={p.id}
-                            className={cn("group rounded-xl border bg-white p-3 shadow-sm hover:shadow-md transition-all cursor-pointer",
-                              sinalK?.nivel === "vermelho" ? "border-red-300 ring-1 ring-red-200" : sinalK ? "border-orange-300 ring-1 ring-orange-200" : "border-gray-200 hover:border-[#1a6b2f]/30")}
+                            className={cn("group rounded-xl border p-3 shadow-sm hover:shadow-md transition-all cursor-pointer",
+                              p.contrato_ref ? "border-blue-400 bg-blue-100 ring-1 ring-blue-300" : "bg-white",
+                              p.contrato_ref ? "" : sinalK?.nivel === "vermelho" ? "border-red-300 ring-1 ring-red-200" : sinalK ? "border-orange-300 ring-1 ring-orange-200" : "border-gray-200 hover:border-[#1a6b2f]/30")}
                             onClick={() => abrirPedido(p)}
                           >
                             {/* Tipo + sinal de conversa + dias */}
                             <div className="flex items-center justify-between gap-1 mb-1.5">
-                              <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[9px] font-semibold text-gray-500">{tipo}</span>
+                              <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-semibold", p.contrato_ref ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-500")}>{p.contrato_ref ? `CONTRATO${p.contrato_visita ? ` · ${p.contrato_visita}º` : ""}` : tipo}</span>
                               <SinalConversa sinal={sinalK} className="ml-auto" />
                               <span className="flex items-center gap-[3px]" title="Informações · Aquisição · Tarefas">
                                 {[[infoOk, "Informações"], [aquisOk, "Aquisição"], [tarefOk, "Tarefas"]].map(([ok, nm]) => (
@@ -3306,7 +3347,7 @@ function LogisticaPage() {
                     });
                     return todos.map((p, i) => {
                       const cliente = p.cliente_empresa || p.cliente_nome || "—";
-                      const tipo = p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
+                      const tipo = p.contrato_ref ? "Contrato" : p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
                       const dias = Math.floor((Date.now() - new Date(p.criado_em).getTime()) / 86_400_000);
                       const prog = progressoCards[p.id];
                       const infoOk  = prog?.info      ?? false;
@@ -3372,7 +3413,7 @@ function LogisticaPage() {
                         </div>
                         {grupo.map((p, i) => {
                           const cliente = p.cliente_empresa || p.cliente_nome || "—";
-                          const tipo = p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
+                          const tipo = p.contrato_ref ? "Contrato" : p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
                           const dias = Math.floor((Date.now() - new Date(p.criado_em).getTime()) / 86_400_000);
                           const prog = progressoCards[p.id];
                           const infoOk  = prog?.info      ?? false;
@@ -3479,7 +3520,7 @@ function LogisticaPage() {
                         <div className="py-12 text-center text-sm text-gray-300">Nenhum pedido nesta etapa</div>
                       ) : grupo.map((p, i) => {
                         const cliente = p.cliente_empresa || p.cliente_nome || "—";
-                        const tipo = p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
+                        const tipo = p.contrato_ref ? "Contrato" : p.tipo_servico === "manutencao" ? "Manut." : "Orç.";
                         const dias = Math.floor((Date.now() - new Date(p.criado_em).getTime()) / 86_400_000);
                         const prog = progressoCards[p.id];
                         const tTotal = prog?.tarefasTotal ?? 0;
@@ -6141,6 +6182,14 @@ function LogisticaPage() {
                         classificacao: "Vistoria" as const,
                         descricao: a.data_agendada ? `Agendada: ${new Date(a.data_agendada + "T00:00:00").toLocaleDateString("pt-BR")}` : "Aguardando agendamento",
                       })),
+                      ...contratosVinc.map(c => ({
+                        label: "Contrato", tipo: "contrato", id: c.ref,
+                        cliente: c.cliente,
+                        cliente_email: null,
+                        endereco: null,
+                        classificacao: "Serviço" as const,
+                        descricao: c.titulo,
+                      })),
                       ...ticketsAbertos.map(t => ({
                         label: "Ticket", tipo: "ticket", id: t.id,
                         cliente: t.cliente_empresa || t.cliente_nome || "—",
@@ -6153,7 +6202,7 @@ function LogisticaPage() {
                     const filtrados = q.length >= 2 ? fontes.filter(f => f.cliente.toLowerCase().includes(q) || (f.descricao ?? "").toLowerCase().includes(q) || f.label.toLowerCase().includes(q)) : fontes.filter(f => f.tipo === "vistoria");
                     return (
                       <div>
-                        <label className="label-field">Vincular a pedido / vistoria / ticket</label>
+                        <label className="label-field">Vincular a pedido / vistoria / ticket / contrato</label>
                         <div className="relative">
                           <input className="input-field pr-8" value={buscaVinculo}
                             onChange={e => setBuscaVinculo(e.target.value)}
@@ -6197,6 +6246,23 @@ function LogisticaPage() {
                                     cliente_email: f.cliente_email || emailResolvido,
                                   }));
                                   setBuscaVinculo("");
+                                  // Contrato: liga o atendimento ao contrato (entra no pipeline como card azul)
+                                  if (item.tipo === "contrato") {
+                                    const cv = contratosVinc.find(c => c.ref === item.id);
+                                    const jaTem = atendimentos.filter(a => a.contrato_ref === item.id && a.status !== "Cancelado").length;
+                                    const visita: 1 | 2 = jaTem >= 1 ? 2 : 1;
+                                    const { data: op } = await supabase.from("logistica_contratos").select("endereco, contato_email, responsavel_padrao").eq("ref", item.id).maybeSingle();
+                                    setFormAtend(f => ({
+                                      ...f,
+                                      contrato_ref: item.id, contrato_visita: visita, classificacao: "Serviço",
+                                      titulo: `Manutenção ${visita}º atendimento — ${item.cliente}`,
+                                      atividade: f.atividade || "Manutenção preventiva",
+                                      cliente_id: f.cliente_id || cv?.clienteId || "",
+                                      endereco: (op as any)?.endereco || f.endereco,
+                                      cliente_email: (op as any)?.contato_email || f.cliente_email,
+                                      responsaveis: f.responsaveis.length ? f.responsaveis : ((op as any)?.responsavel_padrao ? [(op as any).responsavel_padrao] : []),
+                                    }));
+                                  }
                                   // Buscar tarefas do pedido vinculado
                                   if (item.tipo === "servico") {
                                     setPedidoVinculadoId(item.id);
@@ -6213,6 +6279,7 @@ function LogisticaPage() {
                                 <span className={cn("mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold",
                                   item.tipo === "ticket" ? "bg-red-100 text-red-700" :
                                   item.tipo === "vistoria" ? "bg-orange-100 text-orange-700" :
+                                  item.tipo === "contrato" ? "bg-blue-100 text-blue-700" :
                                   "bg-emerald-100 text-emerald-700"
                                 )}>{item.label}</span>
                                 <div className="min-w-0">
@@ -6459,10 +6526,11 @@ function LogisticaPage() {
       {aba === "contratos" && (
         <ContratosLogistica
           atendimentos={atendimentos}
+          onAtualizar={() => { void carregarAtendimentos(); }}
           onAgendar={(p) => {
             setBuscaVinculo(""); setAppSheetStatus(null); setPedidoVinculadoId(null); setTarefasPedidoVinculado([]); setTarefasSelecionadas([]);
             setSelAtend(null);
-            setFormAtend({ ...EMPTY_ATEND, titulo: p.titulo, classificacao: "Serviço", cliente_nome: p.cliente_nome, cliente_email: p.cliente_email, endereco: p.endereco, cliente_id: p.cliente_id, responsaveis: p.responsaveis, atividade: p.atividade, descricao: p.descricao, contrato_ref: p.contrato_ref });
+            setFormAtend({ ...EMPTY_ATEND, titulo: p.titulo, classificacao: "Serviço", cliente_nome: p.cliente_nome, cliente_email: p.cliente_email, endereco: p.endereco, cliente_id: p.cliente_id, contrato_visita: p.contrato_visita, responsaveis: p.responsaveis, atividade: p.atividade, descricao: p.descricao, contrato_ref: p.contrato_ref });
             setVoltarContratos(true); setAba("atendimentos"); setModalAtend(true);
           }}
           onAbrirAtendimento={(id) => { const a = atendimentos.find(x => x.id === id); if (a) { setVoltarContratos(true); setAba("atendimentos"); abrirModalAtend(a); } }}

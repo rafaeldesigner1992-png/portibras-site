@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 // Aba "Contratos" da Logística: todos os contratos (Conta Azul + manuais) ficam em atividade; daqui se agenda e se ajusta o operacional.
-export interface AtendResumo { id: string; titulo: string; status: string; data_agendada: string | null; hora_inicio: string | null; responsaveis: string[] | null; contrato_ref?: string | null }
+export interface AtendResumo { id: string; titulo: string; status: string; data_agendada: string | null; hora_inicio: string | null; responsaveis: string[] | null; contrato_ref?: string | null; contrato_visita?: number | null; criado_em?: string }
 export interface PrefillAgendamento {
-  contrato_ref: string; titulo: string; cliente_nome: string; cliente_email: string; cliente_id: string; endereco: string; responsaveis: string[]; descricao: string; atividade: string;
+  contrato_ref: string; contrato_visita: 1 | 2; titulo: string; cliente_nome: string; cliente_email: string; cliente_id: string; endereco: string; responsaveis: string[]; descricao: string; atividade: string;
 }
 
 interface CadCliente { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; email: string | null; telefone: string | null; sindico: string | null }
@@ -16,7 +16,7 @@ const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 const enderecoCad = (c?: CadCliente) => c ? [c.endereco, c.bairro, c.cidade].filter(Boolean).join(", ") : "";
 
 interface ContratoLog { clienteId?: string | null; ref: string; origem: "ca" | "ct"; titulo: string; cliente: string; valor: number | null; periodicidade: string | null; statusFin: string; vencimento: string | null; inicio: string | null }
-interface Operacional { ref: string; em_atividade: boolean; endereco: string | null; contato_nome: string | null; contato_tel: string | null; contato_email: string | null; frequencia_meses: number; portas: number | null; responsavel_padrao: string | null; observacoes: string | null }
+interface Operacional { ref: string; em_atividade: boolean; endereco: string | null; contato_nome: string | null; contato_tel: string | null; contato_email: string | null; frequencia_meses: number; portas: number | null; responsavel_padrao: string | null; observacoes: string | null; visita1_data?: string | null; visita2_data?: string | null; ciclo_inicio?: string | null }
 
 const brl = (v: number | null) => (v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const dBR = (iso: string | null) => { if (!iso) return "—"; const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
@@ -28,8 +28,8 @@ const campo = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-
 
 type Situ = { nivel: number; rot: string; cor: string; detalhe: string };
 
-export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento }: {
-  atendimentos: AtendResumo[]; onAgendar: (p: PrefillAgendamento) => void; onAbrirAtendimento: (id: string) => void;
+export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento, onAtualizar }: {
+  atendimentos: AtendResumo[]; onAtualizar: () => void; onAgendar: (p: PrefillAgendamento) => void; onAbrirAtendimento: (id: string) => void;
 }) {
   const [contratos, setContratos] = useState<ContratoLog[]>([]);
   const [ops, setOps] = useState<Record<string, Operacional>>({});
@@ -75,8 +75,9 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
     const passada = prog.find(a => (a.data_agendada ?? "") < hoje);
     if (passada) return { nivel: 0, rot: "Visita em aberto", cor: "bg-red-100 text-red-600", detalhe: `marcada para ${dBR(passada.data_agendada)} e não concluída` };
     const freq = ops[c.ref]?.frequencia_meses ?? 6;
-    const feitas = mine.filter(a => a.status === "Concluído" && a.data_agendada).sort((a, b) => (b.data_agendada ?? "").localeCompare(a.data_agendada ?? ""));
-    const base = feitas[0]?.data_agendada ?? (c.inicio ? c.inicio.slice(0, 10) : null);
+    const o = ops[c.ref];
+    const feitas = [...mine.filter(a => a.status === "Concluído" && a.data_agendada).map(a => a.data_agendada as string), o?.visita1_data, o?.visita2_data].filter((x): x is string => !!x).sort().reverse();
+    const base = feitas[0] ?? (c.inicio ? c.inicio.slice(0, 10) : null);
     if (!base) return { nivel: 1, rot: "Sem visita registrada", cor: "bg-amber-100 text-amber-700", detalhe: "agende a primeira visita" };
     const prox = somaMeses(base, freq);
     const d = diasEntre(hoje, prox);
@@ -111,10 +112,37 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
     const n = norm(c.cliente);
     return cadastro.find(k => norm(k.nome) === n) ?? cadastro.find(k => { const m = norm(k.nome); return m.length > 4 && (m.includes(n) || n.includes(m)); });
   }
-  function agendar(c: ContratoLog) {
+  type Slot = { n: 1 | 2; at?: AtendResumo; manual?: string | null };
+  function slotsDe(c: ContratoLog): Slot[] {
+    const o = ops[c.ref]; const ini = o?.ciclo_inicio ?? "";
+    const mine = (porContrato[c.ref] ?? []).filter(a => (a.criado_em ?? "").slice(0, 10) >= ini);
+    return ([1, 2] as const).map(n => ({ n, at: mine.filter(a => a.contrato_visita === n).sort((a, b) => (b.criado_em ?? "").localeCompare(a.criado_em ?? ""))[0], manual: n === 1 ? o?.visita1_data : o?.visita2_data }));
+  }
+  const slotCheio = (x: Slot) => !!x.at || !!x.manual;
+  async function salvarOp(ref: string, patch: Record<string, unknown>) {
+    const atual = ops[ref];
+    await supabase.from("logistica_contratos").upsert({ em_atividade: atual?.em_atividade ?? true, ...patch, ref, atualizado_em: new Date().toISOString() });
+  }
+  async function registrarRealizado(c: ContratoLog, x: Slot, data: string) {
+    if (x.at && (x.at.status === "Programado" || x.at.status === "Em andamento")) {
+      if (!confirm(`Já existe uma visita agendada para o atendimento ${x.n}. Registrar como realizado em ${dBR(data)} cancela esse agendamento (e o card no pipeline). Continuar?`)) return;
+      await supabase.from("atendimentos").update({ status: "Cancelado" }).eq("id", x.at.id);
+      await supabase.from("logistica_pedidos").update({ etapa: "cancelado" }).eq("atendimento_id", x.at.id);
+    }
+    await salvarOp(c.ref, { [`visita${x.n}_data`]: data || null });
+    await carregar(); onAtualizar();
+  }
+  async function novoCiclo(c: ContratoLog) {
+    if (!confirm("Iniciar um novo ciclo? O atendimento 1 e o 2 voltam a ficar livres (o histórico de visitas continua guardado).")) return;
+    await salvarOp(c.ref, { visita1_data: null, visita2_data: null, ciclo_inicio: hojeISO() });
+    await carregar();
+  }
+  function agendar(c: ContratoLog, n?: 1 | 2) {
+    const sl = slotsDe(c); const livre = sl.find(x => !slotCheio(x));
+    const visita = n ?? livre?.n ?? 2;
     const o = ops[c.ref]; const cad = cadDe(c);
     onAgendar({
-      contrato_ref: c.ref, titulo: `Manutenção — ${c.cliente}`, cliente_nome: c.cliente, cliente_email: o?.contato_email || cad?.email || "", cliente_id: cad?.id ?? "", endereco: o?.endereco || enderecoCad(cad),
+      contrato_ref: c.ref, contrato_visita: visita, titulo: `Manutenção ${visita}º atendimento — ${c.cliente}`, cliente_nome: c.cliente, cliente_email: o?.contato_email || cad?.email || "", cliente_id: cad?.id ?? "", endereco: o?.endereco || enderecoCad(cad),
       responsaveis: o?.responsavel_padrao ? [o.responsavel_padrao] : [], atividade: "Manutenção preventiva",
       descricao: [`Visita do ${c.titulo}${o?.portas ? ` · ${o.portas} portas` : ""}`, (o?.contato_nome || cad?.sindico) ? `Contato: ${[o?.contato_nome || cad?.sindico, o?.contato_tel || cad?.telefone].filter(Boolean).join(" · ")}` : "", o?.observacoes ?? ""].filter(Boolean).join("\n"),
     });
@@ -162,12 +190,33 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
                   {!parado && <p className="mt-0.5 text-[11px] text-gray-500">{s.detalhe}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {!parado && <button onClick={() => agendar(c)} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#155824]"><CalendarPlus className="h-3.5 w-3.5" />Agendar</button>}
+                  {!parado && (slotsDe(c).some(x => !slotCheio(x)) ? <button onClick={() => agendar(c)} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#155824]"><CalendarPlus className="h-3.5 w-3.5" />Agendar {slotsDe(c).find(x => !slotCheio(x))!.n}º</button> : <span className="rounded-lg bg-emerald-100 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700">Ciclo completo</span>)}
                   <button onClick={() => setEditar(c)} className="flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700"><Pencil className="h-3 w-3" />Dados</button>
                   <button onClick={() => setAberto(abre ? null : c.ref)} className="flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700"><History className="h-3 w-3" />{hist.length}{abre ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</button>
                   <button onClick={() => alternarAtividade(c)} title={parado ? "Reativar" : "Pausar"} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">{parado ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
                 </div>
               </div>
+              {abre && (
+                <div className="grid gap-2 bg-gray-50 px-4 pt-3 sm:grid-cols-2">
+                  {slotsDe(c).map(x => (
+                    <div key={x.n} className="rounded-lg border border-gray-200 bg-white p-3">
+                      <p className="text-xs font-bold text-gray-800">{x.n}º atendimento</p>
+                      {x.at ? (
+                        <p className="mt-1 text-xs text-gray-600">Agendado: <strong>{dBR(x.at.data_agendada)}</strong> · {x.at.status}</p>
+                      ) : x.manual ? (
+                        <p className="mt-1 text-xs text-emerald-700">Realizado em <strong>{dBR(x.manual)}</strong></p>
+                      ) : <p className="mt-1 text-xs text-gray-400">Livre</p>}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {!parado && <button onClick={() => agendar(c, x.n)} className="flex items-center gap-1 rounded-lg bg-[#1a6b2f] px-2.5 py-1 text-[11px] font-bold text-white"><CalendarPlus className="h-3 w-3" />{x.at ? "Reagendar" : "Agendar"}</button>}
+                        <label className="flex items-center gap-1 text-[11px] font-semibold text-gray-500">já realizado em
+                          <input type="date" defaultValue={x.manual ?? ""} key={`${c.ref}${x.n}${x.manual ?? ""}`} onChange={e => registrarRealizado(c, x, e.target.value)} className="rounded border border-gray-200 bg-white px-1.5 py-1 text-[11px] text-gray-800" />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                  {slotsDe(c).every(slotCheio) && <button onClick={() => novoCiclo(c)} className="rounded-lg border border-dashed border-gray-300 py-2 text-xs font-semibold text-gray-500 hover:bg-white sm:col-span-2">Iniciar novo ciclo (libera o 1º e o 2º atendimento)</button>}
+                </div>
+              )}
               {abre && (
                 <ul className="space-y-1 bg-gray-50 px-4 py-3">
                   {hist.length === 0 && <li className="text-xs text-gray-400">Nenhuma visita ligada a este contrato ainda.</li>}
