@@ -24,7 +24,7 @@ export interface Cargo {
 }
 
 export interface Usuario {
-  cargo_id?: string | null;
+  cargo_acesso_id?: string | null;
   cargo?: Cargo | null;
   id: string;
   email: string;

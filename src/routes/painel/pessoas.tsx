@@ -39,12 +39,12 @@ function PessoasPage() {
     ativo: true,
   });
   const [cargos, setCargos] = useState<Cargo[]>([]);
-  useEffect(() => { supabase.from("cargos").select("*").eq("ativo", true).order("nome").then(({ data }) => setCargos((data ?? []) as Cargo[])); }, []);
-  // Resolve a escolha do formulário em perfil + cargo_id (perfil_base do cargo mantém o que depende do perfil antigo)
-  const resolverCargo = (): { perfil: Perfil; cargo_id: string | null } => {
-    if (form.cargoSel === "admin") return { perfil: "admin", cargo_id: null };
+  useEffect(() => { supabase.from("cargos_acesso").select("*").eq("ativo", true).order("nome").then(({ data }) => setCargos((data ?? []) as Cargo[])); }, []);
+  // Resolve a escolha do formulário em perfil + cargo_acesso_id (perfil_base do cargo mantém o que depende do perfil antigo)
+  const resolverCargo = (): { perfil: Perfil; cargo_acesso_id: string | null } => {
+    if (form.cargoSel === "admin") return { perfil: "admin", cargo_acesso_id: null };
     const c = cargos.find(x => x.id === form.cargoSel);
-    return c ? { perfil: c.perfil_base, cargo_id: c.id } : { perfil: form.perfil, cargo_id: null };
+    return c ? { perfil: c.perfil_base, cargo_acesso_id: c.id } : { perfil: form.perfil, cargo_acesso_id: null };
   };
 
   useEffect(() => {
@@ -69,7 +69,7 @@ function PessoasPage() {
   }
 
   function abrirEditar(u: Usuario) {
-    setForm({ nome: u.nome, email: u.email, senha: "", perfil: u.perfil, cargoSel: u.perfil === "admin" ? "admin" : (u.cargo_id ?? ""), ativo: u.ativo });
+    setForm({ nome: u.nome, email: u.email, senha: "", perfil: u.perfil, cargoSel: u.perfil === "admin" ? "admin" : (u.cargo_acesso_id ?? ""), ativo: u.ativo });
     setSelecionado(u);
     setErro(null);
     setModal("editar");
@@ -246,7 +246,7 @@ function PessoasPage() {
                   <td className="px-6 py-4 text-sm text-gray-500">{u.email}</td>
                   <td className="px-6 py-4">
                     <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", PERFIS[u.perfil]?.cor)}>
-                      {u.perfil === "admin" ? PERFIS.admin.label : (cargos.find(c => c.id === u.cargo_id)?.nome ?? PERFIS[u.perfil]?.label)}
+                      {u.perfil === "admin" ? PERFIS.admin.label : (cargos.find(c => c.id === u.cargo_acesso_id)?.nome ?? PERFIS[u.perfil]?.label)}
                     </span>
                   </td>
                   <td className="px-6 py-4">

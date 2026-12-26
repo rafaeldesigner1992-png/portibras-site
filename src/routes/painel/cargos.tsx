@@ -24,8 +24,8 @@ function CargosPage() {
 
   const carregar = useCallback(async () => {
     const [c, u] = await Promise.all([
-      supabase.from("cargos").select("*").order("nome"),
-      supabase.from("usuarios").select("id, nome, email, perfil, ativo, cargo_id").order("nome"),
+      supabase.from("cargos_acesso").select("*").order("nome"),
+      supabase.from("usuarios").select("id, nome, email, perfil, ativo, cargo_acesso_id").order("nome"),
     ]);
     if (c.error) setSemTabela(true); else { setSemTabela(false); setCargos((c.data ?? []) as Cargo[]); }
     setPessoas((u.data ?? []) as Usuario[]);
@@ -43,16 +43,16 @@ function CargosPage() {
     if (!ed.nome.trim()) { setMsg("Dê um nome ao cargo."); return; }
     setSalvando(true);
     const reg = { nome: ed.nome.trim(), descricao: ed.descricao.trim() || null, perfil_base: ed.perfil_base, modulos: ed.modulos, visao: ed.visao, ativo: ed.ativo, atualizado_em: new Date().toISOString() };
-    const { error } = ed.id ? await supabase.from("cargos").update(reg).eq("id", ed.id) : await supabase.from("cargos").insert(reg);
+    const { error } = ed.id ? await supabase.from("cargos_acesso").update(reg).eq("id", ed.id) : await supabase.from("cargos_acesso").insert(reg);
     setSalvando(false);
     if (error) { setMsg(error.code === "23505" ? "Já existe um cargo com esse nome." : "Não consegui salvar: " + error.message); return; }
     setEd(null); void carregar();
   }
   async function excluir(c: Cargo) {
-    const n = pessoas.filter(p => p.cargo_id === c.id).length;
+    const n = pessoas.filter(p => p.cargo_acesso_id === c.id).length;
     if (n > 0) { setMsg(`"${c.nome}" tem ${n} pessoa(s). Mude o cargo delas antes de excluir (ou desative o cargo).`); return; }
     if (!window.confirm(`Excluir o cargo "${c.nome}"? Não dá para desfazer.`)) return;
-    const { error } = await supabase.from("cargos").delete().eq("id", c.id);
+    const { error } = await supabase.from("cargos_acesso").delete().eq("id", c.id);
     if (error) setMsg("Não consegui excluir: " + error.message); else void carregar();
   }
 
@@ -74,7 +74,7 @@ function CargosPage() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         {cargos.map(c => {
-          const gente = pessoas.filter(p => p.cargo_id === c.id);
+          const gente = pessoas.filter(p => p.cargo_acesso_id === c.id);
           return (
             <div key={c.id} className={cn("rounded-2xl border bg-white p-4", c.ativo ? "border-gray-200" : "border-dashed border-gray-300 opacity-60")}>
               <div className="flex items-start gap-2">

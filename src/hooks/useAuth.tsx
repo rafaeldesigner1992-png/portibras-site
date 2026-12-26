@@ -75,8 +75,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data) {
         // Cargo: define quais módulos a pessoa vê. Sem cargo (ou tabela ainda não criada), vale o perfil antigo.
         let cargo: Cargo | null = null;
-        if ((data as Usuario).cargo_id) {
-          const { data: c } = await supabase.from("cargos").select("*").eq("id", (data as Usuario).cargo_id as string).maybeSingle();
+        if ((data as Usuario).cargo_acesso_id) {
+          const { data: c } = await supabase.from("cargos_acesso").select("*").eq("id", (data as Usuario).cargo_acesso_id as string).maybeSingle();
           cargo = (c as Cargo | null) ?? null;
         }
         const completo = { ...(data as Usuario), cargo } as Usuario;
