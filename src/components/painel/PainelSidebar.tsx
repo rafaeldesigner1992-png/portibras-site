@@ -35,13 +35,14 @@ import {
   Trophy, Award, ShieldCheck,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTema, ACENTOS } from "@/lib/tema";
 import { salvarPreferencias } from "@/lib/preferencias";
-import { agruparPorSetor } from "@/lib/menuSetores";
+import { agruparPorSetor, type Setor } from "@/lib/menuSetores";
 import { VISAO_DO_PERFIL } from "@/lib/visoes";
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
@@ -277,17 +278,45 @@ export function PainelSidebar() {
   const visaoDaPessoa = usuario?.cargo?.ativo ? usuario.cargo.visao : usuario ? VISAO_DO_PERFIL[usuario.perfil] : null;
   const grupos = agruparPorSetor(itensVisiveis, visaoDaPessoa);
 
-  const ItemMenu = ({ item }: { item: typeof MENU[number] }) => {
-    const Icon = item.icon;
-    const ativo = pathname === item.href || (item.href !== "/painel" && pathname.startsWith(item.href));
+  // Setores: cada um é um botão; ao clicar abre um painel flutuante ao lado com o que há dentro
+  const ICONE_SETOR: Record<Setor, typeof LayoutDashboard> = { inicio: LayoutDashboard, comercial: Users, operacoes: Package, financeiro: DollarSign, marketing: Megaphone, gestao: UserCog };
+  const [flutuante, setFlutuante] = useState<{ id: Setor; top: number; left: number } | null>(null);
+  useEffect(() => { setFlutuante(null); }, [pathname]);
+  useEffect(() => {
+    if (!flutuante) return;
+    const fechar = () => setFlutuante(null);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setFlutuante(null); };
+    window.addEventListener("resize", fechar);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("resize", fechar); window.removeEventListener("keydown", esc); };
+  }, [flutuante]);
+  const ehAtivo = (href: string) => pathname === href || (href !== "/painel" && pathname.startsWith(href));
+  const grupoAberto = flutuante ? grupos.find(g => g.id === flutuante.id) : undefined;
+
+  const BotaoSetor = ({ g }: { g: (typeof grupos)[number] }) => {
+    const Icon = ICONE_SETOR[g.id];
+    const dentro = g.itens.some(i => ehAtivo(i.href));
+    const aberta = flutuante?.id === g.id;
+    const classe = cn("sb-item w-full", recolhido && "mx-auto h-10 w-10 justify-center !px-0 !py-0", (dentro || aberta) && "sb-item-on");
+    const conteudo = (<>
+      <Icon className="h-[18px] w-[18px] flex-shrink-0" />
+      {!recolhido && <span className="flex-1 truncate text-left">{g.label}</span>}
+      {!recolhido && g.itens.length > 1 && <ChevronRight className={cn("h-4 w-4 flex-shrink-0 opacity-50 transition-transform", aberta && "rotate-180")} />}
+    </>);
+    // Setor com um item só: vai direto, sem painel
+    if (g.itens.length === 1) {
+      return <Link to={g.itens[0].href} title={recolhido ? g.label : undefined} className={classe}>{conteudo}</Link>;
+    }
     return (
-      <li>
-        <Link to={item.href} title={recolhido ? item.label : undefined}
-          className={cn("sb-item", recolhido && "mx-auto h-10 w-10 justify-center !px-0 !py-0", ativo && "sb-item-on")}>
-          <Icon className="h-[18px] w-[18px] flex-shrink-0" />
-          {!recolhido && <span className="flex-1 truncate">{item.label}</span>}
-        </Link>
-      </li>
+      <button type="button" title={recolhido ? g.label : undefined} aria-expanded={aberta} aria-haspopup="menu" className={classe}
+        onClick={e => {
+          if (aberta) return setFlutuante(null);
+          const r = e.currentTarget.getBoundingClientRect();
+          const alturaPainel = g.itens.length * 44 + 64;
+          setFlutuante({ id: g.id, top: Math.max(12, Math.min(r.top, window.innerHeight - alturaPainel - 12)), left: r.right + 14 });
+        }}>
+        {conteudo}
+      </button>
     );
   };
 
@@ -310,15 +339,9 @@ export function PainelSidebar() {
         </button>
 
         <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {grupos.map((g, i) => (
-            <div key={g.id} className={i > 0 ? "mt-3" : ""}>
-              {!recolhido && <p className="sb-label mb-1 px-2">{g.label}</p>}
-              {recolhido && i > 0 && <div className="mx-auto mb-2 h-px w-8 bg-gray-200/70" />}
-              <ul className="space-y-0.5">
-                {g.itens.map(item => <ItemMenu key={item.modulo + item.href} item={item} />)}
-              </ul>
-            </div>
-          ))}
+          <ul className="space-y-1">
+            {grupos.map(g => <li key={g.id}><BotaoSetor g={g} /></li>)}
+          </ul>
         </nav>
 
         {/* Aparência e conta */}
@@ -389,6 +412,30 @@ export function PainelSidebar() {
         )}
       </aside>
       </div>
+
+      {flutuante && grupoAberto && createPortal(
+        <>
+          <div className="fixed inset-0 z-[60]" onClick={() => setFlutuante(null)} />
+          <div role="menu" aria-label={grupoAberto.label} style={{ top: flutuante.top, left: flutuante.left }}
+            className="fixed z-[61] w-64 rounded-[26px] border border-white/10 bg-neutral-900/95 p-2 text-white shadow-2xl backdrop-blur-xl">
+            <p className="px-3.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-white/40">{grupoAberto.label}</p>
+            <ul className="space-y-0.5">
+              {grupoAberto.itens.map(item => {
+                const Icon = item.icon; const on = ehAtivo(item.href);
+                return (
+                  <li key={item.modulo + item.href}>
+                    <Link to={item.href} role="menuitem" onClick={() => setFlutuante(null)}
+                      className={cn("flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition", on ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white")}>
+                      <Icon className="h-[18px] w-[18px] flex-shrink-0" />
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {on && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </>, document.body)}
 
       {/* Modal Abrir Ticket */}
       {modalAberto && (
