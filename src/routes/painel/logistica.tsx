@@ -6462,7 +6462,7 @@ function LogisticaPage() {
           onAgendar={(p) => {
             setBuscaVinculo(""); setAppSheetStatus(null); setPedidoVinculadoId(null); setTarefasPedidoVinculado([]); setTarefasSelecionadas([]);
             setSelAtend(null);
-            setFormAtend({ ...EMPTY_ATEND, titulo: p.titulo, classificacao: "Serviço", cliente_nome: p.cliente_nome, cliente_email: p.cliente_email, endereco: p.endereco, responsaveis: p.responsaveis, atividade: p.atividade, descricao: p.descricao, contrato_ref: p.contrato_ref });
+            setFormAtend({ ...EMPTY_ATEND, titulo: p.titulo, classificacao: "Serviço", cliente_nome: p.cliente_nome, cliente_email: p.cliente_email, endereco: p.endereco, cliente_id: p.cliente_id, responsaveis: p.responsaveis, atividade: p.atividade, descricao: p.descricao, contrato_ref: p.contrato_ref });
             setVoltarContratos(true); setAba("atendimentos"); setModalAtend(true);
           }}
           onAbrirAtendimento={(id) => { const a = atendimentos.find(x => x.id === id); if (a) { setVoltarContratos(true); setAba("atendimentos"); abrirModalAtend(a); } }}

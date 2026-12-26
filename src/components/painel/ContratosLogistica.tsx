@@ -8,10 +8,14 @@ const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 // Aba "Contratos" da Logística: todos os contratos (Conta Azul + manuais) ficam em atividade; daqui se agenda e se ajusta o operacional.
 export interface AtendResumo { id: string; titulo: string; status: string; data_agendada: string | null; hora_inicio: string | null; responsaveis: string[] | null; contrato_ref?: string | null }
 export interface PrefillAgendamento {
-  contrato_ref: string; titulo: string; cliente_nome: string; cliente_email: string; endereco: string; responsaveis: string[]; descricao: string; atividade: string;
+  contrato_ref: string; titulo: string; cliente_nome: string; cliente_email: string; cliente_id: string; endereco: string; responsaveis: string[]; descricao: string; atividade: string;
 }
 
-interface ContratoLog { ref: string; origem: "ca" | "ct"; titulo: string; cliente: string; valor: number | null; periodicidade: string | null; statusFin: string; vencimento: string | null; inicio: string | null }
+interface CadCliente { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; email: string | null; telefone: string | null; sindico: string | null }
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const enderecoCad = (c?: CadCliente) => c ? [c.endereco, c.bairro, c.cidade].filter(Boolean).join(", ") : "";
+
+interface ContratoLog { clienteId?: string | null; ref: string; origem: "ca" | "ct"; titulo: string; cliente: string; valor: number | null; periodicidade: string | null; statusFin: string; vencimento: string | null; inicio: string | null }
 interface Operacional { ref: string; em_atividade: boolean; endereco: string | null; contato_nome: string | null; contato_tel: string | null; contato_email: string | null; frequencia_meses: number; portas: number | null; responsavel_padrao: string | null; observacoes: string | null }
 
 const brl = (v: number | null) => (v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
@@ -35,18 +39,21 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState<string | null>(null);
   const [editar, setEditar] = useState<ContratoLog | null>(null);
+  const [cadastro, setCadastro] = useState<CadCliente[]>([]);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const [ca, ct, op] = await Promise.all([
+    const [ca, ct, op, cli] = await Promise.all([
       supabase.from("ca_contratos").select("id, nome, cliente_nome, valor, periodicidade, status, data_inicio, proximo_vencimento").order("cliente_nome").limit(1000),
-      supabase.from("contratos").select("id, numero, status, valor, data_inicio, proximo_vencimento, clientes ( nome )").limit(1000),
+      supabase.from("contratos").select("id, numero, cliente_id, status, valor, data_inicio, proximo_vencimento, clientes ( nome )").limit(1000),
       supabase.from("logistica_contratos").select("*"),
+      supabase.from("clientes").select("id, nome, endereco, bairro, cidade, email, telefone, sindico").limit(3000),
     ]);
+    setCadastro((cli.data ?? []) as CadCliente[]);
     if (op.error) setSemTabela(true); else setSemTabela(false);
     const lista: ContratoLog[] = [];
     (ca.data ?? []).forEach((c: any) => lista.push({ ref: `ca:${c.id}`, origem: "ca", titulo: c.nome || "Contrato", cliente: c.cliente_nome || "Cliente", valor: c.valor ?? null, periodicidade: c.periodicidade ?? null, statusFin: String(c.status ?? ""), vencimento: c.proximo_vencimento ?? null, inicio: c.data_inicio ?? null }));
-    (ct.data ?? []).forEach((c: any) => lista.push({ ref: `ct:${c.id}`, origem: "ct", titulo: `Contrato ${c.numero}`, cliente: c.clientes?.nome || "Cliente", valor: c.valor ?? null, periodicidade: null, statusFin: String(c.status ?? ""), vencimento: c.proximo_vencimento ?? null, inicio: c.data_inicio ?? null }));
+    (ct.data ?? []).forEach((c: any) => lista.push({ clienteId: c.cliente_id ?? null, ref: `ct:${c.id}`, origem: "ct", titulo: `Contrato ${c.numero}`, cliente: c.clientes?.nome || "Cliente", valor: c.valor ?? null, periodicidade: null, statusFin: String(c.status ?? ""), vencimento: c.proximo_vencimento ?? null, inicio: c.data_inicio ?? null }));
     setContratos(lista);
     setOps(Object.fromEntries(((op.data ?? []) as Operacional[]).map(o => [o.ref, o])));
     setCarregando(false);
@@ -99,12 +106,17 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
     await supabase.from("logistica_contratos").upsert({ ...(atual ?? { ref: c.ref }), ref: c.ref, em_atividade: novo, atualizado_em: new Date().toISOString() });
     await carregar();
   }
+  function cadDe(c: ContratoLog): CadCliente | undefined {
+    if (c.clienteId) { const x = cadastro.find(k => k.id === c.clienteId); if (x) return x; }
+    const n = norm(c.cliente);
+    return cadastro.find(k => norm(k.nome) === n) ?? cadastro.find(k => { const m = norm(k.nome); return m.length > 4 && (m.includes(n) || n.includes(m)); });
+  }
   function agendar(c: ContratoLog) {
-    const o = ops[c.ref];
+    const o = ops[c.ref]; const cad = cadDe(c);
     onAgendar({
-      contrato_ref: c.ref, titulo: `Manutenção — ${c.cliente}`, cliente_nome: c.cliente, cliente_email: o?.contato_email ?? "", endereco: o?.endereco ?? "",
+      contrato_ref: c.ref, titulo: `Manutenção — ${c.cliente}`, cliente_nome: c.cliente, cliente_email: o?.contato_email || cad?.email || "", cliente_id: cad?.id ?? "", endereco: o?.endereco || enderecoCad(cad),
       responsaveis: o?.responsavel_padrao ? [o.responsavel_padrao] : [], atividade: "Manutenção preventiva",
-      descricao: `Visita do ${c.titulo}${o?.portas ? ` · ${o.portas} portas` : ""}${o?.observacoes ? `\n${o.observacoes}` : ""}`,
+      descricao: [`Visita do ${c.titulo}${o?.portas ? ` · ${o.portas} portas` : ""}`, (o?.contato_nome || cad?.sindico) ? `Contato: ${[o?.contato_nome || cad?.sindico, o?.contato_tel || cad?.telefone].filter(Boolean).join(" · ")}` : "", o?.observacoes ?? ""].filter(Boolean).join("\n"),
     });
   }
 
@@ -143,7 +155,7 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="truncate text-sm font-bold text-gray-900">{c.cliente}</p>
                   <p className="truncate text-[11px] text-gray-500">{c.titulo}{c.valor != null ? ` · ${brl(c.valor)}${c.periodicidade ? `/${c.periodicidade}` : ""}` : ""} · a cada {o?.frequencia_meses ?? 6} meses{o?.portas ? ` · ${o.portas} portas` : ""}</p>
-                  {(o?.endereco || o?.contato_nome || o?.contato_tel) && <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-gray-400"><MapPin className="h-3 w-3 shrink-0" />{[o?.endereco, o?.contato_nome, o?.contato_tel].filter(Boolean).join(" · ")}</p>}
+                  {(() => { const cad = cadDe(c); const t = [o?.endereco || enderecoCad(cad), o?.contato_nome || cad?.sindico, o?.contato_tel || cad?.telefone].filter(Boolean).join(" · "); return t ? <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-gray-400"><MapPin className="h-3 w-3 shrink-0" />{t}</p> : null; })()}
                 </div>
                 <div className="basis-52 text-left sm:text-right">
                   <span className={cn("inline-block rounded-full px-2 py-0.5 text-[10px] font-bold", parado ? "bg-gray-100 text-gray-500" : s.cor)}>{parado ? "Pausado" : s.rot}</span>
@@ -173,14 +185,14 @@ export function ContratosLogistica({ atendimentos, onAgendar, onAbrirAtendimento
         })}
       </div>
 
-      {editar && <ModalDados contrato={editar} atual={ops[editar.ref]} onFechar={() => setEditar(null)} onSalvo={() => { setEditar(null); void carregar(); }} />}
+      {editar && <ModalDados contrato={editar} atual={ops[editar.ref]} cad={cadDe(editar)} onFechar={() => setEditar(null)} onSalvo={() => { setEditar(null); void carregar(); }} />}
     </div>
   );
 }
 
-function ModalDados({ contrato, atual, onFechar, onSalvo }: { contrato: ContratoLog; atual?: Operacional; onFechar: () => void; onSalvo: () => void }) {
+function ModalDados({ contrato, atual, cad, onFechar, onSalvo }: { contrato: ContratoLog; atual?: Operacional; cad?: CadCliente; onFechar: () => void; onSalvo: () => void }) {
   const [f, setF] = useState({
-    endereco: atual?.endereco ?? "", contato_nome: atual?.contato_nome ?? "", contato_tel: atual?.contato_tel ?? "", contato_email: atual?.contato_email ?? "",
+    endereco: atual?.endereco ?? enderecoCad(cad), contato_nome: atual?.contato_nome ?? cad?.sindico ?? "", contato_tel: atual?.contato_tel ?? cad?.telefone ?? "", contato_email: atual?.contato_email ?? cad?.email ?? "",
     frequencia_meses: String(atual?.frequencia_meses ?? 6), portas: atual?.portas != null ? String(atual.portas) : "", responsavel_padrao: atual?.responsavel_padrao ?? "", observacoes: atual?.observacoes ?? "",
   });
   const [salvando, setSalvando] = useState(false); const [erro, setErro] = useState<string | null>(null);
