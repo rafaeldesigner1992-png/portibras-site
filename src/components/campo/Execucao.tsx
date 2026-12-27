@@ -194,7 +194,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         if (!it.execucao_possivel) { if (!it.motivo_inviabilidade) av.push(`${nome}: falta o motivo da inviabilidade`); if (!(await temFoto(it.id, "inviabilidade")) && !it.foto_inviabilidade) av.push(`${nome}: falta a foto de evidência`); continue; }
         if (vistoria) {
           if (normaIncompleta(it.itens_norma)) av.push(`${nome}: falta conferir os itens obrigatórios da NBR`);
-          else if (faltamNorma(it.itens_norma).length && it.teste_funcionamento === "Conforme") av.push(`${nome}: marcada como Conforme, mas falta: ${faltamNorma(it.itens_norma).join(", ")}`);
+          else if (faltamNorma(it.itens_norma).length && it.teste_funcionamento === "Conforme") av.push(`${nome}: marcada como Conforme, mas há item não conforme: ${faltamNorma(it.itens_norma).join(", ")}`);
           if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto da porta`);
           const ex = exigenciasVistoria(it);
           if (ex.medidas === "lae" && !(it.medida_largura && it.medida_altura && it.medida_espessura)) av.push(`${nome}: porta condenada, faltam as medidas (largura, altura e espessura)`);
@@ -442,19 +442,19 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
             <div className="rounded-xl border border-gray-200 bg-white p-3">
               <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Itens obrigatórios · NBR 11.742/26</p>
               {ITENS_NORMA.map(it => (
-                <div key={it.k} className="mt-2 flex items-center gap-2">
-                  <span className="min-w-0 flex-1 text-sm text-gray-800">{it.l}</span>
-                  {([[true, "Tem"], [false, "Falta"]] as const).map(([v, r]) => (
+                <div key={it.k} className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="w-full text-sm font-medium text-gray-800 sm:w-auto sm:min-w-0 sm:flex-1">{it.l}</span>
+                  {([[true, "Conforme"], [false, "Não conforme"]] as const).map(([v, r]) => (
                     <button key={r} type="button" disabled={somenteLeitura} onClick={() => setI(x => ({ ...x, itens_norma: { ...(x.itens_norma ?? {}), [it.k]: v } }))}
-                      className={cn("h-10 w-16 rounded-full text-sm font-bold", i.itens_norma?.[it.k] === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-gray-50 text-gray-500 ring-1 ring-gray-200")}>{r}</button>
+                      className={cn("h-10 flex-1 rounded-full px-3 text-xs font-bold sm:flex-none", i.itens_norma?.[it.k] === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-gray-50 text-gray-500 ring-1 ring-gray-200")}>{r}</button>
                   ))}
                 </div>
               ))}
               {normaIncompleta(i.itens_norma)
                 ? <p className="mt-2 text-xs font-medium text-amber-700">Confira os quatro itens.</p>
                 : faltamNorma(i.itens_norma).length
-                  ? <p className="mt-2 text-xs font-semibold text-red-600">Não atende à norma. Falta: {faltamNorma(i.itens_norma).join(", ")}.</p>
-                  : <p className="mt-2 text-xs font-semibold text-[#1a6b2f]">Todos os itens obrigatórios presentes.</p>}
+                  ? <p className="mt-2 text-xs font-semibold text-red-600">Não atende à norma. Não conforme: {faltamNorma(i.itens_norma).join(", ")}.</p>
+                  : <p className="mt-2 text-xs font-semibold text-[#1a6b2f]">Todos os itens obrigatórios conformes.</p>}
             </div>
             <div><label className="text-xs font-semibold text-gray-500">Situação da porta</label>
               <div className="flex gap-1.5">{SITUACOES_VISTORIA.map(t => <button key={t} onClick={() => set("teste_funcionamento", t)} className={cn("flex-1 rounded-xl py-3 text-sm font-bold", i.teste_funcionamento === t ? (t === "Conforme" ? "bg-[#1a6b2f] text-white" : t === "Com ressalva" ? "bg-amber-500 text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div></div>

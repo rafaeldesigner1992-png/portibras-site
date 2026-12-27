@@ -127,7 +127,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
     if (mats) linhas.push(["Materiais aplicados", mats]);
     const cond = Object.entries(it.condenados ?? {}).filter(([, v]) => v > 0).map(([k, v]) => `${v}× ${nomeMaterial(k)}`).join(", ");
     if (servico.tipo === "vistoria" && !normaIncompleta(it.itens_norma)) {
-      linhas.push(["Itens obrigatórios (NBR 11.742/26)", ITENS_NORMA.map(x => `${x.l}: ${it.itens_norma?.[x.k] ? "tem" : "FALTA"}`).join("  |  ")]);
+      linhas.push(["Itens obrigatórios (NBR 11.742/26)", ITENS_NORMA.map(x => `${x.l}: ${it.itens_norma?.[x.k] ? "conforme" : "NÃO CONFORME"}`).join("  |  ")]);
     }
     if (cond) linhas.push(["Materiais condenados", cond]);
     if (it.motivo_falha) linhas.push(["Motivo da falha", it.motivo_falha]);
