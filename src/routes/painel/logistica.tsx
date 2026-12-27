@@ -2916,11 +2916,11 @@ function LogisticaPage() {
 
   return (
     <div className="p-3 sm:p-5 md:p-6">
-      <div className="mb-3"><MetasDoSetor area="logistica" /></div>
+      <div className="mb-3"><MetasDoSetor area="logistica" lateral={ehCelular ? <PainelTempoAtendimento relogio compacto /> : undefined} /></div>
       {/* Cabeçalho compacto: título + abas em botões */}
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
-        <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>
+        {!ehCelular && <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>}
         {ehCelular && (
           <div className="order-last -mx-3 w-[calc(100%+1.5rem)] overflow-x-auto px-3 pb-1 scrollbar-none">
             <div className="logi-abas inline-flex gap-1.5 rounded-full p-1">
@@ -6562,26 +6562,26 @@ function LogisticaPage() {
       {aba === "compras" && (
         <>
           {/* Sub-abas */}
-          <div className="mb-5 flex items-center gap-1 border-b border-gray-200">
+          <div className="mb-4 flex items-center gap-1 border-b border-gray-200 sm:mb-5">
             <button
               onClick={() => setSubAbaCompras("pedidos")}
-              className={cn("px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px",
+              className={cn("flex-1 whitespace-nowrap px-2 py-2.5 text-center text-sm font-medium border-b-2 transition-colors -mb-px sm:flex-none sm:px-4",
                 subAbaCompras === "pedidos"
                   ? "border-[#1a6b2f] text-[#1a6b2f]"
                   : "border-transparent text-gray-500 hover:text-gray-700"
               )}>
               <ShoppingCart className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
-              Pedidos de Compra
+              {ehCelular ? "Compras feitas" : "Pedidos de Compra"}
             </button>
             <button
               onClick={() => setSubAbaCompras("materiais")}
-              className={cn("px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px relative",
+              className={cn("flex-1 whitespace-nowrap px-2 py-2.5 text-center text-sm font-medium border-b-2 transition-colors -mb-px relative sm:flex-none sm:px-4",
                 subAbaCompras === "materiais"
                   ? "border-[#1a6b2f] text-[#1a6b2f]"
                   : "border-transparent text-gray-500 hover:text-gray-700"
               )}>
               <ClipboardList className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
-              Materiais a Comprar
+              {ehCelular ? "A comprar" : "Materiais a Comprar"}
               {matComprar.filter(m => m.status === "Pendente").length > 0 && (
                 <span className="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[9px] font-bold text-white">
                   {matComprar.filter(m => m.status === "Pendente").length}
@@ -6598,7 +6598,7 @@ function LogisticaPage() {
             <p className="text-sm text-gray-500">{compras.length} compra{compras.length !== 1 ? "s" : ""} registrada{compras.length !== 1 ? "s" : ""}</p>
             <button onClick={abrirNovaCompra}
               className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]">
-              <Plus className="h-4 w-4" /> Nova Compra
+              <Plus className="h-4 w-4" /> {ehCelular ? "Compra" : "Nova Compra"}
             </button>
           </div>
 
@@ -6701,11 +6701,11 @@ function LogisticaPage() {
               {/* Cabeçalho */}
               <div className="mb-3 flex items-center justify-between gap-3">
                 <p className="text-sm text-gray-500 shrink-0">
-                  {matComprar.filter(m => m.status === "Pendente").length} pendente{matComprar.filter(m => m.status === "Pendente").length !== 1 ? "s" : ""} · {matComprar.length} total
+                  {matComprar.filter(m => m.status === "Pendente").length} pendente{matComprar.filter(m => m.status === "Pendente").length !== 1 ? "s" : ""}{ehCelular ? "" : ` · ${matComprar.length} total`}
                 </p>
                 <button onClick={abrirNovaMatC}
                   className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824] shrink-0">
-                  <Plus className="h-4 w-4" /> Novo Material
+                  <Plus className="h-4 w-4" /> {ehCelular ? "Material" : "Novo Material"}
                 </button>
               </div>
 
@@ -6715,7 +6715,7 @@ function LogisticaPage() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Filtrar por material… ex: Fechadura, Pintura de porta"
+                    placeholder={ehCelular ? "Filtrar material (ex.: Fechadura)" : "Filtrar por material… ex: Fechadura, Pintura de porta"}
                     value={filtroMaterial}
                     onChange={e => setFiltroMaterial(e.target.value)}
                     className="w-full rounded-lg border border-gray-300 pl-9 pr-9 py-2.5 text-sm outline-none focus:border-[#1a6b2f]"
@@ -6812,6 +6812,85 @@ function LogisticaPage() {
                     });
                     const totalGrupo = Object.values(totais).reduce((sum, t) => sum + t.valor, 0);
                     const algumSemPreco = Object.values(totais).some(t => !t.temPreco);
+
+                    if (ehCelular) {
+                      const estoqueDe = (desc: string) => {
+                        const it = itens.find(i => i.nome.toLowerCase() === desc.toLowerCase() || i.nome.toLowerCase().includes(desc.toLowerCase()) || desc.toLowerCase().includes(i.nome.toLowerCase()));
+                        return it ? it.quantidade : 0;
+                      };
+                      return (
+                        <details key={status} open={status === "Pendente" || !!filtroMaterial} className={cn("group mb-3 overflow-hidden rounded-2xl border", statusCor[status])}>
+                          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                            <span className={cn("text-xs font-bold uppercase tracking-wide", statusTitCor[status])}>{status}</span>
+                            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", STATUS_MATC_COR[status])}>{grupo.length}</span>
+                            <span className="ml-auto text-[11px] text-gray-500">{clientesOrdenados.length} {clientesOrdenados.length === 1 ? "cliente" : "clientes"}</span>
+                            <ChevronDown className="h-4 w-4 text-gray-400 transition-transform group-open:rotate-180" />
+                          </summary>
+                          <div className="space-y-2.5 px-2.5 pb-3">
+                            {clientesOrdenados.map(cliente => {
+                              const itensCliente = clienteMap[cliente];
+                              const semCliente = cliente === "__sem_cliente__";
+                              const ped = itensCliente[0]._origem === "pedido" && itensCliente[0]._pedido_id ? pedidosLog.find(p => p.id === itensCliente[0]._pedido_id) : null;
+                              return (
+                                <div key={cliente} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                                  <div className="flex items-start gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2.5">
+                                    <div className="min-w-0 flex-1">
+                                      <p className={cn("text-[13px] font-bold leading-snug", semCliente ? "italic text-gray-400" : "text-gray-900")}>{semCliente ? "Sem cliente" : cliente}</p>
+                                      <p className="text-[11px] text-gray-400">{itensCliente.length} {itensCliente.length === 1 ? "item" : "itens"} a comprar</p>
+                                    </div>
+                                    {ped && (
+                                      <button onClick={() => { abrirPedido(ped); setAba("pedidos"); }} className="flex flex-shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white active:scale-95">
+                                        <ExternalLink className="h-3 w-3" /> Pedido
+                                      </button>
+                                    )}
+                                  </div>
+                                  <ul className="divide-y divide-gray-100">
+                                    {itensCliente.map(m => (
+                                      <li key={m.id} className={cn("flex items-start gap-3 px-3 py-2.5", m.status === "Recebido" && "opacity-60")}>
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-sm font-medium leading-snug text-gray-900">{m.descricao}</p>
+                                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                                            {m._origem !== "pedido" && m.urgencia === "urgente" && <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700">Urgente</span>}
+                                            {m._origem !== "pedido" && m.urgencia === "baixa" && <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-500">Baixa</span>}
+                                            {m.fornecedor && <span>Forn.: {m.fornecedor}</span>}
+                                          </div>
+                                        </div>
+                                        <div className="flex flex-shrink-0 flex-col items-end gap-1">
+                                          <span className="text-sm font-bold tabular-nums text-gray-900">{m.quantidade} <span className="text-xs font-medium text-gray-400">{m.unidade}</span></span>
+                                          {m._origem !== "pedido" && (
+                                            <div className="flex items-center">
+                                              {m.status !== "Recebido" && <button onClick={() => avancarStatusMatC(m)} aria-label={m.status === "Pendente" ? "Marcar como comprado" : "Marcar como recebido"} className="rounded-lg p-2 text-gray-400 active:bg-green-50 active:text-green-600"><Check className="h-4 w-4" /></button>}
+                                              <button onClick={() => abrirEditarMatC(m)} aria-label="Editar" className="rounded-lg p-2 text-gray-400 active:bg-green-50"><Pencil className="h-4 w-4" /></button>
+                                              <button onClick={() => excluirMatComprar(m.id)} aria-label="Excluir" className="rounded-lg p-2 text-gray-400 active:bg-red-50 active:text-red-500"><Trash2 className="h-4 w-4" /></button>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              );
+                            })}
+                            {/* Resumo geral do status: quanto comprar no total (já abatendo o estoque) */}
+                            <div className="rounded-xl border border-gray-200 bg-white px-3 py-2.5">
+                              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-400">Total a comprar{algumSemPreco || totalGrupo === 0 ? "" : ` · R$ ${totalGrupo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
+                              <ul className="space-y-1">
+                                {Object.entries(totais).map(([desc, { qtd, unidade }]) => {
+                                  const est = estoqueDe(desc); const comprar = Math.max(0, qtd - est);
+                                  return (
+                                    <li key={desc} className="flex items-baseline gap-2 text-xs">
+                                      <span className="min-w-0 flex-1 truncate text-gray-700">{desc}</span>
+                                      {est > 0 && <span className="text-[10px] text-green-600">estoque {est}</span>}
+                                      <span className={cn("flex-shrink-0 font-bold tabular-nums", comprar === 0 ? "text-green-700" : "text-orange-600")}>{comprar === 0 ? "coberto ✓" : `${comprar} ${unidade}`}</span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          </div>
+                        </details>
+                      );
+                    }
 
                     return (
                       <div key={status} className="mb-6">

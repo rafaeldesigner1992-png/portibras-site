@@ -47,7 +47,7 @@ function Linha({ i }: { i: ItemVarredura }) {
 }
 
 /** Faixa fixa no topo de cada setor: metas do planejamento estratégico e resultado da última varredura. */
-export function MetasDoSetor({ area }: { area: Area }) {
+export function MetasDoSetor({ area, lateral }: { area: Area; lateral?: React.ReactNode }) {
   const { ano, carregando, metas } = useQuadroPlanejamento();
   const { ultima } = useUltimaVarredura();
   const [manuais, setManuais] = useState<{ id: string; titulo: string; alvo: number | null; unidade: "brl" | "numero" | "pct" | null }[]>([]);
@@ -63,7 +63,8 @@ export function MetasDoSetor({ area }: { area: Area }) {
   const pior = itens.some((i) => i.status === "critico") ? "critico" : itens.some((i) => i.status === "atencao") ? "atencao" : itens.length ? "ok" : null;
   return (
     <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
-      <button onClick={() => setAberto(!aberto)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-left">
+      <div className="flex items-center gap-2">
+      <button onClick={() => setAberto(!aberto)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left">
         <span className="flex items-center gap-1.5 text-xs font-bold text-gray-900"><Compass className="h-3.5 w-3.5 text-orange-500" /> Metas {ano} · {NOMES[area]}</span>
         {minhas.map((m) => <span key={m.titulo} className="text-xs text-gray-600">{m.titulo}: <b className="text-gray-900">{m.valor}</b></span>)}
         {manuais.map((m) => <span key={m.id} className="text-xs text-gray-600">{m.titulo}: <b className="text-gray-900">{val(m.alvo, m.unidade ?? "brl")}</b></span>)}
@@ -72,6 +73,8 @@ export function MetasDoSetor({ area }: { area: Area }) {
           {aberto ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
         </span>
       </button>
+      {lateral && <div className="flex-shrink-0">{lateral}</div>}
+      </div>
       {aberto && (
         <div className="mt-2 border-t border-gray-100 pt-2">
           {itens.length ? <ul className="divide-y divide-gray-100">{itens.map((i) => <Linha key={i.titulo} i={i} />)}</ul> : <p className="text-xs text-gray-500">A primeira varredura automática acontece no dia 1 ou 16 do mês. Ela compara estas metas com o realizado.</p>}

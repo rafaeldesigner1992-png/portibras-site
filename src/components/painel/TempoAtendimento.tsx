@@ -78,7 +78,7 @@ export function CardTempoAtendimento() {
 }
 
 /** Painel completo — Logística e Metas & KPIs */
-export function PainelTempoAtendimento({ abertoInicial = false, relogio = false }: { abertoInicial?: boolean; relogio?: boolean }) {
+export function PainelTempoAtendimento({ abertoInicial = false, relogio = false, compacto = false }: { abertoInicial?: boolean; relogio?: boolean; compacto?: boolean }) {
   const { carregando, semTabela, resumo, tipos } = useTempoAtendimento();
   const [aberto, setAberto] = useState(abertoInicial);
   const caixa = useRef<HTMLDivElement>(null);
@@ -104,19 +104,19 @@ export function PainelTempoAtendimento({ abertoInicial = false, relogio = false 
     return (
       <div ref={caixa} className="relative">
         <button type="button" onClick={() => setAberto(a => !a)} title="Tempo médio de atendimento. Clique para ver os detalhes."
-          className="logi-relogio flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3.5 text-left">
-          <svg viewBox="0 0 48 48" className="h-11 w-11 flex-shrink-0" aria-hidden>
+          className={cn("logi-relogio flex items-center rounded-full text-left", compacto ? "gap-1.5 py-0.5 pl-0.5 pr-2" : "gap-2.5 py-1 pl-1 pr-3.5")}>
+          <svg viewBox="0 0 48 48" className={cn("flex-shrink-0", compacto ? "h-8 w-8" : "h-11 w-11")} aria-hidden>
             <circle cx="24" cy="24" r={R} fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="4" />
             {!carregando && resumo.n > 0 && <circle cx="24" cy="24" r={R} fill="none" stroke="#8b5cf6" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${FRAC * C} ${C}`} transform="rotate(-90 24 24)" />}
             {[0, 1, 2, 3].map(i => { const a = (i * Math.PI) / 2; return <line key={i} x1={24 + 14.5 * Math.sin(a)} y1={24 - 14.5 * Math.cos(a)} x2={24 + 16.5 * Math.sin(a)} y2={24 - 16.5 * Math.cos(a)} stroke="currentColor" strokeOpacity=".45" strokeWidth="1.2" />; })}
             {!carregando && resumo.n > 0 && <><line x1="24" y1="24" x2={hx} y2={hy} stroke="#8b5cf6" strokeWidth="2" strokeLinecap="round" /><circle cx="24" cy="24" r="2" fill="#8b5cf6" /></>}
           </svg>
           <span className="leading-tight">
-            <span className="block text-[9px] font-semibold uppercase tracking-wider opacity-60">Tempo médio</span>
-            <span className="block text-sm font-bold tabular-nums">{carregando ? "…" : resumo.n > 0 ? fmtMin(resumo.media) : "—"}</span>
-            {!carregando && resumo.n > 0 && <span className="block text-[10px] opacity-60">{Math.round(resumo.minPorPorta)} min/porta</span>}
+            <span className={cn("block font-semibold uppercase tracking-wider opacity-60", compacto ? "text-[8px]" : "text-[9px]")}>Tempo médio</span>
+            <span className={cn("block font-bold tabular-nums", compacto ? "text-xs" : "text-sm")}>{carregando ? "…" : resumo.n > 0 ? fmtMin(resumo.media) : "—"}</span>
+            {!carregando && resumo.n > 0 && <span className={cn("block opacity-60", compacto ? "text-[9px]" : "text-[10px]")}>{Math.round(resumo.minPorPorta)} min/porta</span>}
           </span>
-          <ChevronDown className={cn("h-3.5 w-3.5 opacity-50 transition-transform", aberto && "rotate-180")} />
+          {!compacto && <ChevronDown className={cn("h-3.5 w-3.5 opacity-50 transition-transform", aberto && "rotate-180")} />}
         </button>
         {aberto && (
           <div className="painel-solido absolute right-0 top-full z-40 mt-2 max-h-[75vh] w-[min(56rem,92vw)] overflow-y-auto rounded-xl border border-gray-200 shadow-2xl">
