@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Camera, CheckCircle2, ChevronLeft, FileDown, Loader2, Plus, Trash2, X, Circle, CheckCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, lerServicoLocal,
+  MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, urlFoto, lerServicoLocal,
   listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, temFoto, uid,
   ITENS_NORMA, FOTOS_EXTRAS, resumoCondenacoes, exigenciasVistoria, listaDefeitos, TODOS_TIPOS_FOTO, faltamNorma, normaIncompleta,
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
@@ -411,7 +411,10 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
       const novo: Partial<Record<TipoFoto, string>> = {};
       for (const t of TODOS_TIPOS_FOTO) {
         const b = await lerFotoLocal(item.id, t);
-        if (b) { const u = URL.createObjectURL(b); vivos.push(u); novo[t] = u; }
+        if (b) { const u = URL.createObjectURL(b); vivos.push(u); novo[t] = u; continue; }
+        // sem cópia neste aparelho (foto tirada em outro celular): mostra a que já está no servidor
+        const path = t === "antes" ? item.foto_antes : t === "depois" ? item.foto_depois : t === "inviabilidade" ? item.foto_inviabilidade : item.fotos_extra?.[t];
+        if (path && navigator.onLine) { const u = await urlFoto(path).catch(() => null); if (u) novo[t] = u; }
       }
       setFotos(novo);
       setExtraAbertas(FOTOS_EXTRAS.filter(t => novo[t] || item.fotos_extra?.[t]).length);
@@ -421,8 +424,14 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
 
   async function tirarFoto(t: TipoFoto, f: File | undefined) {
     if (!f) return;
-    const blob = await comprimirFoto(f);
-    await guardarFoto(i.id, t, blob);
+    let blob: Blob;
+    try {
+      blob = await comprimirFoto(f);
+      await guardarFoto(i.id, t, blob);
+    } catch (e) {
+      window.alert(`Não consegui salvar a foto neste aparelho (${e instanceof Error ? e.message : "erro"}). Tire a foto de novo.`);
+      return;
+    }
     setFotos(x => ({ ...x, [t]: URL.createObjectURL(blob) }));
     const agora = new Date().toISOString();
     if (t === "antes") set("ts_antes", agora); else if (t === "depois") set("ts_depois", agora);
