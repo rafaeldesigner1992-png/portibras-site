@@ -28,6 +28,7 @@ export const MOTIVOS_INVIABILIDADE = [
   "Outro motivo",
 ];
 
+export const INFORMATIVO_PORTA = ["Interno", "Externo", "Única", "Extra", "Acesso"];
 export const TIPOS_REFERENCIA = ["Única", "Dupla", "Folha direita", "Folha esquerda"];
 export const TESTES = ["OK", "Com ressalva", "Não passou"];
 export const SITUACOES_VISTORIA = ["Conforme", "Com ressalva", "Não conforme"];

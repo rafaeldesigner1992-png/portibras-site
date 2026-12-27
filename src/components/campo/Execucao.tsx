@@ -8,7 +8,7 @@ import {
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
 import { checklistPadrao } from "@/lib/campoChecklist";
-import { DEFEITOS, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
+import { DEFEITOS, INFORMATIVO_PORTA, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
 
 const agoraHM = () => new Date().toTimeString().slice(0, 5);
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -133,7 +133,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
 
   function novaPorta() {
     setEditando({
-      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: null, andar_coluna: null, tipo_referencia: "Única", execucao_possivel: true, motivo_inviabilidade: null,
+      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: null, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
       tipo_servico: vistoria ? null : "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
       medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
     });
@@ -340,6 +340,14 @@ function ItemForm({ vistoria, item, existe, somenteLeitura, onFechar, onSalvo, o
         <div className="grid grid-cols-2 gap-2">
           <div><label className="text-xs font-semibold text-gray-500">Bloco / Ala</label><input value={i.bloco_ala ?? ""} onChange={e => set("bloco_ala", e.target.value || null)} className={campoTxt} /></div>
           <div><label className="text-xs font-semibold text-gray-500">Andar / Coluna</label><input value={i.andar_coluna ?? ""} onChange={e => set("andar_coluna", e.target.value || null)} className={campoTxt} /></div>
+        </div>
+        <div><label className="text-xs font-semibold text-gray-500">Informativo da porta</label>
+          <div className="mt-1 flex flex-wrap gap-2">{INFORMATIVO_PORTA.map(t => {
+            const sel = (i.informativo_porta ?? "").split(", ").filter(Boolean);
+            const on = sel.includes(t);
+            return <button key={t} type="button" onClick={() => set("informativo_porta", (on ? sel.filter(x => x !== t) : INFORMATIVO_PORTA.filter(x => x === t || sel.includes(x))).join(", ") || null)}
+              className={cn("h-10 rounded-full px-4 text-sm font-semibold", on ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>;
+          })}</div>
         </div>
         <div><label className="text-xs font-semibold text-gray-500">Tipo da porta</label>
           <div className="flex flex-wrap gap-1.5">{TIPOS_REFERENCIA.map(t => <button key={t} onClick={() => set("tipo_referencia", t)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", i.tipo_referencia === t ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div>

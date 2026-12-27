@@ -60,6 +60,7 @@ export interface Item {
   bloco_ala: string | null;
   andar_coluna: string | null;
   tipo_referencia: string | null;
+  informativo_porta?: string | null;   // Interno, Externo, Única, Extra, Acesso (pode ter mais de um, separados por vírgula)
   execucao_possivel: boolean;
   motivo_inviabilidade: string | null;
   tipo_servico: "manutencao" | "instalacao" | null;
@@ -250,7 +251,11 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
         if (e1) throw new Error(e1.message);
         if (itens.length) {
           const linhas = itens.map(({ _dirty: _b, _rev: _c, ...i }) => ({ ...i, atualizado_em: new Date().toISOString() }));
-          const { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
+          let { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
+          // banco ainda sem a coluna informativo_porta (migração 20270108 não rodada): envia sem ela para não travar a sincronização
+          if (e2 && /informativo_porta/.test(e2.message)) {
+            ({ error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas.map(({ informativo_porta: _ip, ...r }) => r)));
+          }
           if (e2) throw new Error(e2.message);
         }
         // 3) devolve o andamento para a agenda / vistorias da Logística

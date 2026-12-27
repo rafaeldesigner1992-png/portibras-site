@@ -108,7 +108,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
     const it = itens[n];
     doc.addPage(); cabecalho(); y = 26;
     doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...VERDE);
-    const local = [it.bloco_ala && `Bloco/Ala ${it.bloco_ala}`, it.andar_coluna && `Andar ${it.andar_coluna}`, it.tipo_referencia].filter(Boolean).join(" · ");
+    const local = [it.bloco_ala && `Bloco/Ala ${it.bloco_ala}`, it.andar_coluna && `Andar ${it.andar_coluna}`, it.informativo_porta, it.tipo_referencia].filter(Boolean).join(" · ");
     doc.text(`Porta ${n + 1}${local ? " — " + local : ""}`, M, y); y += 6;
     doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.setTextColor(60);
 
