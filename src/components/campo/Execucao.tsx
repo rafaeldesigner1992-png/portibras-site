@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import {
   MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, lerServicoLocal,
   listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, temFoto, uid,
+  ITENS_NORMA, FOTOS_EXTRAS, TODOS_TIPOS_FOTO, faltamNorma, normaIncompleta,
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
@@ -131,6 +132,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   const [rascunhoBloco, setRascunhoBloco] = useState("");
   const definirBloco = (v: string) => { const t = v.trim(); setBloco(t); try { if (t) localStorage.setItem(chaveBloco, t); else localStorage.removeItem(chaveBloco); } catch { /* ignora */ } };
   const resumo = useMemo(() => calcularResumo(itens), [itens]);
+  const corPadrao = (s.checklist ?? []).find(c => c.tipo === "padrao")?.valor?.trim() ?? "";
   const vistoria = s.tipo === "vistoria";
   const sit = (v: string) => itens.filter(i => i.teste_funcionamento === v).length;
 
@@ -141,7 +143,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     setEditando({
       id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: bloco || null, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
       tipo_servico: vistoria ? null : "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
-      medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
+      medida_largura: null, medida_altura: null, medida_espessura: null, cor: corPadrao || null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
     });
   }
 
@@ -154,9 +156,15 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   }
   // atualiza o checklist de vistorias abertas antes desta versão (só chegada + acompanhamento)
   useEffect(() => {
-    if (s.tipo === "vistoria" && s.status === "em_andamento" && !(s.checklist ?? []).some(c => c.tipo)) {
-      const f: Servico = { ...s, checklist: checklistPadrao("vistoria") };
-      setS(f); salvarServicoLocal(f);
+    if (s.tipo === "vistoria" && s.status === "em_andamento") {
+      const atual = s.checklist ?? [];
+      const modelo = checklistPadrao("vistoria");
+      const semTipo = !atual.some(c => c.tipo);
+      const faltando = modelo.filter(m => !atual.some(c => c.tipo === m.tipo));
+      if (semTipo || faltando.length) {
+        const f: Servico = { ...s, checklist: semTipo ? modelo : [...faltando, ...atual] };
+        setS(f); salvarServicoLocal(f);
+      }
     }
   }, [s.id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function preencher(id: string, mudanca: Partial<CheckItem>) {
@@ -164,7 +172,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     const lista = (s.checklist ?? []).map(c => {
       if (c.id !== id) return c;
       const n = { ...c, ...mudanca };
-      n.feito = n.tipo === "chegada" ? !!n.valor?.trim() : n.valor === "nao" || (n.valor === "sim" && !!n.por?.trim());
+      n.feito = n.tipo === "chegada" || n.tipo === "padrao" ? !!n.valor?.trim() : n.valor === "nao" || (n.valor === "sim" && !!n.por?.trim());
       return n;
     });
     const ac = lista.find(c => c.tipo === "acomp");
@@ -184,7 +192,11 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
       for (const [n, it] of itens.entries()) {
         const nome = `Porta ${n + 1}`;
         if (!it.execucao_possivel) { if (!it.motivo_inviabilidade) av.push(`${nome}: falta o motivo da inviabilidade`); if (!(await temFoto(it.id, "inviabilidade")) && !it.foto_inviabilidade) av.push(`${nome}: falta a foto de evidência`); continue; }
-        if (!(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto ${vistoria ? "da porta" : "ANTES"}`);
+        if (vistoria) {
+          if (normaIncompleta(it.itens_norma)) av.push(`${nome}: falta conferir os itens obrigatórios da NBR`);
+          else if (faltamNorma(it.itens_norma).length && it.teste_funcionamento === "Conforme") av.push(`${nome}: marcada como Conforme, mas falta: ${faltamNorma(it.itens_norma).join(", ")}`);
+          if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto da porta`);
+        } else if (!(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto ANTES`);
         if (!vistoria && !(await temFoto(it.id, "depois")) && !it.foto_depois) av.push(`${nome}: falta a foto DEPOIS`);
         if (!it.teste_funcionamento) av.push(`${nome}: falta ${vistoria ? "a situação da porta" : "o teste de funcionamento"}`);
       }
@@ -228,7 +240,13 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
             {Array.from(new Set(check.map(c => c.grupo))).map(g => (
               <div key={g} className="mb-2">
                 <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g}</p>
-                {check.filter(c => c.grupo === g).map(c => c.tipo === "chegada" ? (
+                {check.filter(c => c.grupo === g).map(c => c.tipo === "padrao" ? (
+                  <div key={c.id} className="px-2 py-2">
+                    <p className="mb-1 text-sm text-gray-800">Cor padrão das portas</p>
+                    <input value={c.valor ?? ""} onChange={e => preencher(c.id, { valor: e.target.value })} disabled={s.status === "finalizado"} placeholder="Ex.: Cinza, Branca, Marrom…" className="h-11 w-full rounded-lg border border-gray-300 px-3 text-base" />
+                    <p className="mt-1 text-[11px] text-gray-400">As portas novas já entram com essa cor; mude só nas que forem diferentes.</p>
+                  </div>
+                ) : c.tipo === "chegada" ? (
                   <div key={c.id} className="px-2 py-2">
                     <p className="mb-1 flex items-center gap-1.5 text-sm text-gray-800">{c.feito ? <CheckCircle className="h-5 w-5 text-[#1a6b2f]" /> : <Circle className="h-5 w-5 text-gray-300" />}Comunicou a chegada. Quem recebeu?{!c.feito && <span className="text-[10px] font-bold text-red-500">obrigatório</span>}</p>
                     <input value={c.valor ?? ""} onChange={e => preencher(c.id, { valor: e.target.value })} disabled={s.status === "finalizado"} placeholder="Nome de quem recebeu" className="h-11 w-full rounded-lg border border-gray-300 px-3 text-base" />
@@ -313,6 +331,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
       {editando && (
         <ItemForm
           vistoria={vistoria}
+          corPadrao={corPadrao}
           item={editando}
           existe={itens.some(i => i.id === editando.id)}
           somenteLeitura={s.status === "finalizado"}
@@ -326,22 +345,24 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
 }
 
 // ── Formulário da porta ──────────────────────────────────────────────────────
-function ItemForm({ vistoria, item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }: {
-  vistoria: boolean; item: Item; existe: boolean; somenteLeitura: boolean; onFechar: () => void; onSalvo: (i: Item) => void; onExcluir: (id: string) => void;
+function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }: {
+  vistoria: boolean; corPadrao: string; item: Item; existe: boolean; somenteLeitura: boolean; onFechar: () => void; onSalvo: (i: Item) => void; onExcluir: (id: string) => void;
 }) {
   const [i, setI] = useState<Item>(item);
   const set = <K extends keyof Item>(k: K, v: Item[K]) => setI(x => ({ ...x, [k]: v }));
   const [fotos, setFotos] = useState<Partial<Record<TipoFoto, string>>>({});
+  const [extraAbertas, setExtraAbertas] = useState(0);
 
   useEffect(() => {
     let vivos: string[] = [];
     (async () => {
       const novo: Partial<Record<TipoFoto, string>> = {};
-      for (const t of ["antes", "depois", "inviabilidade"] as TipoFoto[]) {
+      for (const t of TODOS_TIPOS_FOTO) {
         const b = await lerFotoLocal(item.id, t);
         if (b) { const u = URL.createObjectURL(b); vivos.push(u); novo[t] = u; }
       }
       setFotos(novo);
+      setExtraAbertas(FOTOS_EXTRAS.filter(t => novo[t] || item.fotos_extra?.[t]).length);
     })();
     return () => vivos.forEach(URL.revokeObjectURL);
   }, [item.id]);
@@ -411,9 +432,33 @@ function ItemForm({ vistoria, item, existe, somenteLeitura, onFechar, onSalvo, o
         </div>
         {vistoria ? (
           <>
+            <div className="rounded-xl border border-gray-200 bg-white p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Itens obrigatórios · NBR 11.742/26</p>
+              {ITENS_NORMA.map(it => (
+                <div key={it.k} className="mt-2 flex items-center gap-2">
+                  <span className="min-w-0 flex-1 text-sm text-gray-800">{it.l}</span>
+                  {([[true, "Tem"], [false, "Falta"]] as const).map(([v, r]) => (
+                    <button key={r} type="button" disabled={somenteLeitura} onClick={() => setI(x => ({ ...x, itens_norma: { ...(x.itens_norma ?? {}), [it.k]: v } }))}
+                      className={cn("h-10 w-16 rounded-full text-sm font-bold", i.itens_norma?.[it.k] === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-gray-50 text-gray-500 ring-1 ring-gray-200")}>{r}</button>
+                  ))}
+                </div>
+              ))}
+              {normaIncompleta(i.itens_norma)
+                ? <p className="mt-2 text-xs font-medium text-amber-700">Confira os quatro itens.</p>
+                : faltamNorma(i.itens_norma).length
+                  ? <p className="mt-2 text-xs font-semibold text-red-600">Não atende à norma. Falta: {faltamNorma(i.itens_norma).join(", ")}.</p>
+                  : <p className="mt-2 text-xs font-semibold text-[#1a6b2f]">Todos os itens obrigatórios presentes.</p>}
+            </div>
             <div><label className="text-xs font-semibold text-gray-500">Situação da porta</label>
               <div className="flex gap-1.5">{SITUACOES_VISTORIA.map(t => <button key={t} onClick={() => set("teste_funcionamento", t)} className={cn("flex-1 rounded-xl py-3 text-sm font-bold", i.teste_funcionamento === t ? (t === "Conforme" ? "bg-[#1a6b2f] text-white" : t === "Com ressalva" ? "bg-amber-500 text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div></div>
-            <div className="flex gap-2">{foto("antes", "Foto da porta")}{foto("depois", "Foto do defeito")}</div>
+            {i.teste_funcionamento === "Conforme" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">Porta conforme: não precisa de foto (economiza tempo e espaço no documento).</p>}
+            {i.teste_funcionamento && i.teste_funcionamento !== "Conforme" && (
+              <>
+                <div className="flex gap-2">{foto("antes", "Foto da porta")}{foto("depois", "Foto do defeito 1")}</div>
+                {extraAbertas > 0 && <div className="grid grid-cols-2 gap-2">{FOTOS_EXTRAS.slice(0, extraAbertas).map((t, n) => <div key={t} className="flex">{foto(t, `Foto do defeito ${n + 2}`)}</div>)}</div>}
+                {!somenteLeitura && extraAbertas < FOTOS_EXTRAS.length && <button type="button" onClick={() => setExtraAbertas(n => n + 1)} className="h-11 w-full rounded-xl border border-dashed border-gray-300 text-sm font-semibold text-gray-500 active:bg-gray-50">+ Mais uma foto do defeito</button>}
+              </>
+            )}
           </>
         ) : (
           <>
@@ -440,17 +485,19 @@ function ItemForm({ vistoria, item, existe, somenteLeitura, onFechar, onSalvo, o
 
           </>
         )}
+        {!(vistoria && i.teste_funcionamento === "Conforme") && <>
         {materiais("condenados", "Materiais condenados", "text-red-600")}
         <div><label className="text-xs font-semibold text-gray-500">Problema encontrado</label>
           <select value={DEFEITOS.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = DEFEITOS.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>
             <option value="">Nenhum / outro</option>{DEFEITOS.map(d => <option key={d.problema} value={d.problema}>{d.problema}</option>)}</select>
           <textarea value={i.solucao_proposta ?? ""} onChange={e => set("solucao_proposta", e.target.value || null)} placeholder="Solução proposta" rows={2} className={cn(campoTxt, "mt-2")} /></div>
+        </>}
         <div><label className="text-xs font-semibold text-gray-500">Medidas da porta (m) e cor</label>
           <div className="grid grid-cols-4 gap-1.5">
             {([["medida_largura", "Larg."], ["medida_altura", "Alt."], ["medida_espessura", "Esp."]] as const).map(([k, r]) => (
               <input key={k} inputMode="decimal" placeholder={r} value={i[k] ?? ""} onChange={e => set(k, e.target.value ? Number(e.target.value.replace(",", ".")) || null : null)} className={campoTxt} />
             ))}
-            <input placeholder="Cor" value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
+            <input placeholder={corPadrao ? `Cor (padrão: ${corPadrao})` : "Cor"} value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
           </div></div>
       </div>
       {!somenteLeitura && (

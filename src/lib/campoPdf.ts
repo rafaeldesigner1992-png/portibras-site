@@ -1,7 +1,7 @@
 // PDF do Serviço de Campo (DTE). Funciona offline: usa as fotos guardadas no aparelho.
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { lerFotoLocal, listarItensLocais, calcularResumo, nomeMaterial, urlFoto, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
+import { lerFotoLocal, listarItensLocais, calcularResumo, nomeMaterial, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
 const VERDE: [number, number, number] = [26, 107, 47];
 
@@ -12,7 +12,7 @@ async function foto(item: Item, tipo: TipoFoto): Promise<string | null> {
   try {
     const local = await lerFotoLocal(item.id, tipo);
     if (local) return await blobParaDataUrl(local);
-    const campo = tipo === "antes" ? item.foto_antes : tipo === "depois" ? item.foto_depois : item.foto_inviabilidade;
+    const campo = tipo === "antes" ? item.foto_antes : tipo === "depois" ? item.foto_depois : tipo === "inviabilidade" ? item.foto_inviabilidade : item.fotos_extra?.[tipo] ?? null;
     const url = await urlFoto(campo);
     if (!url) return null;
     const r = await fetch(url);
@@ -69,6 +69,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
       ["Data", fmtData(servico.data_servico)],
       ["Horário", `${servico.hora_inicio || "—"} às ${servico.hora_termino || "—"}`],
       ["Técnico responsável", servico.tecnico_nome || "—"],
+      ...((servico.checklist ?? []).find(c => c.tipo === "padrao")?.valor ? [["Cor padrão das portas", (servico.checklist ?? []).find(c => c.tipo === "padrao")!.valor!]] : []),
       ["Acompanhante", servico.acompanhado ? servico.nome_acompanhante || "Sim" : "Sem acompanhante"],
       ["Descrição do serviço", servico.descricao || "—"],
     ],
@@ -98,7 +99,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
   if ((servico.checklist ?? []).length) {
     autoTable(doc, {
       startY: y, head: [["Checklist", ""]], headStyles: { fillColor: [90, 90, 90] }, styles: { fontSize: 8.5, cellPadding: 1.2 },
-      body: servico.checklist.map(c => [c.tipo === "chegada" ? `Chegada comunicada — recebeu: ${c.valor || "—"}` : c.tipo === "acomp" ? `Acompanhamento: ${c.valor === "sim" ? `Sim, por ${c.por || "—"}` : c.valor === "nao" ? "Não" : "—"}` : c.texto, c.feito ? "Feito" : "Não marcado"]), columnStyles: { 1: { cellWidth: 28, halign: "center" } },
+      body: servico.checklist.filter(c => c.tipo !== "padrao").map(c => [c.tipo === "chegada" ? `Chegada comunicada — recebeu: ${c.valor || "—"}` : c.tipo === "acomp" ? `Acompanhamento: ${c.valor === "sim" ? `Sim, por ${c.por || "—"}` : c.valor === "nao" ? "Não" : "—"}` : c.texto, c.feito ? "Feito" : "Não marcado"]), columnStyles: { 1: { cellWidth: 28, halign: "center" } },
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
   }
@@ -125,6 +126,9 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
     const mats = Object.entries(it.materiais ?? {}).filter(([, v]) => v > 0).map(([k, v]) => `${v}× ${nomeMaterial(k)}`).join(", ");
     if (mats) linhas.push(["Materiais aplicados", mats]);
     const cond = Object.entries(it.condenados ?? {}).filter(([, v]) => v > 0).map(([k, v]) => `${v}× ${nomeMaterial(k)}`).join(", ");
+    if (servico.tipo === "vistoria" && !normaIncompleta(it.itens_norma)) {
+      linhas.push(["Itens obrigatórios (NBR 11.742/26)", ITENS_NORMA.map(x => `${x.l}: ${it.itens_norma?.[x.k] ? "tem" : "FALTA"}`).join("  |  ")]);
+    }
     if (cond) linhas.push(["Materiais condenados", cond]);
     if (it.motivo_falha) linhas.push(["Motivo da falha", it.motivo_falha]);
     if (it.solucao_proposta) linhas.push(["Solução proposta", it.solucao_proposta]);
@@ -133,13 +137,25 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
 
     const vist = servico.tipo === "vistoria";
+    const fotosVist: [string, string | null][] = [];
+    if (vist && it.teste_funcionamento && it.teste_funcionamento !== "Conforme") {
+      fotosVist.push(["Foto da porta", await foto(it, "antes")]);
+      const d1 = await foto(it, "depois"); if (d1) fotosVist.push(["Foto do defeito 1", d1]);
+      for (const [n, t] of FOTOS_EXTRAS.entries()) { const e = await foto(it, t); if (e) fotosVist.push([`Foto do defeito ${n + 2}`, e]); }
+    }
     const fotos: [string, string | null][] = it.execucao_possivel
-      ? (vist ? [["Foto da porta", await foto(it, "antes")], ["Foto do defeito", await foto(it, "depois")]] : [["Antes", await foto(it, "antes")], ["Depois", await foto(it, "depois")]])
+      ? (vist ? fotosVist : [["Antes", await foto(it, "antes")], ["Depois", await foto(it, "depois")]])
       : [["Evidência da inviabilidade", await foto(it, "inviabilidade")]];
     const colW = (W - 2 * M - 6) / 2;
-    const imgH = Math.min(95, H - y - 16);
+    const muitas = fotos.length > 2;
+    const imgH = muitas ? 62 : Math.min(95, H - y - 16);
     for (const [idx, [rot, img]] of fotos.entries()) {
-      const x = M + idx * (colW + 6);
+      const col = idx % 2;
+      if (col === 0 && idx > 0) {
+        y += imgH + 10;
+        if (y + imgH + 8 > H - 16) { doc.addPage(); cabecalho(); y = 26; }
+      }
+      const x = M + col * (colW + 6);
       doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...VERDE); doc.text(rot, x, y);
       if (img) {
         // mantém a proporção da foto (sem esticar), centralizada na área

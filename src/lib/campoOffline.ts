@@ -26,10 +26,21 @@ export const MATERIAIS = [
 export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? k;
 
 export type Qtds = Record<string, number>;
-export type TipoFoto = "antes" | "depois" | "inviabilidade";
+// "antes" = foto da porta; "depois" = 1ª foto do defeito (vistoria); "d2".."d6" = fotos extras do defeito
+export type TipoFoto = "antes" | "depois" | "inviabilidade" | "d2" | "d3" | "d4" | "d5" | "d6";
+export const FOTOS_EXTRAS: TipoFoto[] = ["d2", "d3", "d4", "d5", "d6"];
+export const TODOS_TIPOS_FOTO: TipoFoto[] = ["antes", "depois", "inviabilidade", ...FOTOS_EXTRAS];
+// Itens obrigatórios por porta (NBR 11.742): true = tem, false = falta, ausente = não conferido
+export interface ItensNorma { dobradicas?: boolean; fechadura?: boolean; placa?: boolean; selo?: boolean }
+export const ITENS_NORMA: { k: keyof ItensNorma; l: string }[] = [
+  { k: "dobradicas", l: "3 dobradiças" }, { k: "fechadura", l: "1 fechadura ou barra antipânico" },
+  { k: "placa", l: "1 placa fotoluminescente" }, { k: "selo", l: "Selo normativo" },
+];
+export const faltamNorma = (n: ItensNorma | null | undefined) => ITENS_NORMA.filter(x => n?.[x.k] === false).map(x => x.l);
+export const normaIncompleta = (n: ItensNorma | null | undefined) => ITENS_NORMA.some(x => n?.[x.k] === undefined);
 
 // tipo "chegada": valor = nome de quem recebeu. tipo "acomp": valor = "sim" | "nao", por = quem acompanha (obrigatório se sim).
-export interface CheckItem { id: string; grupo: string; texto: string; obrigatorio: boolean; feito: boolean; tipo?: "chegada" | "acomp"; valor?: string; por?: string; }
+export interface CheckItem { id: string; grupo: string; texto: string; obrigatorio: boolean; feito: boolean; tipo?: "chegada" | "acomp" | "padrao"; valor?: string; por?: string; }
 
 export interface Servico {
   id: string;
@@ -61,6 +72,8 @@ export interface Item {
   bloco_ala: string | null;
   andar_coluna: string | null;
   tipo_referencia: string | null;
+  itens_norma?: ItensNorma | null;
+  fotos_extra?: Record<string, string> | null;   // caminhos das fotos extras do defeito (d2..d6)
   informativo_porta?: string | null;   // Interno, Externo, Única, Extra, Acesso (pode ter mais de um, separados por vírgula)
   execucao_possivel: boolean;
   motivo_inviabilidade: string | null;
@@ -149,7 +162,7 @@ export const salvarItemLocal = (i: Item) => tx("itens", "readwrite", st => st.pu
 // Apagar a porta: some do aparelho, entra na fila de exclusão do servidor e leva as fotos junto
 export async function removerItemLocal(id: string) {
   await tx("itens", "readwrite", st => st.delete(id));
-  for (const t of ["antes", "depois", "inviabilidade"]) await tx("fotos", "readwrite", st => st.delete(`${id}:${t}`));
+  for (const t of TODOS_TIPOS_FOTO) await tx("fotos", "readwrite", st => st.delete(`${id}:${t}`));
   await tx("exclusoes", "readwrite", st => st.put({ id }));
 }
 export const temFoto = async (itemId: string, tipo: TipoFoto) => !!(await lerFotoLocal(itemId, tipo));
@@ -212,7 +225,7 @@ export async function pendentes(): Promise<number> {
   return s.filter(x => x._dirty).length + i.filter(x => x._dirty).length + f.filter(x => !x.enviada && ids.has(x.key.split(":")[0])).length + ex.length;
 }
 
-const COL_FOTO: Record<TipoFoto, "foto_antes" | "foto_depois" | "foto_inviabilidade"> = { antes: "foto_antes", depois: "foto_depois", inviabilidade: "foto_inviabilidade" };
+const COL_FOTO: Partial<Record<TipoFoto, "foto_antes" | "foto_depois" | "foto_inviabilidade">> = { antes: "foto_antes", depois: "foto_depois", inviabilidade: "foto_inviabilidade" };
 
 export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
   if (!navigator.onLine) return { ok: false, erro: "Sem internet" };
@@ -231,7 +244,7 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
         const itens = await listarItensLocais(s.id);
         // 1) fotos pendentes deste serviço
         for (const it of itens) {
-          for (const tipo of ["antes", "depois", "inviabilidade"] as TipoFoto[]) {
+          for (const tipo of TODOS_TIPOS_FOTO) {
             const reg = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
             if (!reg || reg.enviada) continue;
             const path = `${s.id}/${it.id}-${tipo}.jpg`;
@@ -240,9 +253,15 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
             // só marca como enviada se não foi trocada durante o envio
             const atual = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
             if (atual && atual.blob === reg.blob) await tx("fotos", "readwrite", st => st.put({ ...atual, enviada: true }));
-            it[COL_FOTO[tipo]] = path;
             const cur = await tx<Item | undefined>("itens", "readonly", st => st.get(it.id));
-            if (cur) await tx("itens", "readwrite", st => st.put({ ...cur, [COL_FOTO[tipo]]: path, _dirty: true }));
+            const col = COL_FOTO[tipo];
+            if (col) {
+              it[col] = path;
+              if (cur) await tx("itens", "readwrite", st => st.put({ ...cur, [col]: path, _dirty: true }));
+            } else {
+              it.fotos_extra = { ...(it.fotos_extra ?? {}), [tipo]: path };
+              if (cur) await tx("itens", "readwrite", st => st.put({ ...cur, fotos_extra: { ...(cur.fotos_extra ?? {}), [tipo]: path }, _dirty: true }));
+            }
           }
         }
         // 2) linhas
@@ -254,8 +273,8 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
           const linhas = itens.map(({ _dirty: _b, _rev: _c, ...i }) => ({ ...i, atualizado_em: new Date().toISOString() }));
           let { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
           // banco ainda sem a coluna informativo_porta (migração 20270108 não rodada): envia sem ela para não travar a sincronização
-          if (e2 && /informativo_porta/.test(e2.message)) {
-            ({ error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas.map(({ informativo_porta: _ip, ...r }) => r)));
+          if (e2 && /informativo_porta|itens_norma|fotos_extra/.test(e2.message)) {
+            ({ error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas.map(({ informativo_porta: _ip, itens_norma: _in, fotos_extra: _fe, ...r }) => r)));
           }
           if (e2) throw new Error(e2.message);
         }

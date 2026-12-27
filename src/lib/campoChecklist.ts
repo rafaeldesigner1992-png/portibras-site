@@ -20,6 +20,7 @@ const SERVICO: Modelo = [
 
 // Na vistoria o que é conferido porta a porta fica no formulário da porta; o checklist guarda só a chegada e o acompanhamento.
 const VISTORIA: CheckItem[] = [
+  { id: "", grupo: "Padrão", texto: "Cor padrão das portas", obrigatorio: false, feito: false, tipo: "padrao", valor: "" },
   { id: "", grupo: "Antes de começar", texto: "Comunicar chegada — quem recebeu", obrigatorio: true, feito: false, tipo: "chegada", valor: "" },
   { id: "", grupo: "Antes de começar", texto: "Acompanhamento", obrigatorio: true, feito: false, tipo: "acomp", valor: "", por: "" },
 ];
