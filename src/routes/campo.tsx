@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { processarArquivamentos } from "@/lib/campoRelatorio";
-import { baixarAgenda, baixarDoServidor, cachearClientes, pendentes, sincronizar, type ClienteCache } from "@/lib/campoOffline";
+import { baixarAgenda, baixarDoServidor, cachearClientes, listarPendencias, pendentes, sincronizar, type ClienteCache } from "@/lib/campoOffline";
 import { Agenda, useCompromissos } from "@/components/campo/Agenda";
 import { OsAbertas } from "@/components/campo/OsAbertas";
 import { Execucao } from "@/components/campo/Execucao";
@@ -22,6 +22,8 @@ function CampoApp() {
   const [aba, setAba] = useState<Aba>("agenda");
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const [pend, setPend] = useState(0);
+  const [listaPend, setListaPend] = useState<string[]>([]);
+  const [verPend, setVerPend] = useState(false);
   const [sync, setSync] = useState<"idle" | "enviando" | "erro">("idle");
   const [erroSync, setErroSync] = useState("");
   const [avisoBanco, setAvisoBanco] = useState("");
@@ -51,7 +53,7 @@ function CampoApp() {
 
   useEffect(() => { if (!loading && !usuario) navigate({ to: "/acesso" }); }, [loading, usuario, navigate]);
 
-  const atualizarContagem = useCallback(async () => { setPend(await pendentes()); await recarregarComp(); }, [recarregarComp]);
+  const atualizarContagem = useCallback(async () => { setPend(await pendentes()); setListaPend(await listarPendencias().catch(() => [])); await recarregarComp(); }, [recarregarComp]);
 
   const enviar = useCallback(async () => {
     if (!navigator.onLine) return;
@@ -131,6 +133,16 @@ function CampoApp() {
       {avisoBanco && <p className="bg-amber-50 px-4 py-2 text-xs text-amber-900">{avisoBanco}</p>}
       {sync === "erro" && <p className="bg-red-50 px-4 py-2 text-xs text-red-700">Não consegui sincronizar: {erroSync}. Seus dados continuam salvos neste aparelho.</p>}
 
+      {pend > 0 && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+          <button onClick={() => setVerPend(v => !v)} className="font-bold underline">{verPend ? "Esconder" : "Ver"} o que falta enviar ({pend})</button>
+          {verPend && (
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+              {listaPend.length ? listaPend.map((t, n) => <li key={n}>{t}</li>) : <li>Não consegui identificar o item. Toque em Enviar e me mande um print.</li>}
+            </ul>
+          )}
+        </div>
+      )}
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {aba === "agenda" && <Agenda meuNome={meu} lista={lista} servicos={servicos} onIniciar={iniciar} />}
         {aba === "os" && <OsAbertas meuNome={meu} lista={lista} servicos={servicos} onIniciar={iniciar} />}

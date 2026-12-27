@@ -255,6 +255,32 @@ export async function pendentes(): Promise<number> {
   return s.filter(x => x._dirty).length + i.filter(x => x._dirty).length + f.filter(x => !x.enviada && ids.has(x.key.split(":")[0])).length + ex.length;
 }
 
+const ROTULO_FOTO: Record<string, string> = { antes: "foto da porta", depois: "foto do defeito 1", inviabilidade: "foto da inviabilidade", d2: "foto do defeito 2", d3: "foto do defeito 3", d4: "foto do defeito 4", d5: "foto do defeito 5", d6: "foto do defeito 6", cor: "foto da cor" };
+// Lista, em português, tudo o que ainda não foi enviado (para o técnico conferir)
+export async function listarPendencias(): Promise<string[]> {
+  const [ss, ii, ff, ex] = await Promise.all([
+    tx<Servico[]>("servicos", "readonly", st => st.getAll()),
+    tx<Item[]>("itens", "readonly", st => st.getAll()),
+    tx<{ key: string; enviada: boolean }[]>("fotos", "readonly", st => st.getAll()),
+    tx<{ id: string }[]>("exclusoes", "readonly", st => st.getAll()),
+  ]);
+  const serv = new Map(ss.map(x => [x.id, x]));
+  const nomeServ = (id: string) => { const x = serv.get(id); return x ? `${x.cliente_nome} (${x.data_servico.split("-").reverse().join("/")})` : "serviço que não está neste aparelho"; };
+  const numero = (it: Item) => { const l = ii.filter(z => z.servico_id === it.servico_id).sort((a, b) => a.ordem - b.ordem); return l.findIndex(z => z.id === it.id) + 1; };
+  const r: string[] = [];
+  for (const x of ss) if (x._dirty) r.push(`Serviço alterado: ${nomeServ(x.id)}`);
+  for (const it of ii) if (it._dirty) r.push(`Porta ${numero(it)} alterada: ${nomeServ(it.servico_id)}`);
+  const porId = new Map(ii.map(i => [i.id, i]));
+  for (const f of ff) {
+    if (f.enviada) continue;
+    const [id, tipo] = f.key.split(":");
+    const it = porId.get(id);
+    if (it) r.push(`Foto não enviada (${ROTULO_FOTO[tipo] ?? tipo}) da porta ${numero(it)}: ${nomeServ(it.servico_id)}`);
+  }
+  for (let n = 0; n < ex.length; n++) r.push("Porta apagada aguardando envio");
+  return r;
+}
+
 const COL_FOTO: Partial<Record<TipoFoto, "foto_antes" | "foto_depois" | "foto_inviabilidade">> = { antes: "foto_antes", depois: "foto_depois", inviabilidade: "foto_inviabilidade" };
 
 export async function sincronizar(): Promise<{ ok: boolean; erro?: string; aviso?: string }> {
@@ -338,7 +364,7 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string; aviso
           if (cur && cur._rev === it._rev) await tx("itens", "readwrite", st => st.put({ ...cur, _dirty: false }));
         }
       } catch (e) {
-        primeiroErro ??= e instanceof Error ? e.message : String(e);   // um serviço com problema não trava os outros
+        primeiroErro ??= `${s.cliente_nome}: ${e instanceof Error ? e.message : String(e)}`;   // um serviço com problema não trava os outros
       }
     }
     if (primeiroErro) return { ok: false, erro: primeiroErro };
