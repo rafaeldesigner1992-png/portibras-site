@@ -630,12 +630,15 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...P1); doc.text("Credenciais e conformidade", M, y + 4);
     doc.setFillColor(...P3); doc.roundedRect(M, y + 7, 20, 1.2, 0.6, 0.6, "F"); y += 15;
     // autorização do fabricante
-    { const h = 40; doc.setFillColor(...P1); doc.roundedRect(M, y, LARG, h, 4, 4, "F");
+    { const h = 44; doc.setFillColor(...P1); doc.roundedRect(M, y, LARG, h, 4, 4, "F");
       doc.setFillColor(255, 255, 255); doc.roundedRect(M + 5, y + 6, 46, 16, 3, 3, "F"); desenharLogo(M + 8, y + 8, 40, 12);
       doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("AUTORIZAÇÃO PARA EXECUÇÃO DE SERVIÇOS", M + 58, y + 9);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(255, 255, 255); doc.text("Empresa autorizada pela MOCELIN", M + 58, y + 16.5);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11.5); doc.setTextColor(255, 255, 255); doc.text("Empresa autorizada pela MOCELIN", M + 58, y + 16.5);
+      { const bx = M + LARG - 36, by = y + 8; doc.setFillColor(...P2); doc.roundedRect(bx, by, 30, 28, 4, 4, "F"); doc.setDrawColor(...P4); doc.setLineWidth(0.4); doc.roundedRect(bx + 1.5, by + 1.5, 27, 25, 3, 3, "S");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(21); doc.setTextColor(255, 255, 255); doc.text("29+", bx + 15, by + 14, { align: "center" });
+        doc.setFontSize(6.5); doc.setTextColor(...P5); doc.text("ANOS DE MERCADO", bx + 15, by + 19, { align: "center" }); doc.text("MOCELIN", bx + 15, by + 23, { align: "center" }); }
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P5);
-      (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 29 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo, com respaldo técnico do fabricante.", LARG - 64) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
+      (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 29 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo, com respaldo técnico do fabricante.", LARG - 98) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
       y += h + 6; }
     // normas de referência (texto; sem uso de marca de terceiros)
     { const gap = 4, w2 = (LARG - gap) / 2, h = 27;
