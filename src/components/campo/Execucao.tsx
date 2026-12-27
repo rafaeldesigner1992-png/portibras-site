@@ -124,6 +124,12 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   const [itens, setItens] = useState<Item[]>([]);
   const [editando, setEditando] = useState<Item | null>(null);
   const [gerando, setGerando] = useState(false);
+  // Bloco atual: vale para todas as portas novas até a pessoa abrir outro bloco
+  const chaveBloco = `campo_bloco_${servico.id}`;
+  const [bloco, setBloco] = useState(() => { try { return localStorage.getItem(chaveBloco) ?? ""; } catch { return ""; } });
+  const [trocandoBloco, setTrocandoBloco] = useState(false);
+  const [rascunhoBloco, setRascunhoBloco] = useState("");
+  const definirBloco = (v: string) => { const t = v.trim(); setBloco(t); try { if (t) localStorage.setItem(chaveBloco, t); else localStorage.removeItem(chaveBloco); } catch { /* ignora */ } };
   const resumo = useMemo(() => calcularResumo(itens), [itens]);
   const vistoria = s.tipo === "vistoria";
   const sit = (v: string) => itens.filter(i => i.teste_funcionamento === v).length;
@@ -133,7 +139,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
 
   function novaPorta() {
     setEditando({
-      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: null, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
+      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: bloco || null, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
       tipo_servico: vistoria ? null : "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
       medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
     });
@@ -215,6 +221,25 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         </details>
       )}
 
+      {s.status === "em_andamento" && (
+        <div className="mb-3 rounded-xl border border-[#1a6b2f]/30 bg-[#1a6b2f]/5 p-3">
+          <p className="text-xs font-semibold text-gray-500">Bloco / Ala atual</p>
+          {bloco && !trocandoBloco ? (
+            <div className="mt-1 flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-lg font-bold text-[#1a6b2f]">{bloco}</span>
+              <button onClick={() => { setRascunhoBloco(""); setTrocandoBloco(true); }} className="h-10 rounded-lg bg-[#1a6b2f] px-4 text-sm font-bold text-white">Novo bloco</button>
+              <button onClick={() => definirBloco("")} className="h-10 rounded-lg bg-white px-3 text-sm font-semibold text-gray-500 ring-1 ring-gray-200">Limpar</button>
+            </div>
+          ) : (
+            <form className="mt-1 flex gap-2" onSubmit={e => { e.preventDefault(); if (rascunhoBloco.trim()) { definirBloco(rascunhoBloco); setTrocandoBloco(false); } }}>
+              <input value={rascunhoBloco} onChange={e => setRascunhoBloco(e.target.value)} placeholder="Ex.: Bloco A" autoFocus={trocandoBloco} className="h-11 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base" />
+              <button type="submit" className="h-11 rounded-lg bg-[#1a6b2f] px-4 text-sm font-bold text-white">Definir</button>
+              {trocandoBloco && <button type="button" onClick={() => setTrocandoBloco(false)} className="h-11 rounded-lg bg-white px-3 text-sm font-semibold text-gray-500 ring-1 ring-gray-200">Cancelar</button>}
+            </form>
+          )}
+          <p className="mt-1.5 text-[11px] text-gray-400">As próximas portas entram neste bloco automaticamente, até você abrir outro.</p>
+        </div>
+      )}
       <div className="mb-2 flex items-center"><h2 className="mr-auto text-sm font-bold text-gray-700">Portas</h2>
         {s.status === "em_andamento" && <button onClick={novaPorta} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Adicionar porta</button>}
       </div>
@@ -260,7 +285,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           existe={itens.some(i => i.id === editando.id)}
           somenteLeitura={s.status === "finalizado"}
           onFechar={() => setEditando(null)}
-          onSalvo={async it => { await salvarItemLocal(it); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
+          onSalvo={async it => { if (it.bloco_ala && it.bloco_ala !== bloco) definirBloco(it.bloco_ala); await salvarItemLocal(it); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
           onExcluir={async id => { await removerItemLocal(id); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
         />
       )}
