@@ -1,17 +1,14 @@
 /**
  * drive-backup-relatorio — Edge Function
- * Copia para o Google Drive o relatório (DTE/DTS) arquivado em public.relatorios_campo, na pasta do cliente:
- *   <pasta raiz>/<pasta do cliente>/DTE  (ou DTS)/<nome do arquivo>.pdf
- * Precisão: confere o SHA-256 do arquivo guardado antes de enviar e baixa a cópia do Drive depois de enviar para
- * conferir que os bytes são idênticos. Nunca apaga nem sobrescreve nada no Drive.
- *
- * Chamada: { "relatorio_id": "<uuid>" } por usuário logado (quem gerou o relatório ou administrador).
- * Segredos (Supabase → Edge Functions → Secrets):
- *   DRIVE_ROOT_FOLDER_ID            id da pasta raiz onde ficam as pastas dos clientes (obrigatório)
- *   GOOGLE_SERVICE_ACCOUNT_JSON     conta de serviço (já usada em sync-google-sheets); a pasta raiz precisa estar compartilhada com ela como Editor
- *                                   e ser de um DRIVE COMPARTILHADO (conta de serviço não tem espaço próprio no Meu Drive)
- *   — ou, para pasta comum do Meu Drive —
- *   GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN   (autorização da sua conta Google, escopo drive)
+ * Dois usos (sempre por usuário logado):
+ *  1) { "relatorio_id": "<uuid>" } → copia o relatório (DTE/DTS) arquivado em public.relatorios_campo para o Google Drive:
+ *       <pasta raiz>/<pasta do cliente>/DTE  (ou DTS)/<nome do arquivo>.pdf
+ *     Confere o SHA-256 do arquivo guardado antes de enviar e baixa a cópia do Drive depois para conferir que é idêntica.
+ *     Nunca apaga nem sobrescreve nada no Drive.
+ *  2) { "cliente_id": "<uuid>" } → localiza (pelo CNPJ) ou cria a pasta do cliente na pasta raiz e grava em clientes.drive_pasta_id.
+ *     O resultado (ou o motivo da falha) fica em clientes.drive_pasta_erro para o card do cliente mostrar.
+ * Segredos: DRIVE_ROOT_FOLDER_ID e (GOOGLE_DRIVE_CLIENT_ID + GOOGLE_DRIVE_CLIENT_SECRET + GOOGLE_DRIVE_REFRESH_TOKEN)
+ *           ou GOOGLE_SERVICE_ACCOUNT_JSON (só funciona em Drive compartilhado).
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -44,27 +41,84 @@ async function tokenGoogle(): Promise<string> {
 
 const API = "https://www.googleapis.com/drive/v3";
 const FLAGS = "supportsAllDrives=true&includeItemsFromAllDrives=true";
+type Pasta = { id: string; name: string };
+type Cli = { id: string; nome: string | null; cnpj: string | null; drive_pasta_id: string | null };
+
+class DriveApi {
+  constructor(private tk: string) {}
+  private get H() { return { Authorization: `Bearer ${this.tk}` }; }
+  async get(path: string) { const r = await fetch(`${API}${path}`, { headers: this.H }); if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 200)}`); return r.json(); }
+  async listar(q: string) { return (await this.get(`/files?q=${encodeURIComponent(q)}&fields=files(id,name,appProperties)&pageSize=1000&${FLAGS}`)).files as (Pasta & { appProperties?: Record<string, string> })[]; }
+  async criarPasta(nome: string, pai: string) {
+    const r = await fetch(`${API}/files?supportsAllDrives=true&fields=id`, { method: "POST", headers: { ...this.H, "Content-Type": "application/json" }, body: JSON.stringify({ name: nome, mimeType: "application/vnd.google-apps.folder", parents: [pai] }) });
+    if (!r.ok) throw new Error(`Drive ao criar pasta ${r.status}: ${(await r.text()).slice(0, 200)}`); return (await r.json()).id as string;
+  }
+  async enviar(meta: Record<string, unknown>, bytes: Uint8Array) {
+    const f = `pb${crypto.randomUUID()}`; const enc = new TextEncoder();
+    const corpo = new Uint8Array([...enc.encode(`--${f}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${f}\r\nContent-Type: application/pdf\r\n\r\n`), ...bytes, ...enc.encode(`\r\n--${f}--`)]);
+    return await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id`, { method: "POST", headers: { ...this.H, "Content-Type": `multipart/related; boundary=${f}` }, body: corpo });
+  }
+  async baixar(id: string) { return await fetch(`${API}/files/${id}?alt=media&supportsAllDrives=true`, { headers: this.H }); }
+}
+
+// Pasta do cliente: a vinculada; senão a que tem o CNPJ (14 dígitos) no nome; senão cria "CNPJ - NOME". Nome NUNCA é usado para achar (nomes repetem).
+async function pastaDoCliente(drive: DriveApi, raiz: string, cl: Cli): Promise<{ id: string; criada: boolean }> {
+  if (cl.drive_pasta_id) {
+    try { const f = await drive.get(`/files/${cl.drive_pasta_id}?fields=id,mimeType,trashed&${FLAGS}`); if (f.trashed || f.mimeType !== "application/vnd.google-apps.folder") throw new Error("pasta na lixeira ou inválida"); }
+    catch (e) { throw new Error(`A pasta vinculada ao cliente não está acessível (${(e as Error).message}). Vincule outra pasta no card do cliente.`); }
+    return { id: cl.drive_pasta_id, criada: false };
+  }
+  const cnpj = digitos(cl.cnpj ?? "");
+  if (cnpj.length !== 14) throw new Error("Cliente sem CNPJ válido no cadastro. Cadastre o CNPJ (14 dígitos) ou vincule uma pasta do Drive no card do cliente.");
+  const pastas = await drive.listar(`'${raiz}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const achadas = pastas.filter(p => digitos(p.name).includes(cnpj));
+  if (achadas.length > 1) throw new Error("Há mais de uma pasta com este CNPJ na pasta raiz do Drive. Vincule a correta no card do cliente.");
+  if (achadas[0]) return { id: achadas[0].id, criada: false };
+  return { id: await drive.criarPasta(`${cnpj} - ${(cl.nome ?? "").trim()}`.slice(0, 180), raiz), criada: true };
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  let relId = "";
+  let relId = ""; let cliId = "";
+  const gravarCliente = async (id: string, campos: Record<string, unknown>) => {
+    const { error } = await sb.from("clientes").update(campos).eq("id", id);
+    if (error && "drive_pasta_id" in campos) await sb.from("clientes").update({ drive_pasta_id: campos.drive_pasta_id }).eq("id", id); // migration do status ainda não rodou
+  };
   try {
-    // quem chama
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: u } = await sb.auth.getUser(jwt);
     if (!u?.user) return json({ ok: false, erro: "Não autenticado." }, 401);
-    relId = String((await req.json().catch(() => ({}))).relatorio_id ?? "");
-    if (!relId) return json({ ok: false, erro: "relatorio_id ausente." }, 400);
+    const corpoReq = await req.json().catch(() => ({}));
+    relId = String(corpoReq.relatorio_id ?? ""); cliId = String(corpoReq.cliente_id ?? "");
+    const { data: usu } = await sb.from("usuarios").select("perfil").eq("id", u.user.id).maybeSingle();
+    if (!usu) return json({ ok: false, erro: "Usuário sem acesso ao sistema." }, 403);
+    const raiz = Deno.env.get("DRIVE_ROOT_FOLDER_ID");
 
+    // ───── Modo 2: pasta do cliente ─────
+    if (cliId) {
+      const { data: cl } = await sb.from("clientes").select("id, nome, cnpj, drive_pasta_id").eq("id", cliId).maybeSingle();
+      if (!cl) return json({ ok: false, erro: "Cliente não encontrado." }, 404);
+      try {
+        if (!raiz) throw new Error("DRIVE_ROOT_FOLDER_ID não configurado no Supabase.");
+        const p = await pastaDoCliente(new DriveApi(await tokenGoogle()), raiz, cl as Cli);
+        await gravarCliente(cl.id, { drive_pasta_id: p.id, drive_pasta_erro: null, drive_pasta_em: new Date().toISOString() });
+        return json({ ok: true, pasta_id: p.id, criada: p.criada });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        await gravarCliente(cl.id, { drive_pasta_erro: msg.slice(0, 400) });
+        return json({ ok: false, erro: msg });
+      }
+    }
+
+    // ───── Modo 1: backup do relatório ─────
+    if (!relId) return json({ ok: false, erro: "Informe relatorio_id ou cliente_id." }, 400);
     const { data: rel } = await sb.from("relatorios_campo").select("*").eq("id", relId).maybeSingle();
     if (!rel) return json({ ok: false, erro: "Relatório não encontrado." }, 404);
-    const { data: usu } = await sb.from("usuarios").select("perfil").eq("id", u.user.id).maybeSingle();
-    if (rel.gerado_por !== u.user.id && usu?.perfil !== "admin") return json({ ok: false, erro: "Sem permissão." }, 403);
+    if (rel.gerado_por !== u.user.id && usu.perfil !== "admin") return json({ ok: false, erro: "Sem permissão." }, 403);
     if (rel.drive_file_id) return json({ ok: true, ja_enviado: true });
 
     const falha = async (msg: string) => { await sb.from("relatorios_campo").update({ drive_erro: msg.slice(0, 400) }).eq("id", relId); return json({ ok: false, erro: msg }); };
-    const raiz = Deno.env.get("DRIVE_ROOT_FOLDER_ID");
     if (!raiz) return await falha("DRIVE_ROOT_FOLDER_ID não configurado.");
 
     // 1) o arquivo guardado continua exatamente igual ao registrado?
@@ -74,50 +128,32 @@ serve(async (req) => {
     const sha = hex(await crypto.subtle.digest("SHA-256", bytes));
     if (sha !== rel.sha256) return await falha("Impressão digital (SHA-256) do arquivo guardado não confere com o registro. Envio ao Drive cancelado.");
 
-    const tk = await tokenGoogle();
-    const H = { Authorization: `Bearer ${tk}` };
-    const gget = async (path: string) => { const r = await fetch(`${API}${path}`, { headers: H }); if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 200)}`); return r.json(); };
-    const listar = async (q: string) => (await gget(`/files?q=${encodeURIComponent(q)}&fields=files(id,name,appProperties)&pageSize=1000&${FLAGS}`)).files as { id: string; name: string; appProperties?: Record<string, string> }[];
-    const criarPasta = async (nome: string, pai: string) => {
-      const r = await fetch(`${API}/files?supportsAllDrives=true&fields=id`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ name: nome, mimeType: "application/vnd.google-apps.folder", parents: [pai] }) });
-      if (!r.ok) throw new Error(`Drive ao criar pasta ${r.status}: ${(await r.text()).slice(0, 200)}`); return (await r.json()).id as string;
-    };
+    const drive = new DriveApi(await tokenGoogle());
 
     // 2) pasta do cliente
     const { data: sv } = await sb.from("servicos_campo").select("cliente_id, cliente_nome, tipo").eq("id", rel.servico_id).maybeSingle();
     if (!sv) return await falha("Serviço do relatório não encontrado.");
     const { data: cl } = sv.cliente_id ? await sb.from("clientes").select("id, nome, cnpj, drive_pasta_id").eq("id", sv.cliente_id).maybeSingle() : { data: null };
-    const nomeCli = (cl?.nome ?? sv.cliente_nome ?? "").trim(); const cnpj = digitos(cl?.cnpj ?? "");
-    let pastaCli: string | null = cl?.drive_pasta_id ?? null;
-    if (pastaCli) {
-      try { const f = await gget(`/files/${pastaCli}?fields=id,mimeType,trashed&${FLAGS}`); if (f.trashed || f.mimeType !== "application/vnd.google-apps.folder") throw new Error("pasta na lixeira ou inválida"); }
-      catch (e) { return await falha(`A pasta do cliente vinculada não está acessível (${(e as Error).message}). Vincule outra pasta no card do cliente.`); }
-    } else {
-      // A pasta do cliente é identificada SÓ pelo CNPJ (nome pode repetir entre clientes diferentes).
-      if (cnpj.length !== 14) return await falha("Cliente sem CNPJ válido no cadastro. Cadastre o CNPJ ou vincule a pasta do Drive no card do cliente.");
-      const pastas = await listar(`'${raiz}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-      const achadas = pastas.filter(p => digitos(p.name).includes(cnpj));
-      if (achadas.length > 1) return await falha("Há mais de uma pasta com este CNPJ na pasta raiz. Vincule a correta no card do cliente.");
-      pastaCli = achadas[0]?.id ?? await criarPasta(`${cnpj} - ${nomeCli}`.slice(0, 180), raiz);
-      if (cl?.id) await sb.from("clientes").update({ drive_pasta_id: pastaCli }).eq("id", cl.id);
-    }
-    // subpasta DTE / DTS
+    if (!cl) return await falha("Serviço sem cliente cadastrado vinculado. Vincule o cliente para enviar ao Drive.");
+    let pastaCli: string;
+    try {
+      const p = await pastaDoCliente(drive, raiz, cl as Cli); pastaCli = p.id;
+      if (!cl.drive_pasta_id) await gravarCliente(cl.id, { drive_pasta_id: p.id, drive_pasta_erro: null, drive_pasta_em: new Date().toISOString() });
+    } catch (e) { const m = e instanceof Error ? e.message : String(e); await gravarCliente(cl.id, { drive_pasta_erro: m.slice(0, 400) }); return await falha(m); }
+
     const sub = rel.tipo === "vistoria" ? "DTS" : "DTE";
-    const subs = await listar(`'${pastaCli}' in parents and name='${sub}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const pastaSub = subs[0]?.id ?? await criarPasta(sub, pastaCli);
+    const subs = await drive.listar(`'${pastaCli}' in parents and name='${sub}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const pastaSub = subs[0]?.id ?? await drive.criarPasta(sub, pastaCli);
 
     // 3) já existe esse mesmo arquivo (mesma impressão digital)? reaproveita; nome igual com conteúdo diferente → acrescenta a versão no nome
     let nome = rel.nome_arquivo as string;
-    const iguais = await listar(`'${pastaSub}' in parents and trashed=false and name contains '${esc(nome.replace(/\.pdf$/i, ""))}'`);
+    const iguais = await drive.listar(`'${pastaSub}' in parents and trashed=false and name contains '${esc(nome.replace(/\.pdf$/i, ""))}'`);
     const dup = iguais.find(f => f.appProperties?.sha256 === sha);
     let fileId: string;
     if (dup) fileId = dup.id;
     else {
       if (iguais.some(f => f.name === nome)) nome = nome.replace(/\.pdf$/i, ` (v${rel.versao}).pdf`);
-      const fronteira = `pb${crypto.randomUUID()}`; const enc = new TextEncoder();
-      const meta = JSON.stringify({ name: nome, parents: [pastaSub], mimeType: "application/pdf", appProperties: { sha256: sha, relatorio_id: relId, registro: rel.registro, versao: String(rel.versao) } });
-      const corpo = new Uint8Array([...enc.encode(`--${fronteira}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${fronteira}\r\nContent-Type: application/pdf\r\n\r\n`), ...bytes, ...enc.encode(`\r\n--${fronteira}--`)]);
-      const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id`, { method: "POST", headers: { ...H, "Content-Type": `multipart/related; boundary=${fronteira}` }, body: corpo });
+      const up = await drive.enviar({ name: nome, parents: [pastaSub], mimeType: "application/pdf", appProperties: { sha256: sha, relatorio_id: relId, registro: rel.registro, versao: String(rel.versao) } }, bytes);
       if (!up.ok) {
         const t = await up.text();
         return await falha(/storageQuota|do not have storage quota/i.test(t) ? "O Google não permite que a conta de serviço grave em pasta comum do Meu Drive. Use um Drive compartilhado como pasta raiz ou configure GOOGLE_DRIVE_REFRESH_TOKEN." : `Drive ${up.status}: ${t.slice(0, 200)}`);
@@ -125,7 +161,7 @@ serve(async (req) => {
       fileId = (await up.json()).id;
     }
     // 4) confere a cópia no Drive byte a byte
-    const volta = await fetch(`${API}/files/${fileId}?alt=media&supportsAllDrives=true`, { headers: H });
+    const volta = await drive.baixar(fileId);
     if (!volta.ok) return await falha(`Não consegui conferir a cópia no Drive (${volta.status}).`);
     if (hex(await crypto.subtle.digest("SHA-256", await volta.arrayBuffer())) !== sha) return await falha("A cópia no Drive não confere com o original (SHA-256 diferente).");
 

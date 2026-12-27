@@ -56,6 +56,16 @@ async function arquivarUm(servicoId: string): Promise<"feito" | "aguardar" | "de
   throw new Error("não consegui reservar a versão do arquivo");
 }
 
+// Localiza (pelo CNPJ) ou cria a pasta do cliente no Drive e grava o resultado no cadastro
+export async function garantirPastaDrive(clienteId: string): Promise<{ ok: boolean; criada?: boolean; erro?: string }> {
+  try {
+    const { data, error } = await supabase.functions.invoke("drive-backup-relatorio", { body: { cliente_id: clienteId } });
+    if (error) return { ok: false, erro: error.message };
+    const d = data as { ok?: boolean; criada?: boolean; erro?: string } | null;
+    return d?.ok ? { ok: true, criada: !!d.criada } : { ok: false, erro: d?.erro ?? "falha desconhecida" };
+  } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
+}
+
 // Roda após cada sincronização bem-sucedida
 export async function processarArquivamentos(): Promise<void> {
   if (!navigator.onLine) return;

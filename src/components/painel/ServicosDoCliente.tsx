@@ -1,20 +1,17 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink, FileDown, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/hooks/useAuth";
+import { PastaDriveCliente } from "@/components/painel/PastaDriveCliente";
 import { baixarPdfServico } from "@/lib/campoPdf";
 import { baixarPorCaminho, pedirBackupDrive, type RelatorioArquivado } from "@/lib/campoRelatorio";
 import { nomeMaterial, type Item, type Servico } from "@/lib/campoOffline";
 
 // Aba "Visitas" do card do cliente: tudo que foi feito em campo. Serviço finalizado → relatório arquivado (arquivo idêntico ao original) + backup no Drive.
 export function ServicosDoCliente({ clienteId, clienteNome }: { clienteId: string; clienteNome: string }) {
-  const { usuario } = useAuth();
   const [lista, setLista] = useState<Servico[] | null>(null);
   const [rels, setRels] = useState<Record<string, RelatorioArquivado[]>>({});
   const [gerando, setGerando] = useState<string | null>(null);
   const [msg, setMsg] = useState<string>("");
-  const [pasta, setPasta] = useState<string | null | undefined>(undefined);
-  const [link, setLink] = useState("");
 
   async function carregar() {
     const { data } = await supabase.from("servicos_campo").select("*").or(`cliente_id.eq.${clienteId},cliente_nome.ilike.${clienteNome.replace(/[,()]/g, " ")}`).order("data_servico", { ascending: false });
@@ -29,7 +26,6 @@ export function ServicosDoCliente({ clienteId, clienteNome }: { clienteId: strin
   }
   useEffect(() => {
     carregar();
-    supabase.from("clientes").select("drive_pasta_id").eq("id", clienteId).maybeSingle().then(({ data, error }) => setPasta(error ? undefined : ((data as { drive_pasta_id?: string | null } | null)?.drive_pasta_id ?? null)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clienteId, clienteNome]);
 
@@ -49,26 +45,11 @@ export function ServicosDoCliente({ clienteId, clienteNome }: { clienteId: strin
     setMsg(x.ok ? "Backup enviado ao Drive." : `Não consegui enviar ao Drive: ${x.erro}`);
     await carregar(); setGerando(null);
   }
-  async function vincular() {
-    const id = link.match(/folders\/([\w-]+)/)?.[1] ?? (/^[\w-]{20,}$/.test(link.trim()) ? link.trim() : null);
-    if (!id) { setMsg("Cole o link da pasta do Drive (https://drive.google.com/drive/folders/…)."); return; }
-    const { error } = await supabase.from("clientes").update({ drive_pasta_id: id }).eq("id", clienteId);
-    if (error) setMsg(`Não consegui vincular: ${error.message}`); else { setPasta(id); setLink(""); setMsg("Pasta vinculada. Os próximos relatórios deste cliente vão para ela."); }
-  }
-
   if (lista === null) return <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-gray-300" /></div>;
 
   return (
     <div className="space-y-2">
-      {usuario?.perfil === "admin" && pasta !== undefined && (
-        <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-xs text-gray-600">
-          <p><b>Pasta do cliente no Google Drive:</b> {pasta ? <a className="text-[#1a6b2f] underline" href={`https://drive.google.com/drive/folders/${pasta}`} target="_blank" rel="noreferrer">vinculada</a> : "será criada ou localizada automaticamente no primeiro relatório."}</p>
-          <div className="mt-1.5 flex gap-1.5">
-            <input value={link} onChange={e => setLink(e.target.value)} placeholder="Colar link de uma pasta existente para vincular" className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs" />
-            <button onClick={vincular} className="rounded-md bg-white px-2.5 py-1 text-xs font-bold text-gray-700 ring-1 ring-gray-300">Vincular</button>
-          </div>
-        </div>
-      )}
+      <PastaDriveCliente clienteId={clienteId} />
       {msg && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{msg}</p>}
       {lista.length === 0 && <p className="py-8 text-center text-sm text-gray-400">Nenhuma visita registrada no Serviço de Campo.</p>}
       {lista.map(s => {

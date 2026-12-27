@@ -11,6 +11,8 @@ import {
 import { cn } from "@/lib/utils";
 import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
 import { ServicosDoCliente } from "@/components/painel/ServicosDoCliente";
+import { PastaDriveCliente } from "@/components/painel/PastaDriveCliente";
+import { garantirPastaDrive } from "@/lib/campoRelatorio";
 import { detectarDuplicados, ModalDuplicados, type InfoDuplicado, type ClienteDup } from "@/components/painel/DuplicadosClientes";
 
 export const Route = createFileRoute("/painel/clientes")({
@@ -560,6 +562,10 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
                 <Row icon={<FileText className="h-3.5 w-3.5" />} label="CNPJ" value={cliente.cnpj} />
               </section>
             )}
+            <section>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Backup no Google Drive</p>
+              <PastaDriveCliente clienteId={cliente.id} />
+            </section>
             {cliente.observacoes && (
               <section>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Observações</p>
@@ -1073,10 +1079,10 @@ function ClientesPage() {
 
     // status_manual só existe depois da migration 20261216; sem ela, salva sem o campo
     const salvarCom = (p: Record<string, unknown>) => editando
-      ? supabase.from("clientes").update(p).eq("id", editando.id)
-      : supabase.from("clientes").insert(p);
-    let { error } = await salvarCom({ ...payload, status_manual: form.status_manual });
-    if (error && /status_manual/i.test(error.message)) ({ error } = await salvarCom(payload));
+      ? supabase.from("clientes").update(p).eq("id", editando.id).select("id")
+      : supabase.from("clientes").insert(p).select("id");
+    let { data: salvos, error } = await salvarCom({ ...payload, status_manual: form.status_manual });
+    if (error && /status_manual/i.test(error.message)) ({ data: salvos, error } = await salvarCom(payload));
 
     if (error) {
       setErro(error.message);
@@ -1084,6 +1090,9 @@ function ClientesPage() {
       // espelha no portal do cliente (só admin tem permissão; os demais ficam para a sincronização automática)
       const cnpjSalvo = (form.cnpj ?? "").replace(/\D/g, "");
       if (cnpjSalvo) void ponte("sincronizar", { cnpj: cnpjSalvo });
+      // backup no Drive: com CNPJ válido, localiza a pasta do cliente ou cria uma (o resultado aparece no card do cliente)
+      const idSalvo = editando?.id ?? (salvos as { id: string }[] | null)?.[0]?.id;
+      if (cnpjSalvo.length === 14 && idSalvo) void garantirPastaDrive(idSalvo);
       setModalAberto(false);
       setEditando(null);
       await carregar();
