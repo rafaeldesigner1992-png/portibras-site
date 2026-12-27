@@ -3,7 +3,9 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { EditorDefeitos } from "@/components/painel/EditorDefeitos";
 import {
+  ClipboardList,
   Settings,
   LayoutDashboard,
   Users,
@@ -65,6 +67,7 @@ const SECOES = [
   { id: "crm", label: "CRM", icon: Users },
   { id: "financeiro", label: "Financeiro", icon: DollarSign },
   { id: "notificacoes", label: "Notificações", icon: Bell },
+  { id: "campo", label: "App de campo", icon: ClipboardList },
 ] as const;
 
 type SecaoId = (typeof SECOES)[number]["id"];
@@ -655,6 +658,7 @@ const CONTEUDO: Record<SecaoId, React.FC> = {
   crm: SecaoCRM,
   financeiro: SecaoFinanceiro,
   notificacoes: NotificacoesSecao,
+  campo: EditorDefeitos,
 };
 
 // ─── Página principal ─────────────────────────────────────────────────────────
