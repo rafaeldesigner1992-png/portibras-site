@@ -936,3 +936,9 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 .logi-relogio:hover { background: rgba(15,23,42,.09); }
 .painel-dark .logi-relogio { color: rgba(255,255,255,.9); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.10); }
 .painel-dark .logi-relogio:hover { background: rgba(255,255,255,.09); }
+
+/* Painel em tela grande de computador: amplia tudo que usa rem (textos, espaçamentos, menu) para não ficar miúdo */
+@media (min-width: 1400px) { html:has(.painel-shell) { font-size: 106.25%; } }
+@media (min-width: 1600px) { html:has(.painel-shell) { font-size: 112.5%; } }
+@media (min-width: 1900px) { html:has(.painel-shell) { font-size: 125%; } }
+@media (min-width: 2400px) { html:has(.painel-shell) { font-size: 150%; } }
