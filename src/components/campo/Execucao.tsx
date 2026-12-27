@@ -198,7 +198,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         if (vistoria) {
           if (normaIncompleta(it.itens_norma)) av.push(`${nome}: falta conferir os itens obrigatórios da NBR`);
           else if (faltamNorma(it.itens_norma).length && it.teste_funcionamento === "Conforme") av.push(`${nome}: marcada como Conforme, mas há item não conforme: ${faltamNorma(it.itens_norma).join(", ")}`);
-          if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto da porta`);
+          if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !(await temFoto(it.id, "depois")) && !it.foto_depois) av.push(`${nome}: falta a foto do defeito`);
           const ex = exigenciasVistoria(it);
           if (ex.medidas === "lae" && !(it.medida_largura && it.medida_altura && it.medida_espessura)) av.push(`${nome}: porta condenada, faltam as medidas (largura, altura e espessura)`);
           if (ex.medidas === "la" && !(it.medida_largura && it.medida_altura)) av.push(`${nome}: contramarco condenado, faltam as medidas (largura e altura)`);
@@ -394,7 +394,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   const faltasCond: string[] = [];
   if (i.execucao_possivel && Object.values(i.condenados ?? {}).some(v => v > 0) && !(vistoria && i.teste_funcionamento === "Conforme")) {
     if (vistoria && !i.teste_funcionamento) faltasCond.push("a situação da porta");
-    if (!temF("antes")) faltasCond.push(vistoria ? "a foto da porta" : "a foto ANTES do condenado");
+    if (!vistoria && !temF("antes")) faltasCond.push("a foto ANTES do condenado");
     if (vistoria && !temF("depois")) faltasCond.push("a foto do defeito");
   }
   if (vistoria && ex.pintura && !temF("cor")) faltasCond.push("a foto da cor da porta");
@@ -500,7 +500,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
             {i.teste_funcionamento === "Conforme" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">Porta conforme: não precisa de foto (economiza tempo e espaço no documento).</p>}
             {i.teste_funcionamento && i.teste_funcionamento !== "Conforme" && (
               <>
-                <div className="flex gap-2">{foto("antes", "Foto da porta")}{foto("depois", "Foto do defeito 1")}</div>
+                <div className="flex gap-2">{foto("antes", "Foto da porta (opcional)")}{foto("depois", "Foto do defeito 1")}</div>
                 {extraAbertas > 0 && <div className="grid grid-cols-2 gap-2">{FOTOS_EXTRAS.slice(0, extraAbertas).map((t, n) => <div key={t} className="flex">{foto(t, `Foto do defeito ${n + 2}`)}</div>)}</div>}
                 {!somenteLeitura && extraAbertas < FOTOS_EXTRAS.length && <button type="button" onClick={() => setExtraAbertas(n => n + 1)} className="h-11 w-full rounded-xl border border-dashed border-gray-300 text-sm font-semibold text-gray-500 active:bg-gray-50">+ Mais uma foto do defeito</button>}
               </>
