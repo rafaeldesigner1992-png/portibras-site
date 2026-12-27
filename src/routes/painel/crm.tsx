@@ -2729,7 +2729,7 @@ function CrmPage() {
   const [atualizandoCard, setAtualizandoCard] = useState(false);
   const [orcPendentes, setOrcPendentes] = useState(0);
   const [salvandoCard, setSalvandoCard] = useState(false);
-  const [abaCard, setAbaCard] = useState<"historico" | "orcamento" | "manutencao" | "propostas" | "estrategista">("historico");
+  const [abaCard, setAbaCard] = useState<"dados" | "historico" | "orcamento" | "manutencao" | "propostas" | "estrategista">("historico");
 
   // ── Orçamento Conta Azul ───────────────────────────────────────────────────
   interface OrcamentoCA {
@@ -3679,6 +3679,159 @@ function CrmPage() {
     </div>
   );
 
+  const renderBotoesSalvar = (compacto: boolean) => cardAberto && (
+    <div className={compacto ? "flex flex-shrink-0 gap-2 border-t border-gray-100 bg-[var(--pd-solid)] p-2" : "sticky bottom-0 mt-auto space-y-2 border-t border-gray-100 bg-[var(--pd-solid)] p-3"}>
+      <button
+        disabled={atualizandoCard || salvandoCard}
+        onClick={async () => {
+          setAtualizandoCard(true);
+          try {
+            const msg = await atualizarOrcRef.current?.();
+            await carregarConversas(cardAberto.id);
+            await carregarPropostas(cardAberto.id);
+            setToast({ msg: msg || "Tudo atualizado e gravado no Histórico e nas Propostas", tipo: "sucesso" });
+          } catch (e) { setToast({ msg: `Erro ao atualizar: ${(e as Error).message}`, tipo: "erro" }); }
+          finally { setAtualizandoCard(false); }
+        }}
+        className={cn("flex items-center justify-center gap-2 rounded-lg border border-sky-500/60 bg-sky-500/10 px-3 text-sm font-semibold text-sky-300 hover:bg-sky-500/20 disabled:opacity-50", compacto ? "h-12 flex-1" : "w-full py-2.5")}
+        title="Salva as edições, puxa de novo o Conta Azul e grava no Histórico e nas Propostas"
+      >
+        {atualizandoCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+        {atualizandoCard ? "Atualizando…" : "Atualizar tudo"}
+      </button>
+      <button
+        disabled={salvandoCard || orcPendentes === 0}
+        onClick={async () => {
+          setSalvandoCard(true);
+          try { await salvarOrcRef.current?.(); setToast({ msg: "Alterações salvas", tipo: "sucesso" }); }
+          catch (e) { setToast({ msg: `Erro ao salvar: ${(e as Error).message}`, tipo: "erro" }); }
+          finally { setSalvandoCard(false); }
+        }}
+        className={cn("flex items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", compacto ? "h-12 flex-1" : "w-full py-2.5",
+          orcPendentes > 0 ? "bg-[#1a6b2f] text-white hover:bg-[#155824]" : "border border-gray-200 text-gray-400")}
+      >
+        {salvandoCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+        {orcPendentes > 0 ? `Salvar alterações (${orcPendentes})` : "Tudo salvo"}
+      </button>
+    </div>
+  );
+  const colunaDados = cardAberto && (
+    <>
+      {/* Dados de contato */}
+      <div className="px-5 py-4 border-b border-gray-100 space-y-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Contato</p>
+        {cardAberto.telefone && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Phone className="h-4 w-4 text-gray-300 flex-shrink-0" />
+            <span>{cardAberto.telefone}</span>
+          </div>
+        )}
+        {cardAberto.email && (
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <Mail className="h-4 w-4 text-gray-300 flex-shrink-0" />
+            <span className="break-all">{cardAberto.email}</span>
+          </div>
+        )}
+        {(valoresPorLead[cardAberto.id]?.valor ?? cardAberto.valor_estimado) ? (
+          <div className="flex items-center gap-2 text-sm">
+            <FileText className="h-4 w-4 text-gray-300 flex-shrink-0" />
+            <span className="font-semibold text-[#1a6b2f]">
+              {(valoresPorLead[cardAberto.id]?.valor ?? cardAberto.valor_estimado!).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              {valoresPorLead[cardAberto.id] && (
+                <span className="ml-1 text-xs font-normal text-gray-400">
+                  ({valoresPorLead[cardAberto.id].tipo === "manutencao" ? "proposta manutenção" : "orçamento"})
+                </span>
+              )}
+            </span>
+          </div>
+        ) : null}
+        {cardAberto.prazo && (
+          <div className={cn("flex items-center gap-2 text-sm", cardAberto.prazo < hoje ? "text-red-500" : "text-gray-600")}>
+            <Calendar className="h-4 w-4 flex-shrink-0 text-gray-300" />
+            <span>{cardAberto.prazo < hoje && "⚠ "}{new Date(cardAberto.prazo + "T00:00:00").toLocaleDateString("pt-BR")}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Próximo Contato / Tarefa */}
+      <div className="px-5 py-4 border-b border-gray-100">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Próximo Contato / Tarefa</p>
+        <ProximoContatoInline lead={cardAberto} onSave={async (data, motivo) => {
+          await supabase.from("crm_leads").update({ proximo_contato: data }).eq("id", cardAberto.id);
+          setLeads(prev => prev.map(l => l.id === cardAberto.id ? { ...l, proximo_contato: data } : l));
+          setCardAberto(prev => prev ? { ...prev, proximo_contato: data } : prev);
+          // Grava no histórico se tiver data e motivo
+          if (data) {
+            const dtFmt = new Date(data + "T00:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
+            const textoHistorico = motivo
+              ? `📅 **Próximo contato agendado:** ${dtFmt}\n📝 **Motivo:** ${motivo}`
+              : `📅 **Próximo contato agendado:** ${dtFmt}`;
+            await supabase.from("crm_conversas").insert({ lead_id: cardAberto.id, texto: textoHistorico, autor: "Sistema" });
+            await carregarConversas(cardAberto.id);
+          }
+        }} />
+      </div>
+
+      {/* Endereços */}
+      {(cardAberto.endereco_fiscal || cardAberto.endereco_atendimento) && (
+        <div className="px-5 py-4 border-b border-gray-100 space-y-3">
+          {cardAberto.endereco_fiscal && (
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Endereço Fiscal</p>
+              <p className="flex items-start gap-1.5 text-sm text-gray-600">
+                <MapPin className="h-3.5 w-3.5 text-gray-300 mt-0.5 flex-shrink-0" />{cardAberto.endereco_fiscal}
+              </p>
+            </div>
+          )}
+          {cardAberto.endereco_atendimento && (
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Endereço de Atendimento</p>
+              <p className="flex items-start gap-1.5 text-sm text-gray-600">
+                <Navigation className="h-3.5 w-3.5 text-[#1a6b2f] mt-0.5 flex-shrink-0" />{cardAberto.endereco_atendimento}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Datas de maturação */}
+      <div className="px-5 py-4 border-b border-gray-100 space-y-2">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Lead criado em</p>
+          <p className="text-sm text-gray-600">
+            {new Date(cardAberto.data_inicio ?? cardAberto.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
+          </p>
+        </div>
+        {cardAberto.data_fechamento && (
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">
+              {cardAberto.etapa === "perdido" ? "Perdido em" : "Fechado em"}
+            </p>
+            <p className="text-sm text-gray-600">
+              {new Date(cardAberto.data_fechamento).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
+            </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              {(() => {
+                const inicio = new Date(cardAberto.data_inicio ?? cardAberto.criado_em);
+                const fim = new Date(cardAberto.data_fechamento!);
+                const dias = Math.round((fim.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24));
+                return dias === 0 ? "Mesmo dia" : dias === 1 ? "1 dia de maturação" : `${dias} dias de maturação`;
+              })()}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Observações */}
+      {cardAberto.observacoes && (
+        <div className="px-5 py-4">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Observações</p>
+          <p className="text-sm text-gray-600 whitespace-pre-wrap">{cardAberto.observacoes}</p>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="flex h-full">
       {/* Toast de notificação */}
@@ -4135,13 +4288,13 @@ function CrmPage() {
         <div className={cn("fixed inset-0 z-50 flex flex-col transition-colors duration-700", cardAberto.etapa === "fechado" ? "bg-[#ecfdf3]" : "bg-white")}>
           {festa && <Comemoracao nome={usuarioFesta?.nome ?? ""} valor={festa.valor} onFim={() => setFesta(null)} />}
           {/* Header */}
-          <div className={cn("flex items-center justify-between px-6 py-4 border-b flex-shrink-0 transition-colors duration-700", cardAberto.etapa === "fechado" ? "border-emerald-200 bg-[#dcfce9]" : "border-gray-200 bg-white")}>
-            <div className="flex items-center gap-4 min-w-0">
-              <button onClick={() => setCardAberto(null)} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 flex-shrink-0" title="Fechar">
+          <div className={cn("flex flex-shrink-0 flex-col gap-2 border-b px-3 py-3 transition-colors duration-700 md:flex-row md:items-center md:justify-between md:gap-0 md:px-6 md:py-4", cardAberto.etapa === "fechado" ? "border-emerald-200 bg-[#dcfce9]" : "border-gray-200 bg-white")}>
+            <div className="flex min-w-0 items-start gap-2 md:items-center md:gap-4">
+              <button onClick={() => setCardAberto(null)} className="flex-shrink-0 rounded-lg p-2.5 text-gray-400 hover:bg-gray-100 md:p-2" title="Fechar">
                 <X className="h-5 w-5" />
               </button>
               <div className="min-w-0">
-                <h2 className="text-lg font-bold text-gray-900 truncate">{cardAberto.nome}</h2>
+                <h2 className="text-lg font-bold leading-snug text-gray-900 max-md:line-clamp-2 md:truncate">{cardAberto.nome}</h2>
                 <div className="flex items-center gap-2 flex-wrap">
                   {cardAberto.empresa && <span className="text-sm text-gray-500">{cardAberto.empresa}</span>}
                   {cardAberto.cnpj && <span className="text-xs text-gray-400 font-mono">{formatCNPJ(cardAberto.cnpj)}</span>}
@@ -4149,7 +4302,7 @@ function CrmPage() {
                 <TempoDoCard criadoEm={cardAberto.criado_em} fechadoEm={cardAberto.data_fechamento} etapa={cardAberto.etapa} />
               </div>
             </div>
-            <div className="flex items-center gap-3 flex-shrink-0">
+            <div className="flex flex-shrink-0 items-center gap-2 md:gap-3">
               {/* Etapas rápidas */}
               <div className="hidden md:flex items-center gap-1.5">
                 {ETAPA_ORDER.map(e => (
@@ -4161,186 +4314,60 @@ function CrmPage() {
               </div>
               <button
                 onClick={() => enviarParaVistoria(cardAberto)}
-                className="flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100 transition-colors"
+                className="flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 transition-colors hover:bg-orange-100 max-md:h-11 max-md:flex-1 max-md:justify-center"
                 title="Enviar cliente para fila de vistoria técnica"
               >
-                <ClipboardCheck className="h-4 w-4" /> Enviar para Vistoria
+                <ClipboardCheck className="h-4 w-4" /> <span className="md:hidden">Vistoria</span><span className="hidden md:inline">Enviar para Vistoria</span>
               </button>
-              <button onClick={() => abrirModal(cardAberto)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50">
+              <button onClick={() => abrirModal(cardAberto)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 max-md:h-11 max-md:flex-1 max-md:justify-center">
                 <Pencil className="h-4 w-4" /> Editar
               </button>
             </div>
           </div>
 
           {/* Etapas em mobile */}
-          <div className="md:hidden px-4 py-2 border-b border-gray-100 flex items-center gap-1.5 flex-wrap bg-white flex-shrink-0">
+          <div className="md:hidden flex flex-shrink-0 items-center gap-1.5 overflow-x-auto border-b border-gray-100 bg-white px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {ETAPA_ORDER.map(e => (
               <button key={e} onClick={() => mudarEtapa(cardAberto, e)}
-                className={cn("rounded-full px-2.5 py-1 text-xs font-medium border transition-all", cardAberto.etapa === e ? cn(ETAPAS[e].bg, ETAPAS[e].cor, ETAPAS[e].border) : "bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100")}>
+                className={cn("flex-shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold border transition-all", cardAberto.etapa === e ? cn(ETAPAS[e].bg, ETAPAS[e].cor, ETAPAS[e].border) : "bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100")}>
                 {ETAPAS[e].label}
               </button>
             ))}
           </div>
 
-          {/* Corpo: layout 2 colunas em desktop */}
-          <div className="flex flex-1 min-h-0 overflow-hidden">
+          {/* Atalhos do lead no celular: ligar, WhatsApp, prazos e valor */}
+          <div className="md:hidden flex flex-shrink-0 items-center gap-2 overflow-x-auto border-b border-gray-100 bg-white px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {cardAberto.telefone && <a href={`tel:${cardAberto.telefone.replace(/[^\d+]/g, "")}`} className="flex h-10 flex-shrink-0 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-sm font-semibold text-white active:scale-95"><Phone className="h-4 w-4" />Ligar</a>}
+            {cardAberto.telefone && (() => { const d = cardAberto.telefone.replace(/\D/g, ""); const n = d.length <= 11 ? "55" + d : d; return <a href={`https://wa.me/${n}`} target="_blank" rel="noreferrer" className="flex h-10 flex-shrink-0 items-center gap-1.5 rounded-full border border-emerald-500 px-4 text-sm font-semibold text-emerald-600 active:scale-95"><MessageSquare className="h-4 w-4" />WhatsApp</a>; })()}
+            <button onClick={() => setAbaCard("dados")}
+              className={cn("flex h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold active:scale-95",
+                cardAberto.proximo_contato ? (cardAberto.proximo_contato < hoje ? "border-red-400 bg-red-50 text-red-600" : "border-blue-300 bg-blue-50 text-blue-700") : "border-dashed border-gray-300 text-gray-500")}>
+              <Bell className="h-4 w-4" />{cardAberto.proximo_contato ? `${cardAberto.proximo_contato < hoje ? "⚠ " : ""}${new Date(cardAberto.proximo_contato + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "Definir contato"}
+            </button>
+            {cardAberto.prazo && <span className={cn("flex h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold", cardAberto.prazo < hoje ? "border-red-400 bg-red-50 text-red-600" : "border-gray-300 text-gray-600")}><Calendar className="h-4 w-4" />Prazo {new Date(cardAberto.prazo + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span>}
+            {(valoresPorLead[cardAberto.id]?.valor ?? cardAberto.valor_estimado) ? <span className="flex h-10 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-[#1a6b2f]/40 px-3.5 text-sm font-bold text-[#1a6b2f]">{(valoresPorLead[cardAberto.id]?.valor ?? cardAberto.valor_estimado!).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}</span> : null}
+          </div>
+
+          {/* Corpo: coluna única no celular, 2 colunas no desktop */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
 
             {/* Coluna esquerda — info do lead */}
-            <div className="w-72 flex-shrink-0 border-r border-gray-100 overflow-y-auto bg-gray-50/40 flex flex-col">
-              {/* Dados de contato */}
-              <div className="px-5 py-4 border-b border-gray-100 space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Contato</p>
-                {cardAberto.telefone && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Phone className="h-4 w-4 text-gray-300 flex-shrink-0" />
-                    <span>{cardAberto.telefone}</span>
-                  </div>
-                )}
-                {cardAberto.email && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Mail className="h-4 w-4 text-gray-300 flex-shrink-0" />
-                    <span className="break-all">{cardAberto.email}</span>
-                  </div>
-                )}
-                {(valoresPorLead[cardAberto.id]?.valor ?? cardAberto.valor_estimado) ? (
-                  <div className="flex items-center gap-2 text-sm">
-                    <FileText className="h-4 w-4 text-gray-300 flex-shrink-0" />
-                    <span className="font-semibold text-[#1a6b2f]">
-                      {(valoresPorLead[cardAberto.id]?.valor ?? cardAberto.valor_estimado!).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                      {valoresPorLead[cardAberto.id] && (
-                        <span className="ml-1 text-xs font-normal text-gray-400">
-                          ({valoresPorLead[cardAberto.id].tipo === "manutencao" ? "proposta manutenção" : "orçamento"})
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                ) : null}
-                {cardAberto.prazo && (
-                  <div className={cn("flex items-center gap-2 text-sm", cardAberto.prazo < hoje ? "text-red-500" : "text-gray-600")}>
-                    <Calendar className="h-4 w-4 flex-shrink-0 text-gray-300" />
-                    <span>{cardAberto.prazo < hoje && "⚠ "}{new Date(cardAberto.prazo + "T00:00:00").toLocaleDateString("pt-BR")}</span>
-                  </div>
-                )}
+            {!ehCelular && (
+              <div className="hidden w-72 flex-shrink-0 flex-col overflow-y-auto border-r border-gray-100 bg-gray-50/40 md:flex">
+                {colunaDados}
+                {renderBotoesSalvar(false)}
               </div>
-
-              {/* Próximo Contato / Tarefa */}
-              <div className="px-5 py-4 border-b border-gray-100">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Próximo Contato / Tarefa</p>
-                <ProximoContatoInline lead={cardAberto} onSave={async (data, motivo) => {
-                  await supabase.from("crm_leads").update({ proximo_contato: data }).eq("id", cardAberto.id);
-                  setLeads(prev => prev.map(l => l.id === cardAberto.id ? { ...l, proximo_contato: data } : l));
-                  setCardAberto(prev => prev ? { ...prev, proximo_contato: data } : prev);
-                  // Grava no histórico se tiver data e motivo
-                  if (data) {
-                    const dtFmt = new Date(data + "T00:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
-                    const textoHistorico = motivo
-                      ? `📅 **Próximo contato agendado:** ${dtFmt}\n📝 **Motivo:** ${motivo}`
-                      : `📅 **Próximo contato agendado:** ${dtFmt}`;
-                    await supabase.from("crm_conversas").insert({ lead_id: cardAberto.id, texto: textoHistorico, autor: "Sistema" });
-                    await carregarConversas(cardAberto.id);
-                  }
-                }} />
-              </div>
-
-              {/* Endereços */}
-              {(cardAberto.endereco_fiscal || cardAberto.endereco_atendimento) && (
-                <div className="px-5 py-4 border-b border-gray-100 space-y-3">
-                  {cardAberto.endereco_fiscal && (
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Endereço Fiscal</p>
-                      <p className="flex items-start gap-1.5 text-sm text-gray-600">
-                        <MapPin className="h-3.5 w-3.5 text-gray-300 mt-0.5 flex-shrink-0" />{cardAberto.endereco_fiscal}
-                      </p>
-                    </div>
-                  )}
-                  {cardAberto.endereco_atendimento && (
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Endereço de Atendimento</p>
-                      <p className="flex items-start gap-1.5 text-sm text-gray-600">
-                        <Navigation className="h-3.5 w-3.5 text-[#1a6b2f] mt-0.5 flex-shrink-0" />{cardAberto.endereco_atendimento}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Datas de maturação */}
-              <div className="px-5 py-4 border-b border-gray-100 space-y-2">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Lead criado em</p>
-                  <p className="text-sm text-gray-600">
-                    {new Date(cardAberto.data_inicio ?? cardAberto.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
-                  </p>
-                </div>
-                {cardAberto.data_fechamento && (
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">
-                      {cardAberto.etapa === "perdido" ? "Perdido em" : "Fechado em"}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      {new Date(cardAberto.data_fechamento).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-0.5">
-                      {(() => {
-                        const inicio = new Date(cardAberto.data_inicio ?? cardAberto.criado_em);
-                        const fim = new Date(cardAberto.data_fechamento!);
-                        const dias = Math.round((fim.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24));
-                        return dias === 0 ? "Mesmo dia" : dias === 1 ? "1 dia de maturação" : `${dias} dias de maturação`;
-                      })()}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Observações */}
-              {cardAberto.observacoes && (
-                <div className="px-5 py-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Observações</p>
-                  <p className="text-sm text-gray-600 whitespace-pre-wrap">{cardAberto.observacoes}</p>
-                </div>
-              )}
-
-              {/* Salvar / Atualizar — fixos no canto inferior esquerdo */}
-              <div className="sticky bottom-0 mt-auto space-y-2 border-t border-gray-100 bg-[var(--pd-solid)] p-3">
-                <button
-                  disabled={atualizandoCard || salvandoCard}
-                  onClick={async () => {
-                    setAtualizandoCard(true);
-                    try {
-                      const msg = await atualizarOrcRef.current?.();
-                      await carregarConversas(cardAberto.id);
-                      await carregarPropostas(cardAberto.id);
-                      setToast({ msg: msg || "Tudo atualizado e gravado no Histórico e nas Propostas", tipo: "sucesso" });
-                    } catch (e) { setToast({ msg: `Erro ao atualizar: ${(e as Error).message}`, tipo: "erro" }); }
-                    finally { setAtualizandoCard(false); }
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-sky-500/60 bg-sky-500/10 px-3 py-2.5 text-sm font-semibold text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
-                  title="Salva as edições, puxa de novo o Conta Azul e grava no Histórico e nas Propostas"
-                >
-                  {atualizandoCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                  {atualizandoCard ? "Atualizando…" : "Atualizar tudo"}
-                </button>
-                <button
-                  disabled={salvandoCard || orcPendentes === 0}
-                  onClick={async () => {
-                    setSalvandoCard(true);
-                    try { await salvarOrcRef.current?.(); setToast({ msg: "Alterações salvas", tipo: "sucesso" }); }
-                    catch (e) { setToast({ msg: `Erro ao salvar: ${(e as Error).message}`, tipo: "erro" }); }
-                    finally { setSalvandoCard(false); }
-                  }}
-                  className={cn("flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
-                    orcPendentes > 0 ? "bg-[#1a6b2f] text-white hover:bg-[#155824]" : "border border-gray-200 text-gray-400")}
-                >
-                  {salvandoCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                  {orcPendentes > 0 ? `Salvar alterações (${orcPendentes})` : "Tudo salvo"}
-                </button>
-              </div>
-            </div>
+            )}
 
             {/* Coluna direita — abas */}
             <div className="flex-1 flex flex-col min-w-0 min-h-0">
               {/* Abas */}
-              <div className="flex border-b border-gray-100 bg-white flex-shrink-0">
+              <div className="flex flex-shrink-0 overflow-x-auto border-b border-gray-100 bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>button]:flex-shrink-0 [&>button]:whitespace-nowrap max-md:[&>button]:px-4 max-md:[&>button]:py-3.5">
+                <button onClick={() => setAbaCard("dados")}
+                  className={cn("flex items-center gap-1.5 px-5 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors md:hidden",
+                    abaCard === "dados" ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-transparent text-gray-400 hover:text-gray-600")}>
+                  <FileText className="h-4 w-4" /> Dados
+                </button>
                 <button onClick={() => setAbaCard("historico")}
                   className={cn("flex items-center gap-1.5 px-5 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors",
                     abaCard === "historico" ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-transparent text-gray-400 hover:text-gray-600")}>
@@ -4374,9 +4401,15 @@ function CrmPage() {
               </div>
 
               {/* Conteúdo da aba */}
+              {abaCard === "dados" && (
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:hidden">
+                  <div className="flex-1">{colunaDados}</div>
+                  {renderBotoesSalvar(false)}
+                </div>
+              )}
               {abaCard === "historico" && (
                 <div className="flex flex-col flex-1 min-h-0">
-                  <div ref={conversaRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-3 min-h-0">
+                  <div ref={conversaRef} className="flex-1 overflow-y-auto px-3 py-3 md:px-6 md:py-4 space-y-3 min-h-0">
                     {conversas.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-16 text-gray-300">
                         <MessageSquare className="h-8 w-8 mb-2 opacity-40" />
@@ -4402,7 +4435,7 @@ function CrmPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="p-4 border-t border-gray-100 space-y-2">
+                  <div className="space-y-2 border-t border-gray-100 p-3 md:p-4">
                     {/* Botões DTS e DTE */}
                     <div className="flex gap-2">
                       <input ref={dtsInputRef} type="file" accept=".pdf" className="hidden"
@@ -4410,24 +4443,24 @@ function CrmPage() {
                       <input ref={dteInputRef} type="file" accept=".pdf" className="hidden"
                         onChange={e => { const f = e.target.files?.[0]; if (f) uploadDocumento(f, "DTE"); e.target.value = ""; }} />
                       <button onClick={() => dtsInputRef.current?.click()} disabled={uploadandoDts}
-                        className="flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors">
+                        className="flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors max-md:h-11 max-md:flex-1 max-md:justify-center">
                         {uploadandoDts ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                         Anexar DTS
                       </button>
                       <button onClick={() => dteInputRef.current?.click()} disabled={uploadandoDte}
-                        className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition-colors">
+                        className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition-colors max-md:h-11 max-md:flex-1 max-md:justify-center">
                         {uploadandoDte ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                         Anexar DTE
                       </button>
                     </div>
                     {/* Área de texto */}
-                    <div className="flex gap-3">
+                    <div className="flex gap-2 md:gap-3">
                       <textarea rows={2} value={novaMsg} onChange={e => setNovaMsg(e.target.value)}
                         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarMensagem(); }}}
                         placeholder="Registrar interação…"
-                        className="flex-1 resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#1a6b2f] focus:ring-2 focus:ring-[#1a6b2f]/20" />
+                        className="min-w-0 flex-1 resize-none rounded-lg border border-gray-200 px-3 py-2 text-base md:text-sm outline-none focus:border-[#1a6b2f] focus:ring-2 focus:ring-[#1a6b2f]/20" />
                       <button onClick={enviarMensagem} disabled={enviando || !novaMsg.trim()}
-                        className="flex items-center justify-center rounded-lg bg-[#1a6b2f] px-4 text-white hover:bg-[#155824] disabled:opacity-40">
+                        className="flex w-14 flex-shrink-0 items-center justify-center rounded-lg bg-[#1a6b2f] text-white hover:bg-[#155824] disabled:opacity-40 md:w-auto md:px-4">
                         {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                       </button>
                     </div>
@@ -4452,6 +4485,8 @@ function CrmPage() {
                   />
                 </div>
               )}
+
+              {abaCard === "orcamento" && <div className="md:hidden">{renderBotoesSalvar(true)}</div>}
 
               {abaCard === "manutencao" && (
                 <div className="flex-1 min-h-0 overflow-hidden">
