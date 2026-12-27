@@ -38,6 +38,7 @@ import { Route as PainelOrganogramaRouteImport } from './routes/painel/organogra
 import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
 import { Route as PainelMetasRouteImport } from './routes/painel/metas'
 import { Route as PainelMarketingRouteImport } from './routes/painel/marketing'
+import { Route as PainelMapaRouteImport } from './routes/painel/mapa'
 import { Route as PainelLogisticaRouteImport } from './routes/painel/logistica'
 import { Route as PainelHunterRouteImport } from './routes/painel/hunter'
 import { Route as PainelFluxoRouteImport } from './routes/painel/fluxo'
@@ -194,6 +195,11 @@ const PainelMarketingRoute = PainelMarketingRouteImport.update({
   path: '/marketing',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelMapaRoute = PainelMapaRouteImport.update({
+  id: '/mapa',
+  path: '/mapa',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelLogisticaRoute = PainelLogisticaRouteImport.update({
   id: '/logistica',
   path: '/logistica',
@@ -261,6 +267,7 @@ export interface FileRoutesByFullPath {
   '/painel/fluxo': typeof PainelFluxoRoute
   '/painel/hunter': typeof PainelHunterRoute
   '/painel/logistica': typeof PainelLogisticaRoute
+  '/painel/mapa': typeof PainelMapaRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
@@ -300,6 +307,7 @@ export interface FileRoutesByTo {
   '/painel/fluxo': typeof PainelFluxoRoute
   '/painel/hunter': typeof PainelHunterRoute
   '/painel/logistica': typeof PainelLogisticaRoute
+  '/painel/mapa': typeof PainelMapaRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
@@ -342,6 +350,7 @@ export interface FileRoutesById {
   '/painel/fluxo': typeof PainelFluxoRoute
   '/painel/hunter': typeof PainelHunterRoute
   '/painel/logistica': typeof PainelLogisticaRoute
+  '/painel/mapa': typeof PainelMapaRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/painel/fluxo'
     | '/painel/hunter'
     | '/painel/logistica'
+    | '/painel/mapa'
     | '/painel/marketing'
     | '/painel/metas'
     | '/painel/orcamentos'
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/painel/fluxo'
     | '/painel/hunter'
     | '/painel/logistica'
+    | '/painel/mapa'
     | '/painel/marketing'
     | '/painel/metas'
     | '/painel/orcamentos'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/painel/fluxo'
     | '/painel/hunter'
     | '/painel/logistica'
+    | '/painel/mapa'
     | '/painel/marketing'
     | '/painel/metas'
     | '/painel/orcamentos'
@@ -705,6 +717,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelMarketingRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/mapa': {
+      id: '/painel/mapa'
+      path: '/mapa'
+      fullPath: '/painel/mapa'
+      preLoaderRoute: typeof PainelMapaRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/logistica': {
       id: '/painel/logistica'
       path: '/logistica'
@@ -788,6 +807,7 @@ interface PainelRouteChildren {
   PainelFluxoRoute: typeof PainelFluxoRoute
   PainelHunterRoute: typeof PainelHunterRoute
   PainelLogisticaRoute: typeof PainelLogisticaRoute
+  PainelMapaRoute: typeof PainelMapaRoute
   PainelMarketingRoute: typeof PainelMarketingRoute
   PainelMetasRoute: typeof PainelMetasRoute
   PainelOrcamentosRoute: typeof PainelOrcamentosRoute
@@ -813,6 +833,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelFluxoRoute: PainelFluxoRoute,
   PainelHunterRoute: PainelHunterRoute,
   PainelLogisticaRoute: PainelLogisticaRoute,
+  PainelMapaRoute: PainelMapaRoute,
   PainelMarketingRoute: PainelMarketingRoute,
   PainelMetasRoute: PainelMetasRoute,
   PainelOrcamentosRoute: PainelOrcamentosRoute,

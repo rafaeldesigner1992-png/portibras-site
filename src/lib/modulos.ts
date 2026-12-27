@@ -18,7 +18,7 @@ export const ROTA_MODULO: [string, string][] = [
   ["/painel/metas", "dashboard"], ["/painel/crm", "crm"], ["/painel/clientes", "crm"], ["/painel/fluxo", "crm"], ["/painel/script-vendas", "crm"],
   ["/painel/hunter", "hunter"], ["/painel/contratos", "contratos"], ["/painel/orcamentos", "orcamentos"], ["/painel/logistica", "logistica"],
   ["/painel/financeiro", "financeiro"], ["/painel/marketing", "marketing"], ["/painel/portal", "portal"],
-  ["/painel/planejamento", "organograma"], ["/painel/pessoas", "organograma"], ["/painel/organograma", "organograma"],
+  ["/painel/planejamento", "organograma"], ["/painel/pessoas", "organograma"], ["/painel/mapa", "organograma"], ["/painel/organograma", "organograma"],
   ["/painel/ranking", "meritos"], ["/painel/premiacao", "meritos"],
 ];
 export const moduloDaRota = (path: string) => ROTA_MODULO.find(([p]) => path === p || path.startsWith(p + "/"))?.[1] ?? null;

@@ -20,6 +20,7 @@ import {
   Globe,
   X,
   Trophy, Award, ShieldCheck,
+  CalendarDays,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -54,6 +55,7 @@ const MENU_ITENS = [
   { modulo: "logistica",   label: "Serviço de Campo",  href: "/campo",         icon: Wrench },
   { modulo: "financeiro",  label: "Financeiro",        href: "/painel/financeiro",    icon: DollarSign },
   { modulo: "organograma", label: "Planejamento 2027", href: "/painel/planejamento",  icon: Compass },
+  { modulo: "organograma", label: "Mapa da Empresa",  href: "/painel/mapa",          icon: CalendarDays },
   { modulo: "organograma", label: "Gestão de Equipe", href: "/painel/pessoas",       icon: UserCog },
   { modulo: "organograma", label: "Organograma / RH",  href: "/painel/organograma",   icon: GitBranch },
   { modulo: "crm",         label: "Script de Vendas",  href: "/painel/script-vendas", icon: BookOpen },

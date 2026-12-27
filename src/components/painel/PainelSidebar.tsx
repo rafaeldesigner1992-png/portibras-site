@@ -34,6 +34,7 @@ import {
   Camera,
   Trophy, Award, ShieldCheck,
   FileCheck, ShoppingBag, Truck, PackageCheck, ClipboardList, BarChart2, HardHat,
+  CalendarDays,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -63,6 +64,7 @@ const MENU = [
   { modulo: "logistica",   label: "Serviço de Campo",  href: "/campo",         icon: Wrench },
   { modulo: "financeiro",  label: "Financeiro",        href: "/painel/financeiro",    icon: DollarSign },
   { modulo: "organograma", label: "Planejamento 2027", href: "/painel/planejamento",  icon: Compass },
+  { modulo: "organograma", label: "Mapa da Empresa",  href: "/painel/mapa",          icon: CalendarDays },
   { modulo: "organograma", label: "Gestão de Equipe", href: "/painel/pessoas",       icon: UserCog },
   { modulo: "organograma", label: "Organograma / RH",  href: "/painel/organograma",   icon: GitBranch },
   { modulo: "crm",         label: "Script de Vendas",  href: "/painel/script-vendas", icon: BookOpen },
