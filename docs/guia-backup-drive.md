@@ -28,7 +28,7 @@ Publicar `supabase/functions/drive-backup-relatorio` (pode deixar "Verify JWT" l
 
 ## Como o sistema acha a pasta do cliente
 - Se o cliente já tem pasta vinculada, usa ela.
-- Se não: procura na pasta raiz uma pasta com o **CNPJ** no nome ou com o **nome idêntico**. Se não achar, **cria** uma pasta nova (`NOME - CNPJ`) e grava o vínculo.
+- Se não: procura na pasta raiz uma pasta com o **CNPJ (14 dígitos)** no nome, por exemplo `63823452000193 - NOME DO CLIENTE`. Se não achar, cria essa pasta. O nome do cliente não é usado para achar a pasta (clientes diferentes podem ter o mesmo nome). Cliente sem CNPJ cadastrado não é enviado ao Drive até cadastrar o CNPJ ou vincular a pasta.
 - Para um cliente que já tem pasta com outro nome (ex.: `RF2047 - COND. EDIF. GLOBAL PARK`), abra o card do cliente → aba Visitas e cole o link da pasta em "Vincular". Os próximos relatórios vão para ela.
 
 ## Se o Drive falhar

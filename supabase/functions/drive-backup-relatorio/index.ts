@@ -21,9 +21,7 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const b64url = (s: string | Uint8Array) => (typeof s === "string" ? btoa(s) : btoa(String.fromCharCode(...s))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const digitos = (s: string) => s.replace(/\D/g, "");
-const semCodigo = (s: string) => s.replace(/^\s*RF\s*\d+\s*[-–]?\s*/i, "");
 
 async function tokenGoogle(): Promise<string> {
   const rt = Deno.env.get("GOOGLE_DRIVE_REFRESH_TOKEN");
@@ -95,10 +93,12 @@ serve(async (req) => {
       try { const f = await gget(`/files/${pastaCli}?fields=id,mimeType,trashed&${FLAGS}`); if (f.trashed || f.mimeType !== "application/vnd.google-apps.folder") throw new Error("pasta na lixeira ou inválida"); }
       catch (e) { return await falha(`A pasta do cliente vinculada não está acessível (${(e as Error).message}). Vincule outra pasta no card do cliente.`); }
     } else {
-      // só vincula automaticamente por coincidência exata (CNPJ no nome da pasta ou nome idêntico); caso contrário cria — evita gravar na pasta errada
+      // A pasta do cliente é identificada SÓ pelo CNPJ (nome pode repetir entre clientes diferentes).
+      if (cnpj.length !== 14) return await falha("Cliente sem CNPJ válido no cadastro. Cadastre o CNPJ ou vincule a pasta do Drive no card do cliente.");
       const pastas = await listar(`'${raiz}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-      const achou = pastas.find(p => cnpj.length === 14 && digitos(p.name).includes(cnpj)) ?? pastas.find(p => norm(p.name) === norm(nomeCli) || (norm(semCodigo(p.name)) !== "" && norm(semCodigo(p.name)) === norm(semCodigo(nomeCli))) || (cnpj && norm(p.name) === norm(`${nomeCli}${cnpj}`)));
-      pastaCli = achou?.id ?? await criarPasta(`${nomeCli}${cl?.cnpj ? ` - ${cl.cnpj}` : ""}`.slice(0, 180), raiz);
+      const achadas = pastas.filter(p => digitos(p.name).includes(cnpj));
+      if (achadas.length > 1) return await falha("Há mais de uma pasta com este CNPJ na pasta raiz. Vincule a correta no card do cliente.");
+      pastaCli = achadas[0]?.id ?? await criarPasta(`${cnpj} - ${nomeCli}`.slice(0, 180), raiz);
       if (cl?.id) await sb.from("clientes").update({ drive_pasta_id: pastaCli }).eq("id", cl.id);
     }
     // subpasta DTE / DTS
