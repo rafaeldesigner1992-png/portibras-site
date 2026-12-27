@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PainelRouteImport } from './routes/painel'
 import { Route as DiagnosticoRouteImport } from './routes/diagnostico'
@@ -55,6 +56,11 @@ import { Route as PainelAdminCampoRouteImport } from './routes/painel/admin-camp
 import { Route as PainelAdminRouteImport } from './routes/painel/admin'
 import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalRoute = PortalRouteImport.update({
   id: '/portal',
   path: '/portal',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
+  '/privacidade': typeof PrivacidadeRoute
   '/painel/admin': typeof PainelAdminRoute
   '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
@@ -333,6 +340,7 @@ export interface FileRoutesByTo {
   '/acesso': typeof AcessoRoute
   '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/painel/admin': typeof PainelAdminRoute
   '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/diagnostico': typeof DiagnosticoRoute
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
+  '/privacidade': typeof PrivacidadeRoute
   '/painel/admin': typeof PainelAdminRoute
   '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
@@ -430,6 +439,7 @@ export interface FileRouteTypes {
     | '/diagnostico'
     | '/painel'
     | '/portal'
+    | '/privacidade'
     | '/painel/admin'
     | '/painel/admin-campo'
     | '/painel/cargos'
@@ -475,6 +485,7 @@ export interface FileRouteTypes {
     | '/acesso'
     | '/campo'
     | '/diagnostico'
+    | '/privacidade'
     | '/painel/admin'
     | '/painel/admin-campo'
     | '/painel/cargos'
@@ -522,6 +533,7 @@ export interface FileRouteTypes {
     | '/diagnostico'
     | '/painel'
     | '/portal'
+    | '/privacidade'
     | '/painel/admin'
     | '/painel/admin-campo'
     | '/painel/cargos'
@@ -570,10 +582,18 @@ export interface RootRouteChildren {
   DiagnosticoRoute: typeof DiagnosticoRoute
   PainelRoute: typeof PainelRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
+  PrivacidadeRoute: typeof PrivacidadeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal': {
       id: '/portal'
       path: '/portal'
@@ -995,6 +1015,7 @@ const rootRouteChildren: RootRouteChildren = {
   DiagnosticoRoute: DiagnosticoRoute,
   PainelRoute: PainelRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
+  PrivacidadeRoute: PrivacidadeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
