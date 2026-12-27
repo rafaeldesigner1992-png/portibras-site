@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Camera, CheckCircle2, ChevronLeft, FileDown, Loader2, Plus, Trash2, X, Circle, CheckCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, urlFoto, lerServicoLocal,
+  MATERIAIS, MANUT_K, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, urlFoto, lerServicoLocal,
   listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, temFoto, uid,
   ITENS_NORMA, FOTOS_EXTRAS, resumoCondenacoes, exigenciasVistoria, listaDefeitos, TODOS_TIPOS_FOTO, faltamNorma, normaIncompleta,
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
@@ -397,7 +397,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   const [tentou, setTentou] = useState(false);
   const temF = (t: TipoFoto) => !!fotos[t] || !!(t === "antes" ? i.foto_antes : t === "depois" ? i.foto_depois : i.fotos_extra?.[t]);
   const faltasCond: string[] = [];
-  if (i.execucao_possivel && Object.values(i.condenados ?? {}).some(v => v > 0) && !(vistoria && i.teste_funcionamento === "Conforme")) {
+  if (i.execucao_possivel && Object.entries(i.condenados ?? {}).some(([k, v]) => v > 0 && k !== MANUT_K) && !(vistoria && i.teste_funcionamento === "Conforme")) {
     if (vistoria && !i.teste_funcionamento) faltasCond.push("a situação da porta");
     if (!vistoria && !temF("antes")) faltasCond.push("a foto ANTES do condenado");
     if (vistoria && !temF("depois")) faltasCond.push("a foto do defeito");
@@ -546,6 +546,17 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
           </>
         )}
         {!(vistoria && i.teste_funcionamento === "Conforme") && <>
+        {vistoria && (
+          <div className="rounded-xl border border-gray-200 bg-white p-3">
+            <p className="text-sm font-bold text-[#1a6b2f]">Serviço a realizar</p>
+            <button type="button" disabled={somenteLeitura}
+              onClick={() => setI(x => { const q: Qtds = { ...x.condenados }; if (q[MANUT_K]) delete q[MANUT_K]; else q[MANUT_K] = 1; return { ...x, condenados: q }; })}
+              className={cn("mt-2 h-12 w-full rounded-xl text-base font-semibold", (i.condenados?.[MANUT_K] ?? 0) > 0 ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>
+              {(i.condenados?.[MANUT_K] ?? 0) > 0 ? "✓ Manutenção preventiva da porta" : "Manutenção preventiva da porta"}
+            </button>
+            <p className="mt-1.5 text-xs text-gray-500">Vale também para porta conforme: entra no resumo e na ordem de serviço.</p>
+          </div>
+        )}
         {materiais("condenados", "Materiais condenados", "text-red-600")}
         <div><label className="text-xs font-semibold text-gray-500">Motivo da condenação / problema encontrado</label>
           <select value={defeitos.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = defeitos.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>

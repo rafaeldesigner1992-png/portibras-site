@@ -68,7 +68,8 @@ const listaMat = (q: Record<string, number> | null | undefined) => Object.entrie
 // "Tipo" da porta = Interno/Externo/Única/Extra/Acesso (campo "Informativo da porta"); "Folhas" = Única/Dupla/...
 const tipoPorta = (it: Item) => (it.informativo_porta ?? "").trim() || (it.tipo_referencia ?? "").trim();
 const local = (it: Item) => [it.bloco_ala, it.andar_coluna, tipoPorta(it)].map(v => (v ?? "").trim()).filter(Boolean).join(" - ");
-const temCond = (it: Item) => Object.values(it.condenados ?? {}).some(v => v > 0);
+const temManut = (it: Item) => (it.condenados?.manutencao ?? 0) > 0;
+const temCond = (it: Item) => Object.entries(it.condenados ?? {}).some(([k, v]) => v > 0 && k !== "manutencao");
 const condTotal = (it: Item) => !it.execucao_possivel && (it.motivo_inviabilidade ?? "").toLowerCase().startsWith("condenação total");
 
 type Y = { lastAutoTable: { finalY: number } };
@@ -340,7 +341,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     const titulo = (t: string) => { garantir(14); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...P1); doc.text(t, M, y); doc.setFillColor(...P3); doc.roundedRect(M, y + 2, 14, 1.1, 0.5, 0.5, "F"); y += 8; };
     blocoTrocasFinal = () => {
     titulo("Resumo de trocas e serviços");
-    const manut = itens.filter(i => i.execucao_possivel && !trocaEstrut(i)).length;
+    const manut = itens.filter(temManut).length;
     const quadro = [`Manutenção: ${manut}`, ...Object.entries(rMat.condenados).map(([k, v]) => `${nomeMaterial(k)}: ${v}`)].map(x => `• ${x}`).join("   ");
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...P0);
     { const lq = doc.splitTextToSize(quadro, LARG - 10) as string[]; garantir(8 + lq.length * 4.4);
@@ -438,7 +439,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     autoTable(doc, {
       startY: y, margin: { left: M, right: M, bottom: 18 }, theme: "grid",
       head: [["Identificação da porta", "Conformidade", "Condenação", "Nível de risco"]],
-      body: itens.map(it => [local(it) || "—", sitDe(it) || "—", Object.entries(it.condenados ?? {}).filter(([, q]) => q > 0).map(([k, q]) => `${nomeMaterial(k)} (${q})`).join(", ") || "—", riscos[itens.indexOf(it)]]),
+      body: itens.map(it => [local(it) || "—", sitDe(it) || "—", Object.entries(it.condenados ?? {}).filter(([k, q]) => q > 0 && k !== "manutencao").map(([k, q]) => `${nomeMaterial(k)} (${q})`).join(", ") || "—", riscos[itens.indexOf(it)]]),
       styles: { fontSize: 8.5, cellPadding: 2, lineColor: P5, lineWidth: 0.2, textColor: P0, valign: "middle" },
       headStyles: { fillColor: P1, textColor: 255, fontStyle: "bold" }, alternateRowStyles: { fillColor: VERDE_CLARO },
       columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 30 }, 3: { cellWidth: 26, halign: "center" } },
@@ -483,12 +484,13 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       const cond = temCond(it);
       const sit = it.teste_funcionamento ?? "";
       const info: string[] = [];
-      if (!cond && (sit === "Conforme" || sit === "Com ressalva" || !sit) && !it.motivo_falha && !it.solucao_proposta) info.push(`Porta apresenta viabilidade funcional para realizar a manutenção preventiva dos materiais existentes. (Ref: ${NORMA})`);
+      if (!cond && (sit === "Conforme" || sit === "Com ressalva" || !sit) && !it.motivo_falha && !it.solucao_proposta) info.push(temManut(it) ? `Porta apresenta viabilidade funcional para realizar a manutenção preventiva dos materiais existentes. (Ref: ${NORMA})` : `Porta em conformidade, sem necessidade de intervenção no momento. (Ref: ${NORMA})`);
       else { if (it.motivo_falha) info.push(it.motivo_falha); if (it.solucao_proposta) info.push(`Solução proposta: ${it.solucao_proposta}`); if (!info.length) info.push("Porta com materiais condenados."); info[info.length - 1] += ` (Ref: ${NORMA})`; }
       const visto: string[] = [`Situação: ${sit || "—"}`];
       const dimTxt = [med(it.medida_largura) && `${med(it.medida_largura)} (L)`, med(it.medida_altura) && `${med(it.medida_altura)} (A)`, med(it.medida_espessura) && `${med(it.medida_espessura)} (E)`].filter(Boolean).join(" x ");
+      if (temManut(it)) visto.push("• Manutenção preventiva");
       for (const [k, q] of Object.entries(it.condenados ?? {})) {
-        if (!(q > 0)) continue;
+        if (!(q > 0) || k === "manutencao") continue;
         let t = `• ${nomeMaterial(k)} (${q} un)`;
         if ((k === "porta_corta_fogo" || k === "contramarco") && dimTxt) t += ` - Medida: Dimensões: ${dimTxt}`;
         if (k === "pintura_de_porta" && it.cor) t += ` - Cor: ${it.cor}`;
@@ -622,8 +624,9 @@ function resumoMat(itens: Item[]) {
   let manutencao = 0;
   for (const i of itens) {
     if (i.execucao_possivel && i.tipo_servico === "manutencao") manutencao += i.qtd_manutencao ?? 1;
+    if (temManut(i)) manutencao++;
     for (const [k, v] of Object.entries(i.materiais ?? {})) if (v > 0) materiais[k] = (materiais[k] ?? 0) + v;
-    for (const [k, v] of Object.entries(i.condenados ?? {})) if (v > 0) condenados[k] = (condenados[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(i.condenados ?? {})) if (v > 0 && k !== "manutencao") condenados[k] = (condenados[k] ?? 0) + v;
   }
   return { materiais, condenados, manutencao };
 }

@@ -29,7 +29,7 @@ export function resumoCondenacoes(itens: Pick<Item, "condenados" | "bloco_ala" |
   const m = new Map<string, { total: number; portas: string[] }>();
   itens.forEach((it, n) => {
     for (const [k, q] of Object.entries(it.condenados ?? {})) {
-      if (!(q > 0)) continue;
+      if (!(q > 0) || k === MANUT_K) continue;
       const x = m.get(k) ?? { total: 0, portas: [] };
       const loc = [it.bloco_ala, it.andar_coluna, it.tipo_referencia].map(v => (v ?? "").trim()).filter(Boolean).join(", ");
       x.total += q; x.portas.push(`[${loc || `Porta ${n + 1}`}]`); m.set(k, x);
@@ -39,7 +39,9 @@ export function resumoCondenacoes(itens: Pick<Item, "condenados" | "bloco_ala" |
   return [...m.entries()].map(([k, v]) => ({ k, l: nomeMaterial(k), ...v })).sort((a, b) => (ordem.indexOf(a.k) + 1 || 99) - (ordem.indexOf(b.k) + 1 || 99));
 }
 
-export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? k;
+// "manutencao" guardada em condenados (vistoria) = a porta, conforme ou não, deve receber manutenção preventiva; não é peça condenada
+export const MANUT_K = "manutencao";
+export const nomeMaterial = (k: string) => (k === MANUT_K ? "Manutenção preventiva" : MATERIAIS.find(m => m.k === k)?.l ?? k);
 
 export type Qtds = Record<string, number>;
 // "antes" = foto da porta; "depois" = 1ª foto do defeito (vistoria); "d2".."d6" = fotos extras do defeito
@@ -237,7 +239,8 @@ export function calcularResumo(itens: Item[]): Resumo {
     else if (i.tipo_servico === "instalacao") r.execucoes++;
     else if (i.tipo_servico === "manutencao") r.manutencao += i.qtd_manutencao ?? 1;
     for (const [k, v] of Object.entries(i.materiais ?? {})) if (v > 0) r.materiais[k] = (r.materiais[k] ?? 0) + v;
-    for (const [k, v] of Object.entries(i.condenados ?? {})) if (v > 0) { r.condenados[k] = (r.condenados[k] ?? 0) + v; r.condenacoes += v; }
+    if ((i.condenados?.[MANUT_K] ?? 0) > 0) r.manutencao++;
+    for (const [k, v] of Object.entries(i.condenados ?? {})) if (v > 0 && k !== MANUT_K) { r.condenados[k] = (r.condenados[k] ?? 0) + v; r.condenacoes += v; }
   }
   return r;
 }
