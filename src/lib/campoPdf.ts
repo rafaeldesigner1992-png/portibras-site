@@ -4,7 +4,7 @@
 // Tudo aqui é determinístico: só imprime o que foi registrado no formulário, sem texto gerado por IA e sem arredondar medidas.
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { BANDEIRA_BR, BANDEIRA_RJ, BANDEIRA_PR } from "@/lib/campoBandeiras";
+import { BANDEIRA_BR } from "@/lib/campoBandeiras";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
 export const NORMA = "NBR 11.742/26";   // texto do modelo; para mudar o ano da norma em todos os relatórios, altere aqui
@@ -659,7 +659,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); (doc.splitTextToSize(d, w3 - 25) as string[]).slice(0, 3).forEach((l, k) => doc.text(l, x + 21.5, y + 14 + k * 3.4)); });
       y += h + 6; }
     // bandeiras
-    { const wf = 18, hf = wf * 0.7, gap = 14; const bs: [string, string][] = [[BANDEIRA_BR, "Brasil"], [BANDEIRA_RJ, "Rio de Janeiro"], [BANDEIRA_PR, "Paraná"]];
+    { const wf = 18, hf = wf * 0.7, gap = 14; const bs: [string, string][] = [[BANDEIRA_BR, "Brasil"]];
       const tot = bs.length * wf + (bs.length - 1) * gap; let x = M + (LARG - tot) / 2;
       doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, hf + 13, 3.5, 3.5, "F");
       for (const [img, nome] of bs) {
