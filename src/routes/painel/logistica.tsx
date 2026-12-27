@@ -16,6 +16,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
 import { EntregaveisAba } from "@/components/entregas/Entregaveis";
@@ -572,6 +573,7 @@ interface Atendimento {
   crm_lead_id: string | null;
   contrato_ref?: string | null;
   contrato_visita?: number | null;
+  qtd_portas?: number | null;
 }
 
 interface Material {
@@ -662,6 +664,7 @@ const EMPTY_ATEND = {
   cliente_email: "", cliente_nome: "", cliente_email_cc: "",
   cliente_id: "" as string,
   contrato_ref: "" as string,
+  qtd_portas: "" as string,
   contrato_visita: null as 1 | 2 | null,
 };
 
@@ -2195,6 +2198,7 @@ function LogisticaPage() {
         cliente_email_cc: (atend as any).cliente_email_cc || "",
         cliente_id: atend.cliente_id || "",
         contrato_ref: atend.contrato_ref || "",
+        qtd_portas: atend.qtd_portas ? String(atend.qtd_portas) : "",
         contrato_visita: (atend.contrato_visita as 1 | 2 | null) ?? null,
       });
     } else {
@@ -2224,6 +2228,7 @@ function LogisticaPage() {
       cliente_email: formAtend.cliente_email?.trim() || null,
       cliente_email_cc: formAtend.cliente_email_cc?.trim() || null,
       cliente_id: formAtend.cliente_id || null,
+      ...(formAtend.classificacao === "Vistoria" && parseInt(formAtend.qtd_portas, 10) > 0 ? { qtd_portas: parseInt(formAtend.qtd_portas, 10) } : {}),
       ...(formAtend.contrato_ref ? { contrato_ref: formAtend.contrato_ref, contrato_visita: formAtend.contrato_visita } : {}),
     };
 
@@ -5203,6 +5208,7 @@ function LogisticaPage() {
                     <button onClick={() => { abrirModalAtend(); setFormAtend(f => ({ ...f, data_agendada: isoSel })); }} className="ml-auto flex items-center gap-1 rounded-lg bg-[#1a6b2f] px-2.5 py-1.5 text-xs font-semibold text-white active:scale-95"><Plus className="h-3.5 w-3.5" />Novo</button>
                   </div>
                   {feriadoSel && <p className="mb-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600">🎉 {feriadoSel}</p>}
+                  <ViabilidadeDia className="mb-2" portas={eventosSel.filter(a => a.classificacao === "Vistoria" && a.status !== "Cancelado").map(a => a.qtd_portas)} />
                   {eventosSel.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-gray-200 py-6 text-center text-xs text-gray-400">Nenhum atendimento neste dia</p>
                   ) : (
@@ -5219,6 +5225,7 @@ function LogisticaPage() {
                               {a.cliente_nome && a.titulo && a.titulo !== a.cliente_nome && <p className="truncate text-xs text-gray-500">{a.titulo}</p>}
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", CLASS_COR[a.classificacao] ?? "bg-blue-50 text-blue-700")}>{a.classificacao}</span>
+                                <BadgePortas portas={a.qtd_portas} />
                                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", a.status === "Concluído" ? "bg-gray-100 text-gray-500" : a.status === "Em andamento" ? "bg-yellow-100 text-yellow-700" : a.status === "Cancelado" ? "bg-red-50 text-red-400" : "bg-emerald-100 text-emerald-700")}>{a.status}</span>
                                 {a.responsaveis?.length ? <span className="text-[10px] text-gray-400">{a.responsaveis.join(", ")}</span> : null}
                               </div>
@@ -5968,6 +5975,7 @@ function LogisticaPage() {
                             <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", CLASS_COR[atend.classificacao])}>
                               {atend.classificacao}
                             </span>
+                            <BadgePortas portas={atend.qtd_portas} />
                           </div>
                           <div className="mt-1 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
                             {atend.data_agendada && (
@@ -6124,6 +6132,7 @@ function LogisticaPage() {
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                               <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold border", STATUS_ATEND_COR[a.status])}>{a.status}</span>
                               <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", CLASS_COR[a.classificacao])}>{a.classificacao}</span>
+                              <BadgePortas portas={a.qtd_portas} />
                             </div>
                             {(a.hora_inicio || a.hora_fim) && (
                               <p className="text-xs text-gray-500 mt-1">🕐 {a.hora_inicio?.slice(0, 5) || "—"}{a.hora_fim ? ` → ${a.hora_fim.slice(0, 5)}` : ""}</p>
@@ -6157,7 +6166,12 @@ function LogisticaPage() {
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold border", STATUS_ATEND_COR[calEventoPopup.status])}>{calEventoPopup.status}</span>
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", CLASS_COR[calEventoPopup.classificacao])}>{calEventoPopup.classificacao}</span>
+                      <BadgePortas portas={calEventoPopup.qtd_portas} />
                     </div>
+                    {calEventoPopup.data_agendada && (() => {
+                      const dd = new Date(calEventoPopup.data_agendada + "T00:00:00");
+                      return <ViabilidadeDia className="mt-2" portas={atendPorDiaGlobal(dd).filter(x => x.classificacao === "Vistoria" && x.status !== "Cancelado").map(x => x.qtd_portas)} />;
+                    })()}
                   </div>
                   <button onClick={() => setCalEventoPopup(null)} className="ml-2 text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
                 </div>
@@ -6472,6 +6486,12 @@ function LogisticaPage() {
                     <label className="label-field">Título *</label>
                     <input className="input-field" value={formAtend.titulo} onChange={e => setFormAtend(f => ({ ...f, titulo: e.target.value }))} placeholder="Ex: Portão automático — Empresa ABC" />
                   </div>
+                  {formAtend.classificacao === "Vistoria" && (
+                    <div>
+                      <label className="label-field">Portas a vistoriar</label>
+                      <input className="input-field" type="number" inputMode="numeric" min={1} value={formAtend.qtd_portas} onChange={e => setFormAtend(f => ({ ...f, qtd_portas: e.target.value }))} placeholder="Ex.: 24 — define a estimativa de tempo do dia" />
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label className="label-field">Classificação</label>

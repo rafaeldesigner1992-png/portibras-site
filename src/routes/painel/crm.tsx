@@ -3404,8 +3404,15 @@ function CrmPage() {
     carregar();
   }
 
-  async function enviarParaVistoria(lead: Lead) {
-    if (!confirm(`Enviar "${lead.nome}" para vistoria?\n\nUm atendimento de Vistoria será criado na Logística.`)) return;
+  const [modalVistoria, setModalVistoria] = useState<Lead | null>(null);
+  const [portasVistoria, setPortasVistoria] = useState("");
+  function enviarParaVistoria(lead: Lead) { setPortasVistoria(""); setModalVistoria(lead); }
+
+  async function confirmarVistoria() {
+    const lead = modalVistoria;
+    const portas = parseInt(portasVistoria, 10);
+    if (!lead || !(portas > 0)) return;
+    setModalVistoria(null);
     try {
       // Resolve endereço: tenta campos do lead, senão busca no cliente vinculado
       let enderecoFinal = lead.endereco_atendimento || lead.endereco_fiscal || null;
@@ -3419,7 +3426,7 @@ function CrmPage() {
       }
 
       // Cria atendimento classificado como Vistoria diretamente na tabela de atendimentos
-      const { error } = await supabase.from("atendimentos").insert({
+      const novoAtend = {
         titulo: `Vistoria — ${lead.nome}`,
         classificacao: "Vistoria",
         status: "Programado",
@@ -3429,9 +3436,11 @@ function CrmPage() {
         responsaveis: [],
         agendado_com_cliente: false,
         em_sistema: false,
-        descricao: `Lead encaminhado para vistoria técnica pelo CRM.\nTelefone: ${lead.telefone ?? "—"}\nEnviado por: Marilia`,
-      });
-
+        descricao: `Lead encaminhado para vistoria técnica pelo CRM.\nPortas a vistoriar: ${portas}\nTelefone: ${lead.telefone ?? "—"}\nEnviado por: Marilia`,
+      };
+      let { error } = await supabase.from("atendimentos").insert({ ...novoAtend, qtd_portas: portas });
+      // banco ainda sem a coluna qtd_portas (migração 20270109 não rodada): cria mesmo assim, com o número na descrição
+      if (error && /qtd_portas/.test(error.message)) ({ error } = await supabase.from("atendimentos").insert(novoAtend));
       if (error) throw error;
 
       // Marca o lead com selo de vistoria pendente
@@ -3440,7 +3449,7 @@ function CrmPage() {
       // Registra no histórico do lead
       await supabase.from("crm_conversas").insert({
         lead_id: lead.id,
-        texto: `🔍 **Enviado para Vistoria**\nAtendimento de vistoria criado na Logística. Aguardando agendamento pela equipe.`,
+        texto: `🔍 **Enviado para Vistoria**\n${portas} porta(s) a vistoriar. Atendimento de vistoria criado na Logística. Aguardando agendamento pela equipe.`,
         autor: "Sistema",
       });
 
@@ -3835,6 +3844,23 @@ function CrmPage() {
   return (
     <div className="flex h-full">
       {/* Toast de notificação */}
+      {modalVistoria && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 max-md:items-end max-md:p-0" onClick={e => e.target === e.currentTarget && setModalVistoria(null)}>
+          <form onSubmit={e => { e.preventDefault(); confirmarVistoria(); }} className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+            <h3 className="text-base font-bold text-gray-900">Enviar para vistoria</h3>
+            <p className="mt-0.5 truncate text-sm text-gray-500">{modalVistoria.nome}</p>
+            <label className="mt-4 block text-sm font-semibold text-gray-700">Quantas portas passaram por vistoria?</label>
+            <input autoFocus inputMode="numeric" type="number" min={1} max={999} value={portasVistoria} onChange={e => setPortasVistoria(e.target.value)} placeholder="Ex.: 24"
+              className="mt-2 h-14 w-full rounded-xl border border-gray-300 bg-gray-50 px-4 text-center text-2xl font-bold" />
+            <p className="mt-2 text-xs text-gray-400">Esse número vai no card da vistoria e define a estimativa de tempo do dia na Logística (viabilidade de roteiro).</p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setModalVistoria(null)} className="h-12 rounded-xl bg-gray-100 text-sm font-semibold text-gray-600">Cancelar</button>
+              <button type="submit" disabled={!(parseInt(portasVistoria, 10) > 0)} className="h-12 rounded-xl bg-[#1a6b2f] text-sm font-bold text-white disabled:opacity-40">Enviar</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {toast && (
         <ToastMsg msg={toast.msg} tipo={toast.tipo} onClose={() => setToast(null)} />
       )}

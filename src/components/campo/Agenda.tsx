@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, ClipboardCheck, MapPin, Phone, Play, Wrench } from "lucide-react";
+import { ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
+import { estimarMin, fmtMin } from "@/lib/viabilidade";
 import { cn } from "@/lib/utils";
 import { agendaLocal, listarServicosLocais, vistoriasLocais, type AtendimentoCache, type Servico, type VistoriaCache } from "@/lib/campoOffline";
 import { ehVistoria, hojeISO, iniciarAtendimento, iniciarVistoria } from "@/lib/campoIniciar";
@@ -10,6 +12,7 @@ export interface Compromisso {
   data: string | null; hora: string | null; titulo: string; tipo: "Serviço" | "Vistoria" | "Outro"; status: string; responsaveis: string[];
   atend?: AtendimentoCache; vist?: VistoriaCache;
 }
+const portasDe = (c: Compromisso) => (c.tipo === "Vistoria" && c.status !== "Cancelado" ? c.atend?.qtd_portas ?? null : null);
 
 const dataLocal = (iso: string | null) => { // vistorias guardam timestamptz: converte para o dia local
   if (!iso) return null;
@@ -123,6 +126,7 @@ function LinhaTempo({ c, servicos, meuNome, onIniciar, ultimo }: { c: Compromiss
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-white/50">{c.hora ?? "sem hora"}{fim ? ` – ${fim}` : ""}{atrasado ? " · atrasada" : ""}</p>
+            {portasDe(c) ? <span className="mb-0.5 inline-block rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">{portasDe(c)} portas · ≈ {fmtMin(estimarMin(portasDe(c)))}</span> : null}
             <p className={cn("text-base font-semibold leading-snug", concluido ? "text-white/40 line-through" : "text-white")}>{c.cliente}</p>
             <p className="text-xs text-white/50">{c.titulo}{c.responsaveis.length ? ` · ${c.responsaveis.join(", ")}` : ""}</p>
           </div>
@@ -227,6 +231,7 @@ export function Agenda({ meuNome, lista, servicos, onIniciar }: { meuNome: strin
           {sel === hoje && <span className="rounded-full bg-[#4fae6c] px-2 py-0.5 text-[10px] font-bold">hoje</span>}
           <span className="ml-auto text-xs text-white/45">{doDia.length} compromisso{doDia.length !== 1 ? "s" : ""}</span>
         </div>
+        <ViabilidadeDia className="mb-4" portas={doDia.map(portasDe)} />
         {doDia.length === 0 ? (
           <div className="py-8 text-center">
             <p className="text-sm text-white/50">Nada agendado neste dia.</p>

@@ -98,7 +98,7 @@ export interface Resumo {
 export interface AtendimentoCache {
   id: string; cliente_id: string | null; titulo: string; classificacao: string; status: string; data_agendada: string | null;
   hora_inicio: string | null; hora_fim: string | null; responsaveis: string[] | null; endereco: string | null; atividade: string | null;
-  descricao: string | null; cliente_nome: string | null;
+  descricao: string | null; cliente_nome: string | null; qtd_portas?: number | null;
 }
 export interface VistoriaCache {
   id: string; cliente_nome: string; cliente_endereco: string | null; cliente_telefone: string | null; status: string;
@@ -321,14 +321,19 @@ export async function baixarAgenda(): Promise<void> {
   if (!navigator.onLine) return;
   const ini = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
   const colunas = "id, cliente_id, titulo, classificacao, status, data_agendada, hora_inicio, hora_fim, responsaveis, endereco, atividade, descricao, cliente_nome";
-  const [recentes, abertos, vist] = await Promise.all([
-    supabase.from("atendimentos").select(colunas).gte("data_agendada", ini).neq("status", "Cancelado"),
-    supabase.from("atendimentos").select(colunas).in("status", ["Programado", "Em andamento"]),
+  const buscar = (cols: string) => Promise.all([
+    supabase.from("atendimentos").select(cols).gte("data_agendada", ini).neq("status", "Cancelado"),
+    supabase.from("atendimentos").select(cols).in("status", ["Programado", "Em andamento"]),
+  ]);
+  // com qtd_portas (migração 20270109); se o banco ainda não tem a coluna, busca sem ela
+  let [recentes, abertos] = await buscar(colunas + ", qtd_portas");
+  if (recentes.error || abertos.error) [recentes, abertos] = await buscar(colunas);
+  const [vist] = await Promise.all([
     supabase.from("vistorias").select("id, cliente_nome, cliente_endereco, cliente_telefone, status, data_agendada, tecnico_nome, observacoes").in("status", ["pendente", "agendada", "em_andamento"]),
   ]);
   if (!recentes.error && !abertos.error) {
     const mapa = new Map<string, AtendimentoCache>();
-    [...(recentes.data ?? []), ...(abertos.data ?? [])].forEach(a => mapa.set((a as AtendimentoCache).id, a as AtendimentoCache));
+    [...(recentes.data ?? []), ...(abertos.data ?? [])].forEach(a => mapa.set((a as unknown as AtendimentoCache).id, a as unknown as AtendimentoCache));
     await trocarTudo("agenda", [...mapa.values()]);
   }
   if (!vist.error) await trocarTudo("vistorias", (vist.data ?? []) as VistoriaCache[]);
