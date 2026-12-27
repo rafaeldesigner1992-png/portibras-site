@@ -65,7 +65,9 @@ export const nomeArquivoRelatorio = (s: Pick<Servico, "id" | "tipo" | "cliente_n
 
 const med = (n: number | null | undefined) => (n == null ? null : `${n.toFixed(3).replace(".", ",")}m`);
 const listaMat = (q: Record<string, number> | null | undefined) => Object.entries(q ?? {}).filter(([, v]) => v > 0).map(([k, v]) => `${nomeMaterial(k)}: ${v} un`);
-const local = (it: Item) => [it.bloco_ala, it.andar_coluna, it.tipo_referencia].map(v => (v ?? "").trim()).filter(Boolean).join(" - ");
+// "Tipo" da porta = Interno/Externo/Única/Extra/Acesso (campo "Informativo da porta"); "Folhas" = Única/Dupla/...
+const tipoPorta = (it: Item) => (it.informativo_porta ?? "").trim() || (it.tipo_referencia ?? "").trim();
+const local = (it: Item) => [it.bloco_ala, it.andar_coluna, tipoPorta(it)].map(v => (v ?? "").trim()).filter(Boolean).join(" - ");
 const temCond = (it: Item) => Object.values(it.condenados ?? {}).some(v => v > 0);
 const condTotal = (it: Item) => !it.execucao_possivel && (it.motivo_inviabilidade ?? "").toLowerCase().startsWith("condenação total");
 
@@ -479,7 +481,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
       const lInfo = doc.splitTextToSize(info.join(" | "), c2w - 8) as string[];
       const lVisto = visto.flatMap(v => doc.splitTextToSize(v, c3w - 8) as string[]);
-      const hLinha = Math.max(70, 11 + lInfo.length * 4.1 + 4, 11 + lVisto.length * 4.1 + 4);
+      const hLinha = Math.max(76, 11 + lInfo.length * 4.1 + 4, 11 + lVisto.length * 4.1 + 4);
       // fotos
       const fotos: [string, string | null][] = [];
       if (sit && sit !== "Conforme") {
@@ -509,14 +511,14 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         doc.setDrawColor(...P2); doc.setLineWidth(0.35); doc.roundedRect(M, y, LARG, altSeg, RAIO, RAIO, "S");
         doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("IDENTIFICAÇÃO", M + 4, y + 6.5);
         let yy = y + 12.5;
-        for (const [r2, v] of [["BLOCO", it.bloco_ala ?? ""], ["ANDAR/COL", it.andar_coluna ?? ""], ["TIPO", it.tipo_referencia ?? ""]] as [string, string][]) {
+        for (const [r2, v] of [["BLOCO", it.bloco_ala ?? ""], ["ANDAR/COL", it.andar_coluna ?? ""], ["TIPO", tipoPorta(it)], ["FOLHAS", it.informativo_porta ? (it.tipo_referencia ?? "") : ""]] as [string, string][]) {
           doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(...P4); doc.text(r2, M + 4, yy);
           doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255); doc.text(doc.splitTextToSize(v || "—", c1w - 24)[0] ?? "—", M + 22, yy); yy += 5.2;
         }
         if (n === 0) {   // (nas continuações em outra página, a coluna só repete a identificação)
-        doc.setDrawColor(...P2); doc.setLineWidth(0.3); doc.line(M + 4, y + 29.5, M + c1w - 4, y + 29.5);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("ITENS OBRIGATÓRIOS", M + 4, y + 34.5);
-        { const compl = !normaIncompleta(it.itens_norma); let qy = y + 40;
+        doc.setDrawColor(...P2); doc.setLineWidth(0.3); doc.line(M + 4, y + 33, M + c1w - 4, y + 33);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("ITENS OBRIGATÓRIOS", M + 4, y + 38);
+        { const compl = !normaIncompleta(it.itens_norma); let qy = y + 43.5;
           for (const x of ITENS_NORMA) {
             const ok = compl ? it.itens_norma?.[x.k] !== false : null;
             const cor: RGB = ok === null ? [170, 180, 176] : ok ? P4 : [255, 128, 108];

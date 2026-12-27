@@ -8,7 +8,7 @@ import {
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
-import { baixarArquivado, marcarParaArquivar, desmarcarArquivar } from "@/lib/campoRelatorio";
+import { buscarCnpjCliente, baixarArquivado, marcarParaArquivar, desmarcarArquivar } from "@/lib/campoRelatorio";
 import { supabase } from "@/lib/supabase";
 import { checklistPadrao } from "@/lib/campoChecklist";
 import { fmtMedida, lerMedidas, valoresFaixa } from "@/lib/campoMedidas";
@@ -235,8 +235,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     try {
       // serviço finalizado e já arquivado: entrega o arquivo idêntico ao guardado; senão gera na hora
       if (s.status === "finalizado" && !s._dirty && (await baixarArquivado(s.id).catch(() => false))) return;
-      let cnpj: string | null = null;
-      if (navigator.onLine && s.cliente_id) { const { data } = await supabase.from("clientes").select("cnpj").eq("id", s.cliente_id).maybeSingle(); cnpj = (data as { cnpj?: string | null } | null)?.cnpj ?? null; }
+      const cnpj = await buscarCnpjCliente(s);
       await baixarPdfServico({ ...s, resumo }, itens, { cnpj });
     } finally { setGerando(false); }
   }

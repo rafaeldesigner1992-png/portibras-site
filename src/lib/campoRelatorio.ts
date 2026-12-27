@@ -29,13 +29,27 @@ export async function pedirBackupDrive(relatorioId: string): Promise<{ ok: boole
   } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
 }
 
+// CNPJ do cliente do serviço: pelo vínculo (cliente_id); se não houver vínculo ou vier vazio, pelo nome exato.
+// Guarda o último valor no aparelho para continuar funcionando sem internet.
+export async function buscarCnpjCliente(s: { cliente_id: string | null; cliente_nome: string }): Promise<string | null> {
+  const chave = `portibras:cnpj:${s.cliente_id ?? s.cliente_nome}`;
+  try {
+    if (typeof navigator !== "undefined" && navigator.onLine) {
+      let cnpj: string | null = null;
+      if (s.cliente_id) { const { data } = await supabase.from("clientes").select("cnpj").eq("id", s.cliente_id).maybeSingle(); cnpj = (data as { cnpj?: string | null } | null)?.cnpj ?? null; }
+      if (!cnpj && s.cliente_nome) { const { data } = await supabase.from("clientes").select("cnpj").ilike("nome", s.cliente_nome.trim()).not("cnpj", "is", null).limit(1); cnpj = (data as { cnpj?: string | null }[] | null)?.[0]?.cnpj ?? null; }
+      if (cnpj) { try { localStorage.setItem(chave, cnpj); } catch { /* sem espaço */ } return cnpj; }
+    }
+  } catch { /* cai para o valor guardado */ }
+  try { return localStorage.getItem(chave); } catch { return null; }
+}
+
 async function arquivarUm(servicoId: string): Promise<"feito" | "aguardar" | "descartar"> {
   const s = await lerServicoLocal(servicoId);
   if (!s || s.status !== "finalizado") return "descartar";        // foi reaberto: quando finalizar de novo entra na fila
   if (s._dirty) return "aguardar";                                  // ainda não sincronizou: espera o próximo envio
   const itens = await listarItensLocais(servicoId);
-  let cnpj: string | null = null;
-  if (s.cliente_id) { const { data } = await supabase.from("clientes").select("cnpj").eq("id", s.cliente_id).maybeSingle(); cnpj = (data as { cnpj?: string | null } | null)?.cnpj ?? null; }
+  const cnpj = await buscarCnpjCliente(s);
   const blob = await gerarPdfServico(s, itens, { cnpj });
   const sha = await sha256Hex(blob);
   const { data: ult } = await supabase.from("relatorios_campo").select("versao").eq("servico_id", servicoId).order("versao", { ascending: false }).limit(1);
