@@ -1083,6 +1083,7 @@ function LogisticaPage() {
   const [ticketsAbertos, setTicketsAbertos] = useState<PedidoLogistico[]>([]);
   const [calEventoPopup, setCalEventoPopup] = useState<Atendimento | null>(null);
   const [calDiaPopup, setCalDiaPopup] = useState<Date | null>(null);
+  const [calDiaSel, setCalDiaSel] = useState<Date | null>(null); // dia escolhido na agenda do celular
   // ── Semanas fechadas + análise de custo ───────────────────────────────────
   // chave: "YYYY-WNN" (ano + número da semana ISO)
   const [semanasFechadas, setSemanasFechadas] = useState<Record<string, boolean>>({});
@@ -4791,7 +4792,8 @@ function LogisticaPage() {
                   <MapPin className="h-4 w-4 text-blue-500 shrink-0" />
                   <span className="text-sm font-semibold text-blue-800">Clientes por Região</span>
                   <span className="rounded-full bg-blue-200 px-2 py-0.5 text-xs font-bold text-blue-800">{itensLocalizados.length}</span>
-                  <span className="text-[10px] text-blue-500 flex-1">— roteirize por bairro antes de agendar</span>
+                  <span className="hidden flex-1 text-[10px] text-blue-500 sm:inline">— roteirize por bairro antes de agendar</span>
+                  <span className="flex-1 sm:hidden" />
                   <svg className={cn("h-4 w-4 text-blue-400 shrink-0 transition-transform duration-200", painelBairroAberto && "rotate-180")} fill="none" viewBox="0 0 16 16">
                     <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
@@ -4820,7 +4822,40 @@ function LogisticaPage() {
                         </button>
 
                         {/* Bairros dentro da zona */}
-                        {bairrosAbertos[zona] && (
+                        {bairrosAbertos[zona] && ehCelular && (
+                          <div className="space-y-3 p-3">
+                            {Object.keys(porZona[zona]).sort().map(bairro => (
+                              <div key={bairro}>
+                                <p className="mb-1.5 flex items-center gap-2 px-1 text-xs font-bold text-gray-700">
+                                  <MapPin className="h-3.5 w-3.5 text-blue-500" />{bairro}
+                                  <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">{porZona[zona][bairro].length}</span>
+                                </p>
+                                <div className="space-y-2">
+                                  {porZona[zona][bairro].map(({ atend: a, rua }) => (
+                                    <div key={a.id} className="rounded-xl border-2 border-blue-200 bg-blue-50 p-3.5">
+                                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                                        <span className="text-sm font-semibold leading-snug text-gray-900">{a.cliente_nome || a.titulo || "—"}</span>
+                                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold",
+                                          a.status === "Programado" ? "bg-emerald-100 text-emerald-700" : a.status === "Em andamento" ? "bg-violet-100 text-violet-700" : "bg-gray-100 text-gray-500")}>{a.status}</span>
+                                        {(a.classificacao === "Vistoria" || a.classificacao === "Retorno") && (
+                                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", a.classificacao === "Vistoria" ? "bg-purple-100 text-purple-700" : "bg-red-100 text-red-700")}>{a.classificacao}</span>
+                                        )}
+                                      </div>
+                                      {rua && <p className="flex items-start gap-1 text-xs text-gray-600"><MapPin className="mt-0.5 h-3 w-3 shrink-0" /><span>{rua}</span></p>}
+                                      <div className="mt-2 flex items-center justify-between gap-2">
+                                        {a.data_agendada
+                                          ? <p className="flex items-center gap-1 text-xs font-medium text-emerald-700"><CalendarIcon className="h-3 w-3" />{new Date(a.data_agendada + "T00:00:00").toLocaleDateString("pt-BR")}{a.hora_inicio ? ` às ${a.hora_inicio.slice(0, 5)}` : ""}</p>
+                                          : <p className="text-xs font-medium text-orange-600">⏳ Sem data</p>}
+                                        <button onClick={() => abrirModalAtend(a)} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white active:scale-95">{a.data_agendada ? "Abrir" : "Agendar"}</button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {bairrosAbertos[zona] && !ehCelular && (
                           <div className="divide-y divide-gray-50">
                             {Object.keys(porZona[zona]).sort().map(bairro => {
                               const clientes = porZona[zona][bairro];
@@ -4871,13 +4906,15 @@ function LogisticaPage() {
             const vistoriasAgendar = atendimentos.filter(a => a.classificacao === "Vistoria" && a.status !== "Concluído" && a.status !== "Cancelado");
             if (vistoriasAgendar.length === 0) return null;
             return (
-              <div className="mb-6">
-                <div className="mb-3 flex items-center gap-2">
+              <details className="group mb-5 overflow-hidden rounded-2xl border border-purple-200" open={!ehCelular}>
+                <summary className="flex cursor-pointer list-none items-center gap-2 bg-purple-50 px-4 py-3 [&::-webkit-details-marker]:hidden">
                   <ClipboardCheck className="h-4 w-4 text-purple-500" />
                   <h2 className="text-sm font-semibold text-gray-700">Vistorias para Agendar</h2>
                   <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-700">{vistoriasAgendar.length}</span>
-                </div>
-                <div className="space-y-2">
+                  <span className="flex-1" />
+                  <ChevronDown className="h-4 w-4 text-purple-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="space-y-2 p-2.5">
                   {vistoriasAgendar.map(v => (
                     <div key={v.id} className="rounded-xl border-2 border-purple-200 bg-purple-50 p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="flex-1 min-w-0">
@@ -4916,7 +4953,7 @@ function LogisticaPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </details>
             );
           })()}
 
@@ -5115,9 +5152,87 @@ function LogisticaPage() {
               const ad = new Date(a.data_agendada + "T00:00:00");
               return ad.toDateString() === dia.toDateString();
             });
+            const selDia = calDiaSel ?? hoje;
+            const eventosSel = atendPorDia(selDia).sort((x, y) => (x.hora_inicio ?? "99:99").localeCompare(y.hora_inicio ?? "99:99"));
+            const feriadoSel = feriadoDia(selDia);
+            const corPonto = (a: Atendimento) => a.status === "Concluído" || a.status === "Cancelado" ? "bg-gray-400" : a.status === "Em andamento" ? "bg-yellow-400" :
+              a.classificacao === "Serviço" ? "bg-emerald-500" : a.classificacao === "Vistoria" ? "bg-purple-500" : a.classificacao === "Retorno" ? "bg-sky-500" : a.classificacao === "Operacional" ? "bg-orange-500" : "bg-pink-500";
+            const isoSel = selDia.getFullYear() + "-" + String(selDia.getMonth() + 1).padStart(2, "0") + "-" + String(selDia.getDate()).padStart(2, "0");
             return (
               <>
-              <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+              <div className="md:hidden">
+                <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                  <div className="flex items-center justify-between px-2 py-2">
+                    <button onClick={() => setCalMes(c => { const d = new Date(c.ano, c.mes - 1); return { ano: d.getFullYear(), mes: d.getMonth() }; })} className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-500 active:bg-gray-100" aria-label="Mês anterior">‹</button>
+                    <button onClick={() => { const h = new Date(); setCalMes({ ano: h.getFullYear(), mes: h.getMonth() }); setCalDiaSel(null); }} className="text-sm font-bold capitalize text-gray-900">{nomeMes}</button>
+                    <button onClick={() => setCalMes(c => { const d = new Date(c.ano, c.mes + 1); return { ano: d.getFullYear(), mes: d.getMonth() }; })} className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-500 active:bg-gray-100" aria-label="Próximo mês">›</button>
+                  </div>
+                  <div className="grid grid-cols-7 px-1.5">
+                    {["S","T","Q","Q","S","S","D"].map((d, i) => <div key={i} className="py-1 text-center text-[10px] font-bold uppercase text-gray-400">{d}</div>)}
+                  </div>
+                  <div className="grid grid-cols-7 gap-y-1 px-1.5 pb-3">
+                    {semanas.flat().map((dia, i) => {
+                      const eMes = dia.getMonth() === mes;
+                      const eHoje = dia.toDateString() === hoje.toDateString();
+                      const eSel = dia.toDateString() === selDia.toDateString();
+                      const evs = atendPorDia(dia);
+                      const fer = feriadoDia(dia);
+                      return (
+                        <button key={i} onClick={() => setCalDiaSel(dia)} className="flex h-12 flex-col items-center justify-start gap-0.5 rounded-xl pt-1 active:bg-gray-100">
+                          <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-semibold",
+                            eSel ? "bg-[#1a6b2f] text-white" : eHoje ? "ring-2 ring-[#1a6b2f] text-[#1a6b2f]" : fer ? "text-red-500" : eMes ? "text-gray-800" : "text-gray-300")}>{dia.getDate()}</span>
+                          <span className="flex h-1.5 items-center gap-0.5">
+                            {evs.slice(0, 4).map(a => <span key={a.id} className={cn("h-1.5 w-1.5 rounded-full", corPonto(a))} />)}
+                            {evs.length > 4 && <span className="text-[8px] font-bold leading-none text-gray-400">+</span>}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 bg-gray-50 px-3 py-2 text-[10px] text-gray-500">
+                    {([["Serviço", "bg-emerald-500"], ["Vistoria", "bg-purple-500"], ["Retorno", "bg-sky-500"], ["Operacional", "bg-orange-500"], ["Terceirizados", "bg-pink-500"]] as const).map(([k, c]) => (
+                      <span key={k} className="flex items-center gap-1"><span className={cn("h-2 w-2 rounded-full", c)} />{k}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="mb-2 flex items-center gap-2 px-1">
+                    <h3 className="text-sm font-bold capitalize text-gray-900">{selDia.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</h3>
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500">{eventosSel.length}</span>
+                    <button onClick={() => { abrirModalAtend(); setFormAtend(f => ({ ...f, data_agendada: isoSel })); }} className="ml-auto flex items-center gap-1 rounded-lg bg-[#1a6b2f] px-2.5 py-1.5 text-xs font-semibold text-white active:scale-95"><Plus className="h-3.5 w-3.5" />Novo</button>
+                  </div>
+                  {feriadoSel && <p className="mb-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600">🎉 {feriadoSel}</p>}
+                  {eventosSel.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-gray-200 py-6 text-center text-xs text-gray-400">Nenhum atendimento neste dia</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {eventosSel.map(a => (
+                        <li key={a.id}>
+                          <button onClick={() => setCalEventoPopup(a)} className="flex w-full items-stretch gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm active:bg-gray-50">
+                            <div className="flex w-12 flex-shrink-0 flex-col items-center justify-center rounded-lg bg-gray-50 text-center">
+                              <span className="text-sm font-bold tabular-nums text-gray-900">{a.hora_inicio ? a.hora_inicio.slice(0, 5) : "—"}</span>
+                              {a.hora_fim && <span className="text-[10px] tabular-nums text-gray-400">{a.hora_fim.slice(0, 5)}</span>}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className={cn("text-sm font-semibold leading-snug text-gray-900", (a.status === "Concluído" || a.status === "Cancelado") && "text-gray-400 line-through")}>{a.cliente_nome || a.titulo}</p>
+                              {a.cliente_nome && a.titulo && a.titulo !== a.cliente_nome && <p className="truncate text-xs text-gray-500">{a.titulo}</p>}
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", CLASS_COR[a.classificacao] ?? "bg-blue-50 text-blue-700")}>{a.classificacao}</span>
+                                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", a.status === "Concluído" ? "bg-gray-100 text-gray-500" : a.status === "Em andamento" ? "bg-yellow-100 text-yellow-700" : a.status === "Cancelado" ? "bg-red-50 text-red-400" : "bg-emerald-100 text-emerald-700")}>{a.status}</span>
+                                {a.responsaveis?.length ? <span className="text-[10px] text-gray-400">{a.responsaveis.join(", ")}</span> : null}
+                              </div>
+                              {a.endereco && <p className="mt-1 flex items-start gap-1 text-[11px] text-gray-500"><MapPin className="mt-0.5 h-3 w-3 shrink-0" /><span className="line-clamp-2">{a.endereco}</span></p>}
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              <div className="hidden rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden md:block">
                 {/* Navegação */}
                 <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100 bg-gray-50">
                   <button onClick={() => setCalMes(c => { const d = new Date(c.ano, c.mes - 1); return { ano: d.getFullYear(), mes: d.getMonth() }; })}
@@ -5302,10 +5417,10 @@ function LogisticaPage() {
 
                 return (
                   <div className="mt-4 rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-gray-50">
-                      <div>
+                    <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100 bg-gray-50">
+                      <div className="min-w-0">
                         <h4 className="text-sm font-semibold text-gray-800">Análise de Custo Logístico</h4>
-                        <p className="text-[10px] text-gray-400 mt-0.5">São Pedro da Aldeia → Região Lagos · comparativo por semana</p>
+                        <p className="text-[10px] text-gray-400 mt-0.5">São Pedro da Aldeia → Região Lagos · por semana</p>
                       </div>
                       <button
                         onClick={() => setModalConfigCusto(true)}
@@ -5369,6 +5484,45 @@ function LogisticaPage() {
                                   ))}
                                   {clientes.length > 5 && <span className="text-[10px] text-gray-400">+{clientes.length - 5}</span>}
                                 </div>
+                                {/* Resumo rápido (celular) */}
+                                {(() => {
+                                  const fmtC = (v: number) => `R$ ${v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
+                                  const totalAir = opcoesAirbnb.length > 0 ? melhorTotal : custoAirbnb;
+                                  const airMelhor = noitesNecessarias > 0 && totalAir < custoDeslocamento;
+                                  return (
+                                    <div className="mb-2 md:hidden">
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <div className={cn("rounded-xl border p-2.5", !airMelhor ? "border-green-300 bg-green-50" : "border-gray-200 bg-white")}>
+                                          <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">🚗 Ir e voltar</p>
+                                          <p className="text-base font-bold tabular-nums text-gray-900">{fmtC(custoDeslocamento)}</p>
+                                          <p className="text-[10px] text-gray-400">{diasComAtend} dia{diasComAtend !== 1 ? "s" : ""} na estrada</p>
+                                        </div>
+                                        {noitesNecessarias > 0 ? (
+                                          <div className={cn("rounded-xl border p-2.5", airMelhor ? "border-orange-300 bg-orange-50" : "border-gray-200 bg-white")}>
+                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">🏠 Airbnb</p>
+                                            <p className="text-base font-bold tabular-nums text-gray-900">{fmtC(totalAir)}</p>
+                                            <p className="text-[10px] text-gray-400">{noitesNecessarias} noite{noitesNecessarias !== 1 ? "s" : ""}{opcoesAirbnb.length === 0 ? " · estimado" : ""}</p>
+                                          </div>
+                                        ) : (
+                                          <div className="rounded-xl border border-green-200 bg-green-50 p-2.5 text-[11px] font-semibold text-green-800">✅ 1 dia só — sem hospedagem</div>
+                                        )}
+                                      </div>
+                                      {noitesNecessarias > 0 && (
+                                        <p className={cn("mt-1.5 rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold", airMelhor ? "bg-orange-100 text-orange-800" : "bg-green-100 text-green-800")}>
+                                          {airMelhor ? `💡 Airbnb economiza ${fmtC(custoDeslocamento - totalAir)}` : `🚗 Ir e voltar compensa mais (${fmtC(totalAir - custoDeslocamento)} a menos)`}
+                                        </p>
+                                      )}
+                                      <button onClick={() => toggleSemanaFechada(chaveSem)}
+                                        className={cn("mt-2 w-full rounded-lg border py-2 text-xs font-semibold", fechada ? "border-gray-300 bg-white text-gray-600" : "border-[#1a6b2f] bg-white text-[#1a6b2f]")}>
+                                        {fechada ? "🔓 Reabrir semana" : "🔒 Fechar semana"}
+                                      </button>
+                                    </div>
+                                  );
+                                })()}
+                                <details className="group" open={!ehCelular}>
+                                <summary className="mb-1 flex cursor-pointer list-none items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white py-2 text-xs font-semibold text-gray-600 md:hidden [&::-webkit-details-marker]:hidden">
+                                  Detalhar custos <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+                                </summary>
                                 {/* Campos Airbnb: endereço (para cálculo de km) + valor real da hospedagem */}
                                 <div className="flex flex-col gap-1 mb-2">
                                   {/* Lista dinâmica de opções Airbnb */}
@@ -5652,6 +5806,7 @@ function LogisticaPage() {
                                     </div>
                                   );
                                 })()}
+                                </details>
                               </div>
                             </div>
                           </div>
