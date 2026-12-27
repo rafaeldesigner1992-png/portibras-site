@@ -75,6 +75,7 @@ const fimTab = (doc: jsPDF) => (doc as unknown as Y).lastAutoTable.finalY;
 export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], opcoes: OpcoesPdf = {}): Promise<Blob> {
   const itens = itensEntrada ?? (await listarItensLocais(servico.id));
   const vistoria = servico.tipo === "vistoria";
+  let blocoTrocasFinal: (() => void) | null = null;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const M = 20, LARG = W - 2 * M;
@@ -307,7 +308,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("CNPJ 63.823.452/0001-93", M + wLogo + 4, y + 13.5);
     doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("RELATÓRIO Nº", W - M, y + 2.5, { align: "right" });
     doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...P2); doc.text(numero, W - M, y + 9, { align: "right" });
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(`Data da vistoria: ${fmtData(servico.data_servico)}`, W - M, y + 13.5, { align: "right" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(`Data: ${fmtData(servico.data_servico)}  ·  Início: ${servico.hora_inicio || "—"}  ·  Término: ${servico.hora_termino || "—"}`, W - M, y + 13.5, { align: "right" });
     if (servico.atendimento_id) { doc.setFontSize(6.5); doc.setTextColor(...CINZA); doc.text(`Ligado ao atendimento ${servico.atendimento_id.replace(/-/g, "").slice(0, 8).toUpperCase()} · número único e intransferível`, W - M, y + 17.5, { align: "right" }); }
     else { doc.setFontSize(6.5); doc.setTextColor(...CINZA); doc.text("Número único e intransferível", W - M, y + 17.5, { align: "right" }); }
     y += 21;
@@ -335,32 +336,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
 
     // ── Panorama: gráficos
     const titulo = (t: string) => { garantir(14); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...P1); doc.text(t, M, y); doc.setFillColor(...P3); doc.roundedRect(M, y + 2, 14, 1.1, 0.5, 0.5, "F"); y += 8; };
-    titulo("Panorama da vistoria");
-    const linhasMat = Object.entries(rMat.condenados).sort((a, b) => b[1] - a[1]);
-    const hGraf = 34 + Math.max(1, linhasMat.length) * 6.4 + 3;
-    garantir(hGraf);
-    doc.setFillColor(255, 255, 255); doc.setDrawColor(...P5); doc.setLineWidth(0.4); doc.roundedRect(M, y, LARG, hGraf, 3, 3, "FD");
-    // gráfico 1: portas por situação (barra empilhada)
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P0); doc.text(`Portas vistoriadas: ${itens.length}`, M + 5, y + 7);
-    { const segs: [string, number, RGB][] = [["Conforme", nConf, P2], ["Com ressalva", nRess, [176, 112, 0]], ["Não conforme", nNao, VERM], ["Sem situação", nSem, [160, 165, 163]]];
-      const bw = LARG - 10; let x = M + 5; const by = y + 10;
-      doc.setFillColor(...FUNDO); doc.roundedRect(M + 5, by, bw, 6, 3, 3, "F");
-      for (const [, n, c] of segs) { if (!n) continue; const w = (n / totP) * bw; doc.setFillColor(...c); doc.roundedRect(x + 0.3, by, Math.max(w - 0.6, 1), 6, 2.5, 2.5, "F"); x += w; }
-      let lx = M + 5; doc.setFontSize(8);
-      for (const [nome, n, c] of segs) { if (!n) continue; doc.setFillColor(...c); doc.circle(lx + 1.2, by + 10.2, 1.2, "F"); doc.setFont("helvetica", "bold"); doc.setTextColor(...P0); const t = `${nome}: ${n} (${pct(n, totP)})`; doc.text(t, lx + 4, by + 11); lx += doc.getTextWidth(t) + 11; } }
-    // gráfico 2: peças condenadas (% sobre o total de peças condenadas)
-    { const y0 = y + 7 + 6 + 9 + 8; doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P0); doc.text(`Peças condenadas: ${totPecas}`, M + 5, y0 - 2);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("percentual sobre o total de peças condenadas", W - M - 5, y0 - 2, { align: "right" });
-      if (!linhasMat.length) { doc.setFontSize(8.5); doc.setTextColor(...CINZA); doc.text("Nenhuma peça condenada.", M + 5, y0 + 5); }
-      const maxV = Math.max(1, ...linhasMat.map(l => l[1])); const wRot = 58, wBar = LARG - 10 - wRot - 34;
-      linhasMat.forEach(([k, v], i) => { const yy = y0 + 4 + i * 6.4;
-        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(doc.splitTextToSize(nomeMaterial(k), wRot - 2)[0] ?? "", M + 5, yy + 3.4);
-        doc.setFillColor(...FUNDO); doc.roundedRect(M + 5 + wRot, yy, wBar, 4.2, 2, 2, "F");
-        doc.setFillColor(...P3); doc.roundedRect(M + 5 + wRot, yy, Math.max((v / maxV) * wBar, 3), 4.2, 2, 2, "F");
-        doc.setFont("helvetica", "bold"); doc.setTextColor(...P1); doc.text(`${v} un · ${pct(v, totPecas)}`, M + 5 + wRot + wBar + 3, yy + 3.4); }); }
-    y += hGraf + 9;
-
-    // ── Resumo de trocas + resumo de portas com locais e medidas
+    blocoTrocasFinal = () => {
     titulo("Resumo de trocas e serviços");
     const manut = itens.filter(i => i.execucao_possivel && !trocaEstrut(i)).length;
     const quadro = [`Manutenção: ${manut}`, ...Object.entries(rMat.condenados).map(([k, v]) => `${nomeMaterial(k)}: ${v}`)].map(x => `• ${x}`).join("   ");
@@ -384,6 +360,43 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     }
 
     // ── Nível de risco do prédio
+    };
+    titulo("Panorama da vistoria");
+    // Base normativa por porta: 3 dobradiças, 1 fechadura/barra, 1 placa fotoluminescente, 1 contramarco (e 1 folha)
+    const GRUPOS: { l: string; porPorta: number; ks: (k: string) => boolean }[] = [
+      { l: "Dobradiças", porPorta: 3, ks: k => k.startsWith("dobradica") },
+      { l: "Fechadura ou barra antipânico", porPorta: 1, ks: k => k.startsWith("fechadura") || k.startsWith("barra_antipanico") },
+      { l: "Placa fotoluminescente", porPorta: 1, ks: k => k.startsWith("placa") },
+      { l: "Contramarco", porPorta: 1, ks: k => k === "contramarco" },
+      { l: "Folha da porta", porPorta: 1, ks: k => k === "porta_corta_fogo" },
+    ];
+    const linhasMat = GRUPOS.map(g => ({ l: g.l, base: g.porPorta * itens.length, v: Object.entries(rMat.condenados).filter(([k]) => g.ks(k)).reduce((a, [, q]) => a + q, 0) })).filter(x => x.v > 0);
+    const pecasNorma = linhasMat.reduce((a, g) => a + g.v, 0);
+    const baseTotal = Math.max(1, GRUPOS.reduce((a, g) => a + g.porPorta * itens.length, 0));
+    const hGraf = 34 + Math.max(1, linhasMat.length) * 6.4 + 3;
+    garantir(hGraf);
+    doc.setFillColor(255, 255, 255); doc.setDrawColor(...P5); doc.setLineWidth(0.4); doc.roundedRect(M, y, LARG, hGraf, 3, 3, "FD");
+    // gráfico 1: portas por situação (barra empilhada)
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P0); doc.text(`Portas vistoriadas: ${itens.length}`, M + 5, y + 7);
+    { const segs: [string, number, RGB][] = [["Conforme", nConf, P2], ["Com ressalva", nRess, [176, 112, 0]], ["Não conforme", nNao, VERM], ["Sem situação", nSem, [160, 165, 163]]];
+      const bw = LARG - 10; let x = M + 5; const by = y + 10;
+      doc.setFillColor(...FUNDO); doc.roundedRect(M + 5, by, bw, 6, 3, 3, "F");
+      for (const [, n, c] of segs) { if (!n) continue; const w = (n / totP) * bw; doc.setFillColor(...c); doc.roundedRect(x + 0.3, by, Math.max(w - 0.6, 1), 6, 2.5, 2.5, "F"); x += w; }
+      let lx = M + 5; doc.setFontSize(8);
+      for (const [nome, n, c] of segs) { if (!n) continue; doc.setFillColor(...c); doc.circle(lx + 1.2, by + 10.2, 1.2, "F"); doc.setFont("helvetica", "bold"); doc.setTextColor(...P0); const t = `${nome}: ${n} (${pct(n, totP)})`; doc.text(t, lx + 4, by + 11); lx += doc.getTextWidth(t) + 11; } }
+    // gráfico 2: peças condenadas (% sobre o total de peças condenadas)
+    { const y0 = y + 7 + 6 + 9 + 8; doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P0); doc.text(`Peças condenadas: ${pecasNorma} de ${baseTotal} peças exigidas (${pct(pecasNorma, baseTotal)})`, M + 5, y0 - 2);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(...CINZA); doc.text(`% sobre o exigido pela ${NORMA} (pintura fora da conta)`, W - M - 5, y0 - 2, { align: "right" });
+      if (!linhasMat.length) { doc.setFontSize(8.5); doc.setTextColor(...CINZA); doc.text("Nenhuma peça condenada.", M + 5, y0 + 5); }
+      const wRot = 58, wBar = LARG - 10 - wRot - 44;
+      linhasMat.forEach((g, i) => { const yy = y0 + 4 + i * 6.4; const f = Math.min(1, g.v / g.base);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(g.l, M + 5, yy + 3.4);
+        doc.setFillColor(...FUNDO); doc.roundedRect(M + 5 + wRot, yy, wBar, 4.2, 2, 2, "F");
+        doc.setFillColor(...P3); doc.roundedRect(M + 5 + wRot, yy, Math.max(f * wBar, 3), 4.2, 2, 2, "F");
+        doc.setFont("helvetica", "bold"); doc.setTextColor(...P1); doc.text(`${g.v} de ${g.base} · ${pct(g.v, g.base)}`, M + 5 + wRot + wBar + 3, yy + 3.4); }); }
+    y += hGraf + 9;
+
+    // ── Resumo de trocas + resumo de portas com locais e medidas
     garantir(47);
     titulo("Nível de risco do prédio");
     { const cw = (LARG - 8) / 3, hc = 32;
@@ -551,6 +564,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       }
       y += 6;
     }
+    y += 5;
     // Resumo de condenações (por material) ao final
     if (resumoCond.length) {
       garantir(20);
@@ -568,6 +582,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     for (const l of doc.splitTextToSize(obs, LARG) as string[]) { garantir(5); doc.text(l, M, y); y += 4.4; }
   }
 
+  if (vistoria && blocoTrocasFinal) { y += 4; (blocoTrocasFinal as () => void)(); }
   if (vistoria) {
     // Termo de sigilo e confidencialidade
     const texto = [
