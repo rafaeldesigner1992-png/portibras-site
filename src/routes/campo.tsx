@@ -4,6 +4,7 @@ import { CalendarDays, ClipboardList, CloudOff, Hammer, Loader2, RefreshCw, Trop
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { processarArquivamentos } from "@/lib/campoRelatorio";
 import { baixarAgenda, baixarDoServidor, cachearClientes, pendentes, sincronizar, type ClienteCache } from "@/lib/campoOffline";
 import { Agenda, useCompromissos } from "@/components/campo/Agenda";
 import { OsAbertas } from "@/components/campo/OsAbertas";
@@ -55,7 +56,7 @@ function CampoApp() {
     if (!navigator.onLine) return;
     setSync("enviando");
     const r = await sincronizar();
-    if (r.ok) { await baixarDoServidor().catch(() => undefined); await baixarAgenda().catch(() => undefined); }
+    if (r.ok) { await processarArquivamentos().catch(() => undefined); await baixarDoServidor().catch(() => undefined); await baixarAgenda().catch(() => undefined); }
     setSync(r.ok ? "idle" : "erro"); setErroSync(r.erro ?? "");
     await atualizarContagem();
   }, [atualizarContagem]);

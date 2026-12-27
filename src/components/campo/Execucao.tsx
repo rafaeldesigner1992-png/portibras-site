@@ -8,6 +8,8 @@ import {
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
+import { baixarArquivado, marcarParaArquivar, desmarcarArquivar } from "@/lib/campoRelatorio";
+import { supabase } from "@/lib/supabase";
 import { checklistPadrao } from "@/lib/campoChecklist";
 import { fmtMedida, lerMedidas, valoresFaixa } from "@/lib/campoMedidas";
 import { INFORMATIVO_PORTA, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
@@ -212,9 +214,9 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     }
     setAvisos([]);
     const f: Servico = { ...s, status: "finalizado", hora_termino: agoraHM(), resumo: calcularResumo(itens) };
-    await salvarServicoLocal(f); setS(f); onMudou(); if (online) await onEnviar();
+    await salvarServicoLocal(f); marcarParaArquivar(f.id); setS(f); onMudou(); if (online) await onEnviar();
   }
-  async function reabrir() { const f: Servico = { ...s, status: "em_andamento", hora_termino: null }; await salvarServicoLocal(f); setS(f); onMudou(); }
+  async function reabrir() { const f: Servico = { ...s, status: "em_andamento", hora_termino: null }; desmarcarArquivar(f.id); await salvarServicoLocal(f); setS(f); onMudou(); }
   async function salvarObs(v: string) { const f = { ...s, observacoes: v || null }; await salvarServicoLocal(f); setS(f); }
 
   const linhaPorta = (i: Item) => (
@@ -228,7 +230,16 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           </button>
         );
 
-  async function pdf() { setGerando(true); try { await baixarPdfServico({ ...s, resumo }, itens); } finally { setGerando(false); } }
+  async function pdf() {
+    setGerando(true);
+    try {
+      // serviço finalizado e já arquivado: entrega o arquivo idêntico ao guardado; senão gera na hora
+      if (s.status === "finalizado" && !s._dirty && (await baixarArquivado(s.id).catch(() => false))) return;
+      let cnpj: string | null = null;
+      if (navigator.onLine && s.cliente_id) { const { data } = await supabase.from("clientes").select("cnpj").eq("id", s.cliente_id).maybeSingle(); cnpj = (data as { cnpj?: string | null } | null)?.cnpj ?? null; }
+      await baixarPdfServico({ ...s, resumo }, itens, { cnpj });
+    } finally { setGerando(false); }
+  }
 
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
