@@ -1,12 +1,14 @@
 import { CardTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useDashboardLayout } from "@/lib/dashboardLayout";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Users, TrendingUp, Briefcase, Wrench, DollarSign,
   Package, ShoppingCart, Loader2, AlertCircle, RefreshCw, Building2,
   ClipboardList, Activity, Target, Clock, ArrowRight, AlertTriangle,
+  GripVertical, ArrowUp, ArrowDown, Eye, EyeOff, Maximize2, Columns2, Check, LayoutDashboard, RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -305,6 +307,33 @@ function DashboardPage() {
   const visao: Visao = visaoPadrao;
   const ver = (k: Secao) => VISOES[visao].secoes.includes(k);
 
+  // ── Dashboard em módulos: cada pessoa organiza o seu (ordem, ocultar, largura) ──
+  const [editando, setEditando] = useState(false);
+  const padraoWidgets = useMemo(() => ["ia", "equipe", ...VISOES[visao].secoes.filter(s => s !== "geral")], [visao]);
+  const lay = useDashboardLayout(usuario?.id, usuario?.preferencias?.dashboard_layout, padraoWidgets);
+  const nomesWidgets: Record<string, string> = { ia: "Relatório semanal da IA", equipe: "Desempenho da equipe", clientes: "Clientes na base", crm: "CRM — Leads e pipeline", operacional: "Operacional", financeiro: "Financeiro", compras: "Compras" };
+  const w = (id: string, permitido: boolean, titulo: string, node: React.ReactNode) => {
+    if (!permitido) return null;
+    const oculto = lay.ocultos.includes(id);
+    if (oculto && !editando) return null;
+    const i = lay.ordem.indexOf(id);
+    const meia = lay.meia.includes(id);
+    return (
+      <div key={id} style={{ order: i }} className={cn("min-w-0", !meia && "lg:col-span-2", editando && "rounded-2xl ring-2 ring-dashed ring-[#1a6b2f]/40 p-2", oculto && "opacity-40")}>
+        {editando && (
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="mr-auto flex items-center gap-1.5 font-semibold text-gray-700"><GripVertical className="h-4 w-4 text-gray-400" />{titulo}</span>
+            <button onClick={() => lay.mover(id, -1)} disabled={i === 0} aria-label="Subir" className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+            <button onClick={() => lay.mover(id, 1)} disabled={i === lay.ordem.length - 1} aria-label="Descer" className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+            <button onClick={() => lay.alternarLargura(id)} className="hidden h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-gray-600 lg:flex">{meia ? <><Maximize2 className="h-3.5 w-3.5" />Inteira</> : <><Columns2 className="h-3.5 w-3.5" />Metade</>}</button>
+            <button onClick={() => lay.alternarOculto(id)} className="flex h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-gray-600">{oculto ? <><Eye className="h-3.5 w-3.5" />Mostrar</> : <><EyeOff className="h-3.5 w-3.5" />Ocultar</>}</button>
+          </div>
+        )}
+        {node}
+      </div>
+    );
+  };
+
   const agora = new Date();
   const hora = agora.getHours();
   const celularCab = useMediaQuery("(max-width: 639px)");
@@ -581,9 +610,9 @@ function DashboardPage() {
   const ETAPA_ORDER = ["prospecto", "contato", "proposta", "negociacao"];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:space-y-7 sm:p-5">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 p-4 sm:gap-7 sm:p-5 lg:grid-cols-2">
       {/* ── Cabeçalho ── */}
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between lg:col-span-2" style={{ order: -20 }}>
         <div>
           <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
             {saudacao}, {usuario?.nome?.split(" ")[0] ?? ""}! 👋
@@ -598,34 +627,49 @@ function DashboardPage() {
           )}
         </div>
         <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+          <button onClick={() => setEditando(v => !v)}
+            className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm", editando ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50")}>
+            {editando ? <Check className="h-4 w-4" /> : <LayoutDashboard className="h-4 w-4" />}
+            <span>{editando ? "Concluir" : <span className="max-sm:hidden">Personalizar</span>}</span>
+          </button>
           <button onClick={carregarDados} disabled={loading}
             className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50">
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             <span className="max-sm:hidden">Atualizar</span>
           </button>
+          </div>
           {!celularCab && funcs.ligada("ranking_topo") && <RankingTop3 />}
         </div>
       </div>
-      {celularCab && funcs.ligada("ranking_topo") && <RankingTop3 className="-mt-2 justify-center" />}
+      {celularCab && funcs.ligada("ranking_topo") && <div style={{ order: -19 }}><RankingTop3 className="-mt-2 justify-center" /></div>}
+
+      {editando && (
+        <div className="rounded-2xl border border-[#1a6b2f]/30 bg-[#1a6b2f]/5 p-4 text-sm lg:col-span-2" style={{ order: -18 }}>
+          <p className="font-semibold text-gray-800">Personalizando o seu painel</p>
+          <p className="mt-1 text-xs text-gray-500">Use as setas para mudar a ordem, “Ocultar” para tirar o que você não usa e “Metade” (no computador) para colocar dois módulos lado a lado. Só você vê essa organização.</p>
+          <button onClick={lay.restaurar} className="mt-3 flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-600"><RotateCcw className="h-3.5 w-3.5" />Restaurar padrão</button>
+        </div>
+      )}
 
       {/* ── Erro ── */}
       {erro && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div style={{ order: -17 }} className="flex items-center gap-2 lg:col-span-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <AlertCircle className="h-4 w-4 flex-shrink-0" />
           {erro}
         </div>
       )}
 
-      {!eAdmin && <p className="-mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Painel · {VISOES[visao].label} — {VISOES[visao].descricao}</p>}
+      {!eAdmin && <p style={{ order: -16 }} className="-mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400 lg:col-span-2">Painel · {VISOES[visao].label} — {VISOES[visao].descricao}</p>}
 
       {/* ── IA semanal (automática) ── */}
-      {usuario && funcs.ligada("relatorio_ia") && <PainelIA usuarioId={usuario.id} visao={visao} admin={eAdmin} />}
+      {usuario && w("ia", funcs.ligada("relatorio_ia"), "Relatório semanal da IA", <PainelIA usuarioId={usuario.id} visao={visao} admin={eAdmin} />)}
 
       {/* ── Painel da gestão: desempenho de cada colaborador ── */}
-      {(visao === "gerencia" || visao === "direcao") && <DesempenhoEquipe />}
+      {w("equipe", visao === "gerencia" || visao === "direcao", "Desempenho da equipe", <DesempenhoEquipe />)}
 
       {/* ── Seção: Clientes na Base ── */}
-      <section hidden={!ver("clientes")}>
+      {w("clientes", ver("clientes"), "Clientes na base", <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <Building2 className="h-3.5 w-3.5" />
@@ -636,10 +680,10 @@ function DashboardPage() {
           </Link>
         </div>
         <ClientesIndicadores loading={loading} d={dados} />
-      </section>
+      </section>)}
 
       {/* ── Seção: CRM ── */}
-      <section hidden={!ver("crm")}>
+      {w("crm", ver("crm"), "CRM — Leads e pipeline", <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <ClipboardList className="h-3.5 w-3.5" />
@@ -728,10 +772,10 @@ function DashboardPage() {
             </div>
           </div>
         </div>
-      </section>
+      </section>)}
 
       {/* ── Seção: Operacional ── */}
-      <section hidden={!ver("operacional")}>
+      {w("operacional", ver("operacional"), "Operacional", <section>
         <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
           <Activity className="h-3.5 w-3.5" />
           Operacional
@@ -799,10 +843,10 @@ function DashboardPage() {
             )}
           </div>
         </div>
-      </section>
+      </section>)}
 
       {/* ── Seção: Financeiro ── */}
-      <section hidden={!ver("financeiro")}>
+      {w("financeiro", ver("financeiro"), "Financeiro", <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <DollarSign className="h-3.5 w-3.5" />
@@ -852,10 +896,10 @@ function DashboardPage() {
             <Link to="/painel/financeiro" className="text-blue-500 underline">Financeiro → Conta Azul</Link>.
           </p>
         )}
-      </section>
+      </section>)}
 
       {/* ── Seção: Compras ── */}
-      <section hidden={!ver("compras")}>
+      {w("compras", ver("compras"), "Compras", <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
             <ShoppingCart className="h-3.5 w-3.5" />
@@ -883,7 +927,7 @@ function DashboardPage() {
             loading={loading}
           />
         </div>
-      </section>
+      </section>)}
 
       {/* ── Visão Geral (Donut) ── */}
 
