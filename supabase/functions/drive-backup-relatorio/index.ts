@@ -23,6 +23,7 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).p
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const digitos = (s: string) => s.replace(/\D/g, "");
+const semCodigo = (s: string) => s.replace(/^\s*RF\s*\d+\s*[-–]?\s*/i, "");
 
 async function tokenGoogle(): Promise<string> {
   const rt = Deno.env.get("GOOGLE_DRIVE_REFRESH_TOKEN");
@@ -96,7 +97,7 @@ serve(async (req) => {
     } else {
       // só vincula automaticamente por coincidência exata (CNPJ no nome da pasta ou nome idêntico); caso contrário cria — evita gravar na pasta errada
       const pastas = await listar(`'${raiz}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-      const achou = pastas.find(p => cnpj.length === 14 && digitos(p.name).includes(cnpj)) ?? pastas.find(p => norm(p.name) === norm(nomeCli) || (cnpj && norm(p.name) === norm(`${nomeCli}${cnpj}`)));
+      const achou = pastas.find(p => cnpj.length === 14 && digitos(p.name).includes(cnpj)) ?? pastas.find(p => norm(p.name) === norm(nomeCli) || (norm(semCodigo(p.name)) !== "" && norm(semCodigo(p.name)) === norm(semCodigo(nomeCli))) || (cnpj && norm(p.name) === norm(`${nomeCli}${cnpj}`)));
       pastaCli = achou?.id ?? await criarPasta(`${nomeCli}${cl?.cnpj ? ` - ${cl.cnpj}` : ""}`.slice(0, 180), raiz);
       if (cl?.id) await sb.from("clientes").update({ drive_pasta_id: pastaCli }).eq("id", cl.id);
     }
