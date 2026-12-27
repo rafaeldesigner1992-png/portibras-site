@@ -5,6 +5,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { BANDEIRA_BR } from "@/lib/campoBandeiras";
+import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
 export const NORMA = "NBR 11.742/26";   // texto do modelo; para mudar o ano da norma em todos os relatórios, altere aqui
@@ -608,6 +609,10 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         doc.setDrawColor(255, 255, 255); doc.setLineWidth(r * 0.2); doc.lines([[0, -r * 0.25], [r * 0.5, 0], [0, r * 0.25]], cx - r * 0.25, cy - r * 0.05, [1, 1], "S", false);
         doc.setFillColor(...cor); doc.circle(cx, cy + r * 0.17, r * 0.09, "F");
       },
+      escudoCheck: (cx: number, cy: number, r: number, cor: C3) => {   // escudo com visto (integridade)
+        doc.setFillColor(...cor); doc.lines([[r * 0.95, r * 0.25], [0, r * 0.9], [-r * 0.95, r * 0.8], [-r * 0.95, -r * 0.8], [0, -r * 0.9]], cx, cy - r * 1.15, [1, 1], "F", true);
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(r * 0.22); doc.lines([[r * 0.3, r * 0.3], [r * 0.6, -r * 0.65]], cx - r * 0.45, cy + r * 0.05, [1, 1], "S", false);
+      },
       balanca: (cx: number, cy: number, r: number, cor: C3) => {  // balança da justiça (registro jurídico)
         doc.setDrawColor(...cor); doc.setFillColor(...cor); doc.setLineWidth(r * 0.14);
         doc.line(cx, cy - r * 0.9, cx, cy + r * 0.8); doc.line(cx - r * 0.9, cy - r * 0.6, cx + r * 0.9, cy - r * 0.6); doc.line(cx - r * 0.45, cy + r * 0.85, cx + r * 0.45, cy + r * 0.85);
@@ -630,7 +635,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...P1); doc.text("Credenciais e conformidade", M, y + 4);
     doc.setFillColor(...P3); doc.roundedRect(M, y + 7, 20, 1.2, 0.6, 0.6, "F"); y += 15;
     // autorização do fabricante
-    { const h = 44; doc.setFillColor(...P1); doc.roundedRect(M, y, LARG, h, 4, 4, "F");
+    { const h = 41; doc.setFillColor(...P1); doc.roundedRect(M, y, LARG, h, 4, 4, "F");
       doc.setFillColor(255, 255, 255); doc.roundedRect(M + 5, y + 6, 46, 16, 3, 3, "F"); desenharLogo(M + 8, y + 8, 40, 12);
       doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("AUTORIZAÇÃO PARA EXECUÇÃO DE SERVIÇOS", M + 58, y + 9);
       doc.setFont("helvetica", "bold"); doc.setFontSize(11.5); doc.setTextColor(255, 255, 255); doc.text("Empresa autorizada pela MOCELIN", M + 58, y + 16.5);
@@ -638,35 +643,40 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         doc.setFont("helvetica", "bold"); doc.setFontSize(21); doc.setTextColor(255, 255, 255); doc.text("38+", bx + 15, by + 14, { align: "center" });
         doc.setFontSize(6.5); doc.setTextColor(...P5); doc.text("ANOS DE MERCADO", bx + 15, by + 19, { align: "center" }); doc.text("MOCELIN", bx + 15, by + 23, { align: "center" }); }
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P5);
-      (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 38 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo, com respaldo técnico do fabricante.", LARG - 98) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
+      (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 38 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo.", LARG - 98) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
       y += h + 6; }
     // normas de referência (texto; sem uso de marca de terceiros)
-    { const gap = 4, w2 = (LARG - gap) / 2, h = 27;
+    { const gap = 4, w2 = (LARG - gap) / 2, h = 24;
       const normas: [string, string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência", "Norma de referência das portas corta-fogo vistoriadas"], ["ABNT NBR 11785", "Barra antipânico — Requisitos", "Norma de referência das barras antipânico"]];
       normas.forEach(([t, st, d], i) => { const x = M + i * (w2 + gap);
         doc.setFillColor(...FUN); doc.roundedRect(x, y, w2, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
-        doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 9);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(doc.splitTextToSize(st, w2 - 12)[0] ?? st, x + 7, y + 15);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(d, w2 - 12)[0] ?? d, x + 7, y + 20.5); });
+        doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 8);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(doc.splitTextToSize(st, w2 - 12)[0] ?? st, x + 7, y + 13.5);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(d, w2 - 12)[0] ?? d, x + 7, y + 18.5); });
       y += h + 6; }
-    // selos de segurança e documento
-    { const gap = 4, w3 = (LARG - 2 * gap) / 3, h = 26;
-      const selos: [keyof typeof ico, string, string][] = [["escudo", "Proteção de dados", "Tratamento conforme a LGPD (Lei 13.709/2018)"], ["documento", "Documento rastreável", `Relatório nº ${registro.toUpperCase()}, único e intransferível`], ["balanca", "Registro formal", "Documento técnico de vistoria, com data e responsável"]];
-      selos.forEach(([ic, t, d], i) => { const x = M + i * (w3 + gap);
-        doc.setFillColor(...FUN); doc.roundedRect(x, y, w3, h, 3.5, 3.5, "F");
-        doc.setFillColor(255, 255, 255); doc.circle(x + 11, y + 13, 7.5, "F"); ico[ic](x + 11, y + 13.4, 4.4, P2);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...P0); doc.text(t, x + 21.5, y + 9.5);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); (doc.splitTextToSize(d, w3 - 25) as string[]).slice(0, 3).forEach((l, k) => doc.text(l, x + 21.5, y + 14 + k * 3.4)); });
+    // selos de certificação do fabricante (Mocelin)
+    { const h = 40; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P2); doc.text("CERTIFICAÇÕES DO FABRICANTE MOCELIN", M + 5, y + 6);
+      const sw = 52, sh = sw * 0.58, gx = (LARG - 2 * sw - 8) / 2;
+      try { doc.addImage(SELO_ISO, "JPEG", M + gx, y + 8.5, sw, sh, undefined, "FAST"); doc.addImage(SELO_ROTARY, "JPEG", M + gx + sw + 8, y + 8.5, sw, sh, undefined, "FAST"); } catch { /* sem selos */ }
       y += h + 6; }
-    // bandeiras
-    { const wf = 18, hf = wf * 0.7, gap = 14; const bs: [string, string][] = [[BANDEIRA_BR, "Brasil"]];
-      const tot = bs.length * wf + (bs.length - 1) * gap; let x = M + (LARG - tot) / 2;
-      doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, hf + 13, 3.5, 3.5, "F");
-      for (const [img, nome] of bs) {
-        try { doc.addImage(img, "JPEG", x, y + 4, wf, hf, undefined, "FAST"); } catch { /* sem bandeira */ }
-        doc.setDrawColor(210, 214, 212); doc.setLineWidth(0.2); doc.rect(x, y + 4, wf, hf, "S");
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...P0); doc.text(nome, x + wf / 2, y + 4 + hf + 4, { align: "center" }); x += wf + gap; }
-      y += hf + 13 + 8; }
+    // emblemas de proteção de dados e documento
+    { const gap = 4, w4 = (LARG - 3 * gap) / 4, h = 40;
+      const selos: [keyof typeof ico, string, string][] = [["escudo", "Proteção de dados", "Tratamento conforme a LGPD (Lei 13.709/2018)"], ["documento", "Documento rastreável", `Relatório nº ${registro.toUpperCase()}, único e intransferível`], ["escudoCheck", "Integridade verificável", "Cópia arquivada com código de integridade (SHA-256)"], ["balanca", "Registro formal", "Documento técnico com data e responsável"]];
+      selos.forEach(([ic, t, d], i) => { const x = M + i * (w4 + gap), cx = x + w4 / 2;
+        doc.setFillColor(...FUN); doc.roundedRect(x, y, w4, h, 3.5, 3.5, "F");
+        doc.setFillColor(...P2); doc.circle(cx, y + 11.5, 8.6, "F"); doc.setDrawColor(...P4); doc.setLineWidth(0.5); doc.circle(cx, y + 11.5, 7.6, "S");
+        doc.setFillColor(255, 255, 255); doc.circle(cx, y + 11.5, 6.4, "F"); ico[ic](cx, y + 11.9, 3.9, P1);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(t, cx, y + 24, { align: "center" });
+        doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(...CINZA); (doc.splitTextToSize(d, w4 - 7) as string[]).slice(0, 3).forEach((l, k) => doc.text(l, cx, y + 28.2 + k * 3.2, { align: "center" })); });
+      y += h + 6; }
+    // abrangência nacional
+    { const h = 18; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
+      const wf = 18, hf = wf * 0.7; try { doc.addImage(BANDEIRA_BR, "JPEG", M + 8, y + (h - hf) / 2, wf, hf, undefined, "FAST"); } catch { /* sem bandeira */ }
+      doc.setDrawColor(210, 214, 212); doc.setLineWidth(0.2); doc.rect(M + 8, y + (h - hf) / 2, wf, hf, "S");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...P1); doc.text("Atendimento em todo o território nacional", M + 34, y + 8);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...CINZA); doc.text("Instalação e manutenção de portas corta-fogo em qualquer estado do Brasil.", M + 34, y + 13);
+      y += h + 6; }
 
     // Termo de sigilo e confidencialidade
     const texto = [
@@ -675,14 +685,14 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       "As informações, imagens e dados coletados durante a vistoria são tratados com sigilo e utilizados apenas para a finalidade deste relatório, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).",
       `O número do relatório (${registro.toUpperCase()}) é único, intransferível e não se repete. Para confirmar a autenticidade deste documento, entre em contato: vendas@portibras.com.br.`,
     ];
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8);
     const ls = texto.map(t => doc.splitTextToSize(t, LARG - 12) as string[]);
-    const hT = 14 + ls.reduce((a, l) => a + l.length * 4 + 2.5, 0);
-    garantir(hT + 8); y += 6;
+    const hT = 13 + ls.reduce((a, l) => a + l.length * 3.6 + 1.8, 0);
+    garantir(hT + 4);
     doc.setFillColor(241, 243, 242); doc.roundedRect(M, y, LARG, hT, 3, 3, "F");
     doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P2); doc.text("TERMO DE SIGILO E CONFIDENCIALIDADE", M + 6, y + 7);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P0);
-    let ty = y + 13; for (const l of ls) { l.forEach(t => { doc.text(t, M + 6, ty); ty += 4; }); ty += 2.5; }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...P0);
+    let ty = y + 12.5; for (const l of ls) { l.forEach(t => { doc.text(t, M + 6, ty); ty += 3.6; }); ty += 1.8; }
     y += hT;
   }
 
