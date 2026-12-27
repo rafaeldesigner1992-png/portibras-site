@@ -19,7 +19,7 @@ import {
   LayoutGrid,
   Globe,
   X,
-  Trophy, Award, ShieldCheck, SlidersHorizontal,
+  Trophy, Award, ShieldCheck, SlidersHorizontal, MessagesSquare,
   CalendarDays,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -198,13 +198,21 @@ export function MobileNav() {
               ))}
             </div>
 
-            <div className="flex gap-2.5 px-4 pt-1">
+            <div className="flex flex-wrap gap-2.5 px-4 pt-1">
               {usuario?.perfil === "admin" && (
                 <Link
                   to="/painel/admin"
                   className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] py-3 text-sm font-medium text-white/80 active:scale-[0.98]"
                 >
                   <SlidersHorizontal className="h-4 w-4" /> Administração
+                </Link>
+              )}
+              {usuario?.perfil === "admin" && (
+                <Link
+                  to="/painel/estrategia"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] py-3 text-sm font-medium text-white/80 active:scale-[0.98]"
+                >
+                  <MessagesSquare className="h-4 w-4" /> Estratégia
                 </Link>
               )}
               {usuario?.perfil === "admin" && (

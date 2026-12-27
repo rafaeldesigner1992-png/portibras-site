@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { SlidersHorizontal,
+import { SlidersHorizontal, MessagesSquare,
   LayoutDashboard,
   Users,
   FileText,
@@ -401,6 +401,11 @@ export function PainelSidebar() {
             <button onClick={() => setPaletaAberta(v => !v)} title="Esquema de cores" aria-label="Esquema de cores" className={cn("sb-btn", paletaAberta && "sb-btn-on", recolhido && "!h-8 !w-8")}>
               <Palette className="h-[18px] w-[18px]" />
             </button>
+            {usuario?.perfil === "admin" && (
+              <Link to="/painel/estrategia" title="Sala de Estratégia" aria-label="Sala de Estratégia" className={cn("sb-btn", pathname === "/painel/estrategia" && "sb-btn-on", recolhido && "!h-8 !w-8")}>
+                <MessagesSquare className="h-[18px] w-[18px]" />
+              </Link>
+            )}
             {usuario?.perfil === "admin" && (
               <Link to="/painel/admin" title="Administração" aria-label="Administração" className={cn("sb-btn", pathname.startsWith("/painel/admin") && "sb-btn-on", recolhido && "!h-8 !w-8")}>
                 <SlidersHorizontal className="h-[18px] w-[18px]" />

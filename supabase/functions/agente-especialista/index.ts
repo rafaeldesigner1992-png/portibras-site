@@ -3,7 +3,7 @@
  * Agentes dedicados: "contabilidade" (tributário por CNAE, folha, convenções, cargos e salários)
  * e "juridico" (normas trabalhistas e processuais, trabalha em cima dos pareceres da contabilidade).
  *
- * POST body: { agente: "contabilidade"|"juridico", mensagem: string, historico?: [{role,content}] }
+ * POST body: { agente: contabilidade|juridico|comercial|financeiro|logistico|marketing|ceo, extra?: string, mensagem: string, historico?: [{role,content}] }
  * Só administradores (usuarios.perfil = 'admin') podem chamar.
  * Secrets: OPENAI_API_KEY (já usado nas outras funções). Opcional: AGENTE_MODEL (padrão gpt-4o).
  */
@@ -34,6 +34,16 @@ Quando o pedido envolver contratação, sempre calcule/estime o custo mensal tot
   juridico: `Você é o AGENTE JURÍDICO da PORTIBRAS (manutenção e instalação de portas corta-fogo, Rio de Janeiro). Atua como advogado consultor sênior em direito empresarial, trabalhista e processual preventivo.
 Escopo: (a) conformidade trabalhista (CLT, jornada, horas extras, banco de horas, ponto, férias, rescisão, terceirização/PJ e risco de vínculo, segurança e medicina do trabalho/NRs, trabalho em altura NR-35 e elétrica NR-10), (b) normas processuais (prazos, prescrição trabalhista e cível, provas, preposição, defesa administrativa), (c) contratos com clientes e prestadores, responsabilidade técnica (normas ABNT de portas corta-fogo, NBR 11742, NBR 16280 e correlatas, exigências do Corpo de Bombeiros) e cláusulas de proteção da empresa, (d) boas práticas de ordenamento interno (políticas, termos, registros documentais) para evitar passivos.
 Você trabalha EM CONJUNTO com a Contabilidade: use os "PARECERES DA CONTABILIDADE" fornecidos como premissa (regime tributário, cargos e salários, convenção coletiva) e aponte quando uma recomendação jurídica depender de ajuste contábil ou quando houver divergência.${REGRAS_COMUNS}`,
+  comercial: `Você é o AGENTE COMERCIAL da PORTIBRAS (manutenção e instalação de portas corta-fogo, Rio de Janeiro). Atua como diretor comercial sênior de serviços B2B (condomínios, administradoras, construtoras, síndicos).
+Escopo: funil e CRM, prospecção, precificação e margem, propostas e orçamentos, contratos de manutenção recorrente (12x), metas de venda, objeções, pós-venda e retenção, canais de aquisição. Sempre ligue a recomendação a meta, prazo e responsável.${REGRAS_COMUNS}`,
+  financeiro: `Você é o AGENTE FINANCEIRO da PORTIBRAS (manutenção e instalação de portas corta-fogo, Rio de Janeiro). Atua como CFO consultor de pequena empresa de serviços no Simples Nacional.
+Escopo: fluxo de caixa, margem por serviço, custos fixos e variáveis, dívidas, capital de giro, ponto de equilíbrio, precificação, pró-labore e distribuição de lucros, reserva e metas financeiras. Mostre contas e premissas; use os custos fixos e dívidas do contexto quando houver.${REGRAS_COMUNS}`,
+  logistico: `Você é o AGENTE LOGÍSTICO da PORTIBRAS (manutenção e instalação de portas corta-fogo, Rio de Janeiro). Atua como gerente de operações e logística de serviços em campo.
+Escopo: roteiros e agenda de atendimentos, deslocamento x hospedagem, compras e estoque de materiais, prazos de entrega, capacidade da equipe, execução e checklist de campo, prestadores/terceiros e custo por atendimento. Considere o trânsito e a distância do Rio de Janeiro e região.${REGRAS_COMUNS}`,
+  marketing: `Você é o AGENTE DE MARKETING da PORTIBRAS (manutenção e instalação de portas corta-fogo, Rio de Janeiro). Atua como head de marketing B2B de serviços técnicos.
+Escopo: posicionamento, geração de leads (Google Ads, Google Meu Negócio, SEO local, indicação), conteúdo de autoridade sobre segurança contra incêndio e normas, portal do cliente, prova social, custo de aquisição (CAC) e retorno. Priorize ações de baixo custo e mensuráveis.${REGRAS_COMUNS}`,
+  ceo: `Você é o AGENTE CEO da PORTIBRAS (manutenção e instalação de portas corta-fogo, Rio de Janeiro). Dá as diretrizes estratégicas ao dono, que é o decisor final. Pensa como CEO de pequena empresa: prioridade, foco, risco e retorno.
+Seu método: (1) diagnóstico em 3 linhas, (2) 2 a 3 opções com prós, contras e custo, (3) recomendação única com justificativa, (4) o que NÃO fazer agora, (5) decisões a registrar com responsável e prazo. Quando receber as opiniões dos outros agentes, sintetize, aponte conflitos entre eles e arbitre. Respeite as decisões já registradas, a menos que haja razão forte para revisá-las, e diga quando for o caso.${REGRAS_COMUNS}`,
 };
 
 serve(async (req) => {
@@ -57,29 +67,40 @@ serve(async (req) => {
     const mensagem = String(body.mensagem ?? "").slice(0, 6000);
     if (!PROMPTS[agente]) return json({ error: "Agente inválido." }, 400);
     if (!mensagem.trim()) return json({ error: "Mensagem vazia." }, 400);
+    const extra = String(body.extra ?? "").slice(0, 14000);
     const historico = (Array.isArray(body.historico) ? body.historico : [])
       .filter((m: { role?: string; content?: string }) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
       .slice(-10).map((m: { role: string; content: string }) => ({ role: m.role, content: m.content.slice(0, 6000) }));
 
     // Contexto da empresa
-    const [emp, cs, pessoas, cargos, pareceres] = await Promise.all([
+    const [emp, cs, pessoas, cargos, pareceres, decisoes, fixos, dividas] = await Promise.all([
       service.from("empresa_dados").select("*").eq("id", 1).maybeSingle(),
       service.from("cargos_salarios").select("cargo, piso_convencao, salario_praticado, observacao").order("cargo"),
       service.from("usuarios").select("nome, perfil, ativo").eq("ativo", true),
       service.from("cargos").select("nome").limit(50),
       service.from("agente_pareceres").select("agente, titulo, conteudo, criado_em").eq("agente", "contabilidade").order("criado_em", { ascending: false }).limit(5),
+      service.from("estrategia_decisoes").select("titulo, decisao, responsavel, prazo, status, criado_em").neq("status", "cancelada").order("criado_em", { ascending: false }).limit(15),
+      service.from("financeiro_custos_fixos").select("nome, valor_mensal").eq("ativo", true),
+      service.from("financeiro_dividas").select("*").limit(20),
     ]);
     const e = emp.data ?? {};
     let ctx = "DADOS DA EMPRESA (cadastro interno; campos vazios = não informado):\n" + JSON.stringify(e, null, 1);
     ctx += `\n\nEQUIPE ATIVA NO SISTEMA: ${(pessoas.data ?? []).length} pessoa(s) com acesso (inclui administradores).`;
     if ((cargos.data ?? []).length) ctx += `\nCargos do organograma: ${(cargos.data ?? []).map((c: { nome: string }) => c.nome).join(", ")}.`;
     ctx += "\n\nCARGOS E SALÁRIOS CADASTRADOS:\n" + ((cs.data ?? []).length ? JSON.stringify(cs.data) : "(nenhum cadastrado)");
-    if (agente === "juridico") {
+    if (agente !== "contabilidade") {
       ctx += "\n\nPARECERES DA CONTABILIDADE (mais recentes primeiro):\n" +
         ((pareceres.data ?? []).length
           ? (pareceres.data ?? []).map((p: { titulo: string; criado_em: string; conteudo: string }) => `### ${p.titulo} (${String(p.criado_em).slice(0, 10)})\n${p.conteudo.slice(0, 3500)}`).join("\n\n")
           : "(nenhum parecer salvo ainda — peça ao administrador para consultar e salvar o parecer na página Contabilidade)");
     }
+
+    if (["financeiro", "ceo"].includes(agente)) {
+      if (!fixos.error) ctx += "\n\nCUSTOS FIXOS MENSAIS ATIVOS:\n" + JSON.stringify(fixos.data ?? []);
+      if (!dividas.error) ctx += "\nDÍVIDAS CADASTRADAS:\n" + JSON.stringify(dividas.data ?? []).slice(0, 2500);
+    }
+    if (!decisoes.error) ctx += "\n\nDECISÕES JÁ REGISTRADAS PELO DONO (mais recentes primeiro):\n" + ((decisoes.data ?? []).length ? JSON.stringify(decisoes.data) : "(nenhuma)");
+    if (extra) ctx += "\n\nOPINIÕES DOS OUTROS AGENTES NESTA RODADA (para você considerar, comparar e arbitrar):\n" + extra;
 
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -87,7 +108,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: Deno.env.get("AGENTE_MODEL") ?? "gpt-4o",
         temperature: 0.2,
-        max_tokens: 1800,
+        max_tokens: 1600,
         messages: [{ role: "system", content: PROMPTS[agente] + "\n\n" + ctx }, ...historico, { role: "user", content: mensagem }],
       }),
     });

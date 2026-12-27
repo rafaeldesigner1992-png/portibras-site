@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Calculator, ChevronRight, Gavel, Loader2, Package, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { MessagesSquare, Calculator, ChevronRight, Gavel, Loader2, Package, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { FUNCIONALIDADES, salvarFuncionalidade, useFuncionalidades } from "@/lib/funcionalidades";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/painel/admin")({ component: AdminPage });
 
 const ATALHOS = [
+  { to: "/painel/estrategia", titulo: "Sala de Estratégia", texto: "Mesa redonda com os agentes (CEO, Comercial, Financeiro, Logístico, Marketing, Contabilidade, Jurídico) e registro das decisões.", Icon: MessagesSquare },
   { to: "/painel/cargos", titulo: "Acesso e cargos", texto: "Quem vê o quê: cargos, áreas liberadas e painel de cada função.", Icon: ShieldCheck },
   { to: "/painel/contabilidade", titulo: "Contabilidade", texto: "Tributação por CNAE, folha, convenção coletiva, cargos e salários. Com agente especialista.", Icon: Calculator },
   { to: "/painel/juridico", titulo: "Jurídico", texto: "Normas trabalhistas e processuais com base na contabilidade. Com agente especialista.", Icon: Gavel },

@@ -21,7 +21,7 @@ function PainelLayout() {
   // Página fora do cargo: volta para o painel. Cargos e Configurações são só da administração.
   const moduloExigido = moduloDaRota(pathname);
   const { rotaLigada, carregado: funcCarregadas } = useFuncionalidades();
-  const soAdmin = pathname === "/painel/cargos" || pathname === "/painel/configuracoes" || pathname.startsWith("/painel/admin") || pathname === "/painel/contabilidade" || pathname === "/painel/juridico";
+  const soAdmin = pathname === "/painel/cargos" || pathname === "/painel/configuracoes" || pathname.startsWith("/painel/admin") || pathname === "/painel/contabilidade" || pathname === "/painel/juridico" || pathname === "/painel/estrategia";
   const bloqueada = !!usuario && ((moduloExigido !== null && !temAcesso(moduloExigido)) || (soAdmin && usuario.perfil !== "admin") || (funcCarregadas && !rotaLigada(pathname)));
   useEffect(() => { if (bloqueada) navigate({ to: "/painel" }); }, [bloqueada, navigate]);
   const mainRef = useRef<HTMLElement>(null);
