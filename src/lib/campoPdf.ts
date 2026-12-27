@@ -6,7 +6,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
-export const NORMA = "NBR 11.742/18";   // texto do modelo; para mudar o ano da norma em todos os relatórios, altere aqui
+export const NORMA = "NBR 11.742/26";   // texto do modelo; para mudar o ano da norma em todos os relatórios, altere aqui
 const NAVY: [number, number, number] = [31, 56, 100];
 const AZUL: [number, number, number] = [46, 90, 156];
 const AZUL_CLARO: [number, number, number] = [234, 242, 250];

@@ -17,7 +17,7 @@ export const DEFEITOS: { problema: string; solucao: string }[] = [
   { problema: "Folha empenada.", solucao: "Troca da folha da porta." },
   { problema: "Folha arrasta/trava (helicoidal).", solucao: "Trocar conjunto helicoidal por dobradiças com mola (eixo horizontal sem desvio)." },
   { problema: "Folha arrasta/trava (mesmo com mola).", solucao: "Piso desnivelado. Recomendada troca da unidade PCF para medida funcional ou correção do piso." },
-  { problema: "Contramarco torto/empenado/fora de prumo.", solucao: "Refazer instalação do contramarco conforme norma NBR 11.742/18." },
+  { problema: "Contramarco torto/empenado/fora de prumo.", solucao: "Refazer instalação do contramarco conforme norma NBR 11.742/26." },
 ];
 
 export const MOTIVOS_INVIABILIDADE = [
