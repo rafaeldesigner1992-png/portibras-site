@@ -24,6 +24,7 @@ function CampoApp() {
   const [pend, setPend] = useState(0);
   const [sync, setSync] = useState<"idle" | "enviando" | "erro">("idle");
   const [erroSync, setErroSync] = useState("");
+  const [avisoBanco, setAvisoBanco] = useState("");
   const [abrirId, setAbrirId] = useState<string | null>(null);
   const { lista, servicos, recarregar: recarregarComp } = useCompromissos();
 
@@ -57,7 +58,7 @@ function CampoApp() {
     setSync("enviando");
     const r = await sincronizar();
     if (r.ok) { await processarArquivamentos().catch(() => undefined); await baixarDoServidor().catch(() => undefined); await baixarAgenda().catch(() => undefined); }
-    setSync(r.ok ? "idle" : "erro"); setErroSync(r.erro ?? "");
+    setSync(r.ok ? "idle" : "erro"); setErroSync(r.erro ?? ""); setAvisoBanco(r.aviso ?? "");
     await atualizarContagem();
   }, [atualizarContagem]);
 
@@ -127,6 +128,7 @@ function CampoApp() {
           {sync === "enviando" ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}{pend > 0 ? `Enviar (${pend})` : "Em dia"}
         </button>
       </header>
+      {avisoBanco && <p className="bg-amber-50 px-4 py-2 text-xs text-amber-900">{avisoBanco}</p>}
       {sync === "erro" && <p className="bg-red-50 px-4 py-2 text-xs text-red-700">Não consegui sincronizar: {erroSync}. Seus dados continuam salvos neste aparelho.</p>}
 
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

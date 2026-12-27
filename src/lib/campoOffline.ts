@@ -257,9 +257,10 @@ export async function pendentes(): Promise<number> {
 
 const COL_FOTO: Partial<Record<TipoFoto, "foto_antes" | "foto_depois" | "foto_inviabilidade">> = { antes: "foto_antes", depois: "foto_depois", inviabilidade: "foto_inviabilidade" };
 
-export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
+export async function sincronizar(): Promise<{ ok: boolean; erro?: string; aviso?: string }> {
   if (!navigator.onLine) return { ok: false, erro: "Sem internet" };
   let primeiroErro: string | undefined;
+  let semColunas = false;
   try {
     // 0) portas apagadas no aparelho
     const exc = await tx<{ id: string }[]>("exclusoes", "readonly", st => st.getAll());
@@ -304,6 +305,7 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
           let { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
           // banco ainda sem a coluna informativo_porta (migração 20270108 não rodada): envia sem ela para não travar a sincronização
           if (e2 && /informativo_porta|itens_norma|fotos_extra/.test(e2.message)) {
+            semColunas = true;
             ({ error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas.map(({ informativo_porta: _ip, itens_norma: _in, fotos_extra: _fe, ...r }) => r)));
           }
           if (e2) throw new Error(e2.message);
@@ -329,7 +331,8 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
         primeiroErro ??= e instanceof Error ? e.message : String(e);   // um serviço com problema não trava os outros
       }
     }
-    return primeiroErro ? { ok: false, erro: primeiroErro } : { ok: true };
+    if (primeiroErro) return { ok: false, erro: primeiroErro };
+    return semColunas ? { ok: true, aviso: "O banco de dados ainda não tem as colunas do Tipo da porta, itens da NBR e fotos extras. Peça ao administrador para rodar os arquivos 20270108 e 20270110 no Supabase. Enquanto isso, esses campos ficam só neste aparelho." } : { ok: true };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : String(e) };
   }
@@ -343,7 +346,15 @@ export async function baixarDoServidor(): Promise<void> {
     if (local?._dirty) continue;
     await tx("servicos", "readwrite", st => st.put({ ...s, _dirty: false }));
     const { data: its } = await supabase.from("servicos_campo_itens").select("*").eq("servico_id", s.id);
-    for (const i of (its ?? []) as Item[]) await tx("itens", "readwrite", st => st.put({ ...i, _dirty: false }));
+    for (const i of (its ?? []) as Item[]) {
+      // se o banco não tem a coluna (a linha volta sem a chave), mantém o valor que está neste aparelho em vez de apagá-lo
+      const loc = await tx<Item | undefined>("itens", "readonly", st => st.get(i.id));
+      const merged: Item = { ...i, _dirty: false };
+      for (const k of ["informativo_porta", "itens_norma", "fotos_extra"] as const) {
+        if (!(k in i) && loc && loc[k] != null) (merged as unknown as Record<string, unknown>)[k] = loc[k];
+      }
+      await tx("itens", "readwrite", st => st.put(merged));
+    }
   }
 }
 
