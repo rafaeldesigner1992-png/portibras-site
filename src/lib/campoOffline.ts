@@ -269,7 +269,17 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string; aviso
       if (error) { primeiroErro ??= `excluir porta: ${error.message}`; continue; }
       await tx("exclusoes", "readwrite", st => st.delete(e.id));
     }
-    const servicos = (await tx<Servico[]>("servicos", "readonly", s => s.getAll())).filter(s => s._dirty);
+    // serviços a enviar: os alterados + os que têm porta alterada ou foto pendente (mesmo com o serviço marcado "em dia")
+    const todosServ = await tx<Servico[]>("servicos", "readonly", s => s.getAll());
+    const todosItens = await tx<Item[]>("itens", "readonly", st => st.getAll());
+    const fotosPend = (await tx<{ key: string; enviada: boolean }[]>("fotos", "readonly", st => st.getAll())).filter(f => !f.enviada);
+    const itemPorId = new Map(todosItens.map(i => [i.id, i]));
+    const precisam = new Set<string>(todosServ.filter(x => x._dirty).map(x => x.id));
+    for (const i of todosItens) if (i._dirty) precisam.add(i.servico_id);
+    for (const f of fotosPend) { const it = itemPorId.get(f.key.split(":")[0]); if (it) precisam.add(it.servico_id); }
+    const idsServ = new Set(todosServ.map(x => x.id));
+    for (const id of precisam) if (!idsServ.has(id)) primeiroErro ??= `porta pendente de um serviço que não está neste aparelho (${id.slice(0, 8)})`;
+    const servicos = todosServ.filter(x => precisam.has(x.id));
     for (const s of servicos) {
       try {
         const itens = await listarItensLocais(s.id);
