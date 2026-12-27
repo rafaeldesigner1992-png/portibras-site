@@ -268,10 +268,11 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
   } else {
     // ───────────── Relatório técnico (DTS) ─────────────
     y = 16;
-    doc.setFont("helvetica", "bold"); doc.setFontSize(24); doc.setTextColor(...VERDE_ESC); doc.text("RELATÓRIO TÉCNICO", M, y + 9);
-    doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text(NORMA, M + 62, y + 13, { align: "right" });
-    desenharLogo(W - M, y - 2, 42, 17, "r");
-    y += 24;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(26); doc.setTextColor(...P1); doc.text("RELATÓRIO TÉCNICO", M, y + 10);
+    doc.setFillColor(...P3); doc.roundedRect(M, y + 14, 26, 1.4, 0.7, 0.7, "F");
+    desenharLogo(W - M, y - 3, 62, 22, "r");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...P2); doc.text(NORMA, W - M, y + 24, { align: "right" });
+    y += 32;
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(20);
     { const a = "Vistoria realizada no dia ", b = fmtData(servico.data_servico); doc.setFont("helvetica", "bold"); const wb = doc.getTextWidth(b); doc.setFont("helvetica", "normal"); const wa = doc.getTextWidth(a); doc.text(a, W - M - wa - wb, y); doc.setFont("helvetica", "bold"); doc.text(b, W - M - wb, y); }
     y += 3;
@@ -282,19 +283,19 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
     const lEnd = servico.endereco ? (doc.splitTextToSize(servico.endereco, LARG - 6) as string[]) : [];
     const hVerde = 8 + lNome.length * 5 + lEnd.length * 4;
-    doc.setFillColor(...VERDE); doc.rect(M, y, LARG, hVerde, "F");
+    doc.setFillColor(...P1); doc.roundedRect(M, y, LARG, hVerde, 3, 3, "F");
     doc.setTextColor(255); doc.setFontSize(8.5); doc.text("Aos Cuidados", M + 3, y + 4.5);
     doc.setFont("helvetica", "bold"); doc.setFontSize(11); lNome.forEach((l, i) => doc.text(l, M + 3, y + 9.5 + i * 5));
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); lEnd.forEach((l, i) => doc.text(l, M + 3, y + 9.5 + lNome.length * 5 + i * 4 - 0.5));
-    y += hVerde;
+    y += hVerde + 4;
     const intro = [["Dobradiças", " - mínimo obrigatório, estado de conservação e funcionamento."], ["Fechadura ou barra", " - mínimo obrigatório, estado de conservação e funcionamento."], ["Sinalização", " - mínimo obrigatório, estado de conservação e funcionamento."], ["Folha da porta e Contramarco", " - estado de conservação e funcionamento."]];
-    doc.setDrawColor(...VERDE); doc.setLineWidth(0.3); doc.rect(M, y, LARG, 34);
+    doc.setDrawColor(...P4); doc.setLineWidth(0.4); doc.roundedRect(M, y, LARG, 34, 3, 3, "S");
     doc.setTextColor(20); doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
     doc.text(doc.splitTextToSize(`Todo processo de vistoria realizada seguiu todos os padrões de funcionamento concernente à norma ${NORMA}. Considerando:`, LARG - 6), M + 3, y + 5);
     intro.forEach(([b, t], i) => { const yy = y + 17 + i * 5; doc.setFont("helvetica", "bold"); const wb = doc.getTextWidth(b); doc.text(b, M + 10, yy); doc.setFont("helvetica", "normal"); doc.text(t, M + 10 + wb, yy); });
     y += 40;
     // obrigatoriedades
-    doc.setDrawColor(...VERDE); doc.setFillColor(...VERDE_CLARO); doc.setLineWidth(0.3); doc.rect(M, y, LARG, 40, "FD");
+    doc.setDrawColor(...P4); doc.setFillColor(...VERDE_CLARO); doc.setLineWidth(0.4); doc.roundedRect(M, y, LARG, 40, 3, 3, "FD");
     doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(20); doc.text("Salientamos que as obrigatoriedades normativas são:", M + 3, y + 5);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8);
     doc.text("5.1.5.1 São considerados ferragens obrigatórias das portas corta-fogo de uma folha os seguintes componentes:", M + 8, y + 10);
@@ -308,7 +309,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     doc.text(`Vistoria realizada pelo técnico: ${servico.tecnico_nome || ""}`, W - M, y, { align: "right" });
     y += 9;
     // Resumo
-    doc.setFillColor(...VERDE); doc.rect(M, y, 30, 9, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.text("Resumo", M + 1.5, y + 7);
+    doc.setFillColor(...P2); doc.roundedRect(M, y, 31, 9.5, 2.5, 2.5, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.text("Resumo", M + 1.5, y + 7);
     doc.setTextColor(...VERDE); doc.text("da vistoria", M + 33, y + 7);
     y += 15;
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(20);
@@ -323,7 +324,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     const quadro = [`Manutenção: ${manut}`, ...Object.entries(r.condenados).map(([k, v]) => `${nomeMaterial(k)}: ${v}`)].map(x => `• ${x}`).join(" ");
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(20);
     const lq = doc.splitTextToSize(quadro, LARG - 6) as string[];
-    doc.setLineDashPattern([1.2, 1.2], 0); doc.setDrawColor(...VERDE); doc.rect(M, y, LARG, 5 + lq.length * 4.2); doc.setLineDashPattern([], 0);
+    doc.setLineDashPattern([1.2, 1.2], 0); doc.setDrawColor(...P3); doc.roundedRect(M, y, LARG, 5 + lq.length * 4.2, 2.5, 2.5, "S"); doc.setLineDashPattern([], 0);
     lq.forEach((l, i) => doc.text(l, M + 3, y + 4.5 + i * 4.2));
     y += 5 + lq.length * 4.2 + 10;
 
@@ -345,8 +346,8 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     }
 
     // Referência
-    novaPagina(); y = 20;
-    doc.setFillColor(...VERDE_ESC); doc.rect(M, y, 85, 6.5, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Referência para leitura do documento:", M + 1.5, y + 4.7);
+    y += 2; garantir(46);
+    doc.setFillColor(...P1); doc.roundedRect(M, y, 85, 7, 2.5, 2.5, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Referência para leitura do documento:", M + 3, y + 4.8);
     y += 12; doc.setTextColor(20); doc.setFontSize(9); doc.text("Tipo de porta:", M, y); y += 5;
     for (const [b, t] of [["Externa:", " São as portas localizadas nos acessos aos apartamentos, elevadores, halls e áreas externas."], ["Interna:", " São as portas localizadas na parte interna nas escadas de emergência."], ["Única:", " É quando só há uma porta para andar."], ["Extra:", " Se refere às portas que não se enquadram em “Externas” e “Internas”."], ["Acesso:", " São as portas de acesso a ambientes técnicos, terraços, e áreas industriais."]]) {
       doc.setFont("helvetica", "bold"); const wb = doc.getTextWidth(b); doc.text(b, M + 8, y); doc.setFont("helvetica", "normal"); doc.text(t, M + 8 + wb, y); y += 4.6;
@@ -354,7 +355,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     y += 8; doc.setDrawColor(190); doc.line(M, y, W - M, y); y += 10;
     doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(...P0); doc.text("Detalhamento da vistoria:", M, y); y += 8;
 
-    const c1w = 42, c2w = (LARG - 42) / 2, c3w = c2w;
+    const c1w = 34, c2w = 50, c3w = 42, c4w = LARG - c1w - c2w - c3w;
     const NAVYV: [number, number, number] = [0, 0, 0];
     for (const it of itens) {
       const cond = temCond(it);
@@ -363,7 +364,6 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       if (!cond && (sit === "Conforme" || sit === "Com ressalva" || !sit) && !it.motivo_falha && !it.solucao_proposta) info.push(`Porta apresenta viabilidade funcional para realizar a manutenção preventiva dos materiais existentes. (Ref: ${NORMA})`);
       else { if (it.motivo_falha) info.push(it.motivo_falha); if (it.solucao_proposta) info.push(`Solução proposta: ${it.solucao_proposta}`); if (!info.length) info.push("Porta com materiais condenados."); info[info.length - 1] += ` (Ref: ${NORMA})`; }
       const visto: string[] = [`Situação: ${sit || "—"}`];
-      if (!normaIncompleta(it.itens_norma)) { const f = ITENS_NORMA.filter(x => it.itens_norma?.[x.k] === false).map(x => x.l); if (f.length) visto.push(`Itens obrigatórios não conformes: ${f.join("; ")}`); }
       const dimTxt = [med(it.medida_largura) && `${med(it.medida_largura)} (L)`, med(it.medida_altura) && `${med(it.medida_altura)} (A)`, med(it.medida_espessura) && `${med(it.medida_espessura)} (E)`].filter(Boolean).join(" x ");
       for (const [k, q] of Object.entries(it.condenados ?? {})) {
         if (!(q > 0)) continue;
@@ -373,9 +373,9 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         visto.push(t);
       }
       doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
-      const lInfo = doc.splitTextToSize(info.join(" | "), c2w - 10) as string[];
-      const lVisto = visto.flatMap(v => doc.splitTextToSize(v, c3w - 10) as string[]);
-      const hLinha = Math.max(12.5 + 3 * 10.5 - 4, 11 + lInfo.length * 4.1 + 4, 11 + lVisto.length * 4.1 + 4);
+      const lInfo = doc.splitTextToSize(info.join(" | "), c2w - 8) as string[];
+      const lVisto = visto.flatMap(v => doc.splitTextToSize(v, c3w - 8) as string[]);
+      const hLinha = Math.max(12.5 + 3 * 10.5 - 4, 14 + ITENS_NORMA.length * 8.6, 11 + lInfo.length * 4.1 + 4, 11 + lVisto.length * 4.1 + 4);
       // fotos
       const fotos: [string, string | null][] = [];
       if (sit && sit !== "Conforme") {
@@ -384,11 +384,11 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         for (const [i, t] of FOTOS_EXTRAS.entries()) { const e = await foto(it, t); if (e) fotos.push([`Foto do defeito ${i + 2}`, e]); }
       }
       if ((it.condenados?.pintura_de_porta ?? 0) > 0) { const fc = await foto(it, "cor"); if (fc) fotos.push([`Cor da porta${it.cor ? `: ${it.cor}` : ""}`, fc]); }
-      const colF = (c2w + c3w) / 2, FHV = 52;
+      const colF = (LARG - c1w) / 3, FHV = 46;
       // linhas do cartão: texto, título "Evidência fotográfica" e uma linha para cada par de fotos
       type Linha = { t: "txt" | "evt" | "foto"; h: number; k?: number };
       const linhas: Linha[] = [{ t: "txt", h: hLinha }];
-      if (fotos.length) { linhas.push({ t: "evt", h: 10 }); for (let k = 0; k < fotos.length; k += 2) linhas.push({ t: "foto", h: FHV + 9, k }); }
+      if (fotos.length) { linhas.push({ t: "evt", h: 10 }); for (let k = 0; k < fotos.length; k += 3) linhas.push({ t: "foto", h: FHV + 9, k }); }
       const RAIO = 3;
       const corSit = sit === "Não conforme" ? VERM : sit === "Com ressalva" ? ([176, 112, 0] as [number, number, number]) : P2;
       let n = 0;
@@ -404,7 +404,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         doc.setFillColor(255, 255, 255); doc.rect(M + c1w, y + 0.2, 2 * RAIO + 1, altSeg - 0.4, "F");
         doc.setDrawColor(...P2); doc.setLineWidth(0.35); doc.roundedRect(M, y, LARG, altSeg, RAIO, RAIO, "S");
         // identificação (esquerda)
-        doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("IDENTIFICAÇÃO DA PORTA", M + 4, y + 6.5);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("IDENTIFICAÇÃO", M + 4, y + 6.5);
         let yy = y + 12.5;
         for (const [r2, v] of [["Bloco", it.bloco_ala ?? ""], ["Andar/Col", it.andar_coluna ?? ""], ["Tipo", it.tipo_referencia ?? ""]] as [string, string][]) {
           doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text(r2.toUpperCase(), M + 4, yy);
@@ -417,23 +417,35 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
           const x0 = M + c1w;
           if (ln.t === "txt") {
             doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P3);
-            doc.text("INFORMAÇÃO TÉCNICA", x0 + 5, ly + 7); doc.text("O QUE FOI VISUALIZADO", x0 + c2w + 5, ly + 7);
-            doc.setDrawColor(...P5); doc.setLineWidth(0.3); doc.line(x0 + c2w, ly + 4, x0 + c2w, ly + ln.h - 4);
+            doc.text("INFORMAÇÃO TÉCNICA", x0 + 4, ly + 7); doc.text("O QUE FOI VISUALIZADO", x0 + c2w + 4, ly + 7); doc.text("ITENS OBRIGATÓRIOS", x0 + c2w + c3w + 4, ly + 7);
+            doc.setDrawColor(...P5); doc.setLineWidth(0.3); doc.line(x0 + c2w, ly + 4, x0 + c2w, ly + ln.h - 4); doc.line(x0 + c2w + c3w, ly + 4, x0 + c2w + c3w, ly + ln.h - 4);
+            // 4ª coluna: conforme / não conforme de cada item obrigatório da norma
+            { const compl = !normaIncompleta(it.itens_norma); let qy = ly + 13;
+              for (const x of ITENS_NORMA) {
+                const v = it.itens_norma?.[x.k];
+                doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...P0);
+                doc.text(doc.splitTextToSize(x.l, c4w - 9)[0] ?? x.l, x0 + c2w + c3w + 4, qy);
+                const ok = compl ? v !== false : null;
+                const cor: [number, number, number] = ok === null ? CINZA : ok ? P2 : VERM;
+                doc.setFillColor(...cor); doc.circle(x0 + c2w + c3w + 5.2, qy + 3.2, 1, "F");
+                doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...cor); doc.text(ok === null ? "Não avaliado" : ok ? "Conforme" : "Não conforme", x0 + c2w + c3w + 8, qy + 4);
+                qy += 8.6;
+              } }
             doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P0);
-            lInfo.forEach((l, i) => doc.text(l, x0 + 5, ly + 12 + i * 4.1));
+            lInfo.forEach((l, i) => doc.text(l, x0 + 4, ly + 12 + i * 4.1));
             lVisto.forEach((l, i) => {
               if (i === 0 && l.startsWith("Situação:")) {
-                doc.setFont("helvetica", "normal"); doc.setTextColor(...P0); doc.text("Situação: ", x0 + c2w + 5, ly + 12);
-                const wS = doc.getTextWidth("Situação: "); doc.setFont("helvetica", "bold"); doc.setTextColor(...corSit); doc.text(l.slice("Situação: ".length), x0 + c2w + 5 + wS, ly + 12);
+                doc.setFont("helvetica", "normal"); doc.setTextColor(...P0); doc.text("Situação: ", x0 + c2w + 4, ly + 12);
+                const wS = doc.getTextWidth("Situação: "); doc.setFont("helvetica", "bold"); doc.setTextColor(...corSit); doc.text(l.slice("Situação: ".length), x0 + c2w + 4 + wS, ly + 12);
                 doc.setFont("helvetica", "normal"); doc.setTextColor(...P0);
-              } else doc.text(l, x0 + c2w + 5, ly + 12 + i * 4.1);
+              } else doc.text(l, x0 + c2w + 4, ly + 12 + i * 4.1);
             });
           } else if (ln.t === "evt") {
             doc.setDrawColor(...P5); doc.setLineWidth(0.3); doc.line(x0 + 4, ly, M + LARG - 4, ly);
             doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P1); doc.text("Evidência fotográfica", x0 + 5, ly + 6.5);
             doc.setDrawColor(...P4); doc.setLineWidth(0.4); doc.line(x0 + 4, ly + 8.5, M + LARG - 4, ly + 8.5);
           } else {
-            for (const j of [0, 1]) {
+            for (const j of [0, 1, 2]) {
               const f = fotos[(ln.k ?? 0) + j]; if (!f) continue;
               const x = x0 + j * colF;
               doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P2); doc.text(f[0], x + 3, ly + 4.5);
