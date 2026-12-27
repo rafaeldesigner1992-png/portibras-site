@@ -6327,13 +6327,14 @@ function LogisticaPage() {
 
           {/* Modal Atendimento */}
           {modalAtend && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={e => e.target === e.currentTarget && setModalAtend(false)}>
-              <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-                <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-                  <h3 className="font-semibold text-gray-900">{selAtend ? "Editar Atendimento" : "Novo Atendimento"}</h3>
-                  <button onClick={() => { setModalAtend(false); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-md:items-end max-md:p-0" onClick={e => e.target === e.currentTarget && setModalAtend(false)}>
+              <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl max-md:max-h-[94dvh] max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-3xl [&_input]:min-w-0 [&_input]:max-w-full [&_select]:max-w-full max-md:[&_.input-field]:!rounded-xl max-md:[&_.input-field]:!border-transparent max-md:[&_.input-field]:!py-3.5 max-md:[&_.input-field]:!text-base max-md:[&_input[type=date]]:appearance-none max-md:[&_input[type=time]]:appearance-none">
+                <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-6 py-4 max-md:relative max-md:justify-center max-md:border-0 max-md:px-4 max-md:pb-2 max-md:pt-5">
+                  <span className="absolute left-1/2 top-2 hidden h-1 w-10 -translate-x-1/2 rounded-full bg-gray-300 max-md:block" />
+                  <h3 className="font-semibold text-gray-900 max-md:text-base">{selAtend ? "Editar Atendimento" : "Novo Atendimento"}</h3>
+                  <button onClick={() => { setModalAtend(false); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="text-gray-400 hover:text-gray-700 max-md:absolute max-md:right-4 max-md:top-3 max-md:flex max-md:h-9 max-md:w-9 max-md:items-center max-md:justify-center max-md:rounded-full max-md:bg-gray-500/15"><X className="h-5 w-5" /></button>
                 </div>
-                <div className="max-h-[70vh] overflow-y-auto p-6 space-y-4">
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-4 md:max-h-[70vh] max-md:space-y-5 max-md:px-5 max-md:pb-4 max-md:pt-2">
                   {/* ── Vínculo com pedido/vistoria/ticket ── */}
                   {!selAtend && (() => {
                     const q = buscaVinculo.toLowerCase();
@@ -6471,18 +6472,32 @@ function LogisticaPage() {
                     <label className="label-field">Título *</label>
                     <input className="input-field" value={formAtend.titulo} onChange={e => setFormAtend(f => ({ ...f, titulo: e.target.value }))} placeholder="Ex: Portão automático — Empresa ABC" />
                   </div>
-                  <div className="grid grid-cols-2 gap-3 md:gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label className="label-field">Classificação</label>
-                      <select className="input-field" value={formAtend.classificacao} onChange={e => setFormAtend(f => ({ ...f, classificacao: e.target.value as Atendimento["classificacao"] }))}>
-                        {["Serviço", "Vistoria", "Retorno", "Operacional", "Terceirizados"].map(c => <option key={c}>{c}</option>)}
-                      </select>
+                      {ehCelular ? (
+                        <div className="flex flex-wrap gap-2">{["Serviço", "Vistoria", "Retorno", "Operacional", "Terceirizados"].map(c => (
+                          <button key={c} type="button" onClick={() => setFormAtend(f => ({ ...f, classificacao: c as Atendimento["classificacao"] }))}
+                            className={cn("rounded-full border px-4 py-2.5 text-sm font-medium", formAtend.classificacao === c ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 text-gray-600")}>{c}</button>
+                        ))}</div>
+                      ) : (
+                        <select className="input-field" value={formAtend.classificacao} onChange={e => setFormAtend(f => ({ ...f, classificacao: e.target.value as Atendimento["classificacao"] }))}>
+                          {["Serviço", "Vistoria", "Retorno", "Operacional", "Terceirizados"].map(c => <option key={c}>{c}</option>)}
+                        </select>
+                      )}
                     </div>
                     <div>
                       <label className="label-field">Status</label>
-                      <select className="input-field" value={formAtend.status} onChange={e => setFormAtend(f => ({ ...f, status: e.target.value as Atendimento["status"] }))}>
-                        {["Programado", "Em andamento", "Concluído", "Cancelado"].map(s => <option key={s}>{s}</option>)}
-                      </select>
+                      {ehCelular ? (
+                        <div className="flex flex-wrap gap-2">{["Programado", "Em andamento", "Concluído", "Cancelado"].map(c => (
+                          <button key={c} type="button" onClick={() => setFormAtend(f => ({ ...f, status: c as Atendimento["status"] }))}
+                            className={cn("rounded-full border px-4 py-2.5 text-sm font-medium", formAtend.status === c ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 text-gray-600")}>{c}</button>
+                        ))}</div>
+                      ) : (
+                        <select className="input-field" value={formAtend.status} onChange={e => setFormAtend(f => ({ ...f, status: e.target.value as Atendimento["status"] }))}>
+                          {["Programado", "Em andamento", "Concluído", "Cancelado"].map(s => <option key={s}>{s}</option>)}
+                        </select>
+                      )}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 [&_input]:min-w-0 [&_input]:w-full">
@@ -6600,7 +6615,7 @@ function LogisticaPage() {
                   )}
                 </div>
                 {/* ── Gerar no AppSheet ── */}
-                <details className="border-t border-gray-100 px-6 pt-3 pb-2 md:open:block" open={!ehCelular}>
+                <details className="shrink-0 border-t border-gray-100 px-6 pt-3 pb-2 max-md:border-0 max-md:px-5" open={!ehCelular}>
                   <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wide text-gray-400 md:mb-2">Gerar no AppSheet (opcional)</summary>
                   <div className="mt-2 flex gap-2 flex-wrap max-md:[&>button]:w-full max-md:[&>button]:justify-center max-md:[&>button]:py-3">
                     <button
@@ -6628,7 +6643,7 @@ function LogisticaPage() {
                     </p>
                   )}
                 </details>
-                <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-4 max-md:sticky max-md:bottom-0 max-md:bg-[var(--pd-solid,#fff)] max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:[&>button]:h-12 max-md:[&>button:last-child]:flex-1">
+                <div className="flex shrink-0 justify-end gap-3 border-t border-gray-100 px-6 py-4 max-md:grid max-md:grid-cols-2 max-md:border-0 max-md:px-5 max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-2 max-md:[&>button]:h-12 max-md:[&>button]:justify-center max-md:[&>button]:rounded-xl max-md:[&>button:first-child]:bg-gray-500/15">
                   <button onClick={() => { setModalAtend(false); setAppSheetStatus(null); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
                   <button onClick={salvarAtend} disabled={salvandoAtend || !formAtend.titulo.trim()}
                     className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-5 py-2 text-sm font-semibold text-white hover:bg-[#155824] disabled:opacity-50">

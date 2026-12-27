@@ -115,7 +115,7 @@ function CampoApp() {
   ];
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-gray-50">
+    <div className={cn("flex h-[100dvh] flex-col", aba === "agenda" ? "bg-[#171918]" : "bg-gray-50")}>
       <header className="flex items-center gap-2 bg-[#1a6b2f] px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+0.625rem)] text-white">
         <img src="/logo-portibras.png" alt="" className="h-6 w-auto brightness-0 invert" />
         <h1 className="mr-auto text-sm font-bold">Campo</h1>
@@ -138,9 +138,9 @@ function CampoApp() {
         </div>
       </main>
 
-      <nav className="grid grid-cols-4 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav className={cn("grid grid-cols-4 border-t pb-[env(safe-area-inset-bottom)]", aba === "agenda" ? "border-white/10 bg-[#171918]" : "border-gray-200 bg-white")}>
         {abas.map(({ k, r, Icon, n }) => (
-          <button key={k} onClick={() => setAba(k)} className={cn("relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold", aba === k ? "text-[#1a6b2f]" : "text-gray-400")}>
+          <button key={k} onClick={() => setAba(k)} className={cn("relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold", aba === k ? (aba === "agenda" ? "text-[#4fae6c]" : "text-[#1a6b2f]") : "text-gray-400")}>
             <Icon className="h-5 w-5" />{r}
             {n > 0 && <span className="absolute right-1/4 top-1.5 min-w-[16px] rounded-full bg-[#1a6b2f] px-1 text-center text-[10px] font-bold leading-4 text-white">{n}</span>}
           </button>
