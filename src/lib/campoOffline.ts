@@ -24,6 +24,20 @@ export const MATERIAIS = [
   { k: "placa_saida", l: "Placa fotoluminescente saída" },
 ] as const;
 
+// Resumo de condenações: total de cada material e em quais portas (nº da porta na lista)
+export function resumoCondenacoes(itens: Pick<Item, "condenados">[]): { k: string; l: string; total: number; portas: number[] }[] {
+  const m = new Map<string, { total: number; portas: number[] }>();
+  itens.forEach((it, n) => {
+    for (const [k, q] of Object.entries(it.condenados ?? {})) {
+      if (!(q > 0)) continue;
+      const x = m.get(k) ?? { total: 0, portas: [] };
+      x.total += q; x.portas.push(n + 1); m.set(k, x);
+    }
+  });
+  const ordem = MATERIAIS.map(x => x.k as string);
+  return [...m.entries()].map(([k, v]) => ({ k, l: nomeMaterial(k), ...v })).sort((a, b) => (ordem.indexOf(a.k) + 1 || 99) - (ordem.indexOf(b.k) + 1 || 99));
+}
+
 export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? k;
 
 export type Qtds = Record<string, number>;

@@ -1,7 +1,7 @@
 // PDF do Serviço de Campo (DTE). Funciona offline: usa as fotos guardadas no aparelho.
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { lerFotoLocal, listarItensLocais, calcularResumo, nomeMaterial, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
+import { lerFotoLocal, listarItensLocais, calcularResumo, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
 const VERDE: [number, number, number] = [26, 107, 47];
 
@@ -166,6 +166,16 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
       }
       else { doc.setDrawColor(210); doc.rect(x, y + 2, colW, imgH); doc.setFont("helvetica", "normal"); doc.setTextColor(150); doc.text("sem foto", x + colW / 2, y + imgH / 2, { align: "center" }); }
     }
+  }
+
+  const rcPdf = resumoCondenacoes(itens);
+  if (rcPdf.length) {
+    doc.addPage(); cabecalho();
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...VERDE); doc.text("Resumo de condenações", M, 28);
+    autoTable(doc, {
+      startY: 32, head: [["Material", "Qtd.", "Portas"]], headStyles: { fillColor: VERDE }, styles: { fontSize: 9.5, cellPadding: 1.8 },
+      body: rcPdf.map(r => [r.l, String(r.total), r.portas.join(", ")]), columnStyles: { 1: { cellWidth: 20, halign: "center" } },
+    });
   }
 
   if (servico.observacoes) {
