@@ -6,11 +6,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFotoUsuario } from "@/lib/fotoUsuario";
 import { cn } from "@/lib/utils";
 import { faixaPeriodo, mesmoTecnico, calcularRanking } from "@/lib/ranking";
+import { SeletorEsquema } from "@/components/painel/SeletorEsquema";
 import { SITUACAO, fmtSemana, type Desempenho } from "@/components/painel/PainelIA";
 
 export const Route = createFileRoute("/painel/perfil")({ component: PerfilPage });
 
-type Aba = "resumo" | "dados" | "faltas" | "alinhamentos";
+type Aba = "resumo" | "dados" | "faltas" | "alinhamentos" | "aparencia";
 interface Dados { telefone: string; data_nascimento: string; contato_emergencia_nome: string; contato_emergencia_tel: string; sobre_mim: string }
 interface Falta { id: string; data: string; tipo: "falta" | "atraso" | "saida_antecipada"; justificada: boolean; motivo: string | null; justificativa_colaborador: string | null; justificativa_em: string | null }
 interface Alinh { id: string; data: string; titulo: string; expectativas: string | null; combinados: string | null; prazo: string | null; status: "combinado" | "em_andamento" | "cumprido" | "nao_cumprido"; comentario_colaborador: string | null; ciente_em: string | null }
@@ -39,7 +40,7 @@ function PerfilPage() {
   const proprio = alvoId2 === usuario.id;
   const alvo = proprio ? usuario : pessoas.find(p => p.id === alvoId2) ?? usuario;
   const podeEditarTudo = admin;           // faltas e alinhamentos: só administração
-  const ABAS: [Aba, string][] = [["resumo", "Resumo"], ["dados", "Dados"], ["faltas", "Faltas"], ["alinhamentos", "Alinhamentos"]];
+  const ABAS: [Aba, string][] = [["resumo", "Resumo"], ["dados", "Dados"], ["faltas", "Faltas"], ["alinhamentos", "Alinhamentos"], ...(proprio ? [["aparencia", "Aparência"] as [Aba, string]] : [])];
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-5">
@@ -57,6 +58,13 @@ function PerfilPage() {
       {aba === "resumo" && <Resumo alvo={alvo} />}
       {aba === "dados" && <MeusDados alvoId={alvo.id} podeEditar={proprio || admin} />}
       {aba === "faltas" && <Faltas alvoId={alvo.id} proprio={proprio} admin={podeEditarTudo} />}
+      {aba === "aparencia" && proprio && (
+        <section className="rounded-xl border border-gray-200 bg-white p-4">
+          <h2 className="mb-1 text-sm font-bold text-gray-900">Aparência do seu painel</h2>
+          <p className="mb-3 text-xs text-gray-500">Escolha o tema e as cores do seu ambiente de trabalho. A escolha vale em todos os seus aparelhos.</p>
+          <SeletorEsquema colunas={5} />
+        </section>
+      )}
       {aba === "alinhamentos" && <Alinhamentos alvoId={alvo.id} proprio={proprio} admin={podeEditarTudo} />}
     </div>
   );

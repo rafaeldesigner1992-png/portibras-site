@@ -43,7 +43,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { useTema, ACENTOS } from "@/lib/tema";
+import { useTema } from "@/lib/tema";
+import { SeletorEsquema } from "@/components/painel/SeletorEsquema";
 import { salvarPreferencias } from "@/lib/preferencias";
 import { agruparPorSetor, type Setor } from "@/lib/menuSetores";
 import { VISAO_DO_PERFIL } from "@/lib/visoes";
@@ -293,7 +294,7 @@ export function PainelSidebar() {
     window.dispatchEvent(new CustomEvent("portibras:ticket-criado"));
   }
 
-  const { escuro, modo, acento, setModo, setAcento, alternarModo } = useTema();
+  const { escuro, alternarModo } = useTema();
   const [paletaAberta, setPaletaAberta] = useState(false);
   const { rotaLigada } = useFuncionalidades();
   const itensVisiveis = MENU.filter((item) => temAcesso(item.modulo) && rotaLigada(item.href));
@@ -370,28 +371,8 @@ export function PainelSidebar() {
         <div className="relative mt-3">
           {paletaAberta && <div className="fixed inset-0 z-40" onClick={() => setPaletaAberta(false)} />}
           {paletaAberta && (
-            <div className={cn("sb-card absolute z-50 w-56 rounded-2xl p-3 shadow-2xl", recolhido ? "bottom-0 left-[calc(100%+22px)]" : "bottom-[calc(100%+8px)] left-0")} style={{ background: "var(--pd-solid)" }}>
-              <p className="sb-label mb-2">Esquema de cores</p>
-              <div className="grid grid-cols-3 gap-2">
-                {ACENTOS.map(c => (
-                  <button key={c.key} type="button" onClick={() => setAcento(c.key)} title={c.nome}
-                    className={cn("flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-medium text-gray-600 transition", acento === c.key ? "border-gray-400 bg-gray-100" : "border-transparent hover:bg-gray-100")}>
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full shadow" style={{ background: c.cor }}>
-                      {acento === c.key && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3.5} />}
-                    </span>
-                    {c.nome}
-                  </button>
-                ))}
-              </div>
-              <p className="sb-label mb-2 mt-3">Tema</p>
-              <div className="flex gap-2">
-                {([["claro", "Claro", Sun], ["escuro", "Escuro", Moon]] as const).map(([m, l, Ic]) => (
-                  <button key={m} type="button" onClick={() => setModo(m)}
-                    className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition", modo === m ? "border-gray-400 bg-gray-100 text-gray-900" : "border-transparent text-gray-500 hover:bg-gray-100")}>
-                    <Ic className="h-3.5 w-3.5" />{l}
-                  </button>
-                ))}
-              </div>
+            <div className={cn("sb-card absolute z-50 w-72 rounded-2xl p-3 shadow-2xl", recolhido ? "bottom-0 left-[calc(100%+22px)]" : "bottom-[calc(100%+8px)] left-0")} style={{ background: "var(--pd-solid)" }}>
+              <SeletorEsquema colunas={4} rolavel />
             </div>
           )}
           <div className={cn("sb-card flex rounded-2xl p-1.5", recolhido ? "flex-col items-center gap-0.5 !p-1" : "items-center justify-between")}>

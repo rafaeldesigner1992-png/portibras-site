@@ -345,17 +345,17 @@
   --pd-accent: var(--ac-soft);
   --pd-accent-2: #2fd16a;
   --pd-glass: linear-gradient(150deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,.035) 100%);
-  --pd-glass-solid: linear-gradient(150deg, #16201a 0%, #0d1510 100%);
+  --pd-glass-solid: linear-gradient(150deg, var(--pd-s1, #16201a) 0%, var(--pd-s2, #0d1510) 100%);
   --pd-line: rgba(255,255,255,.09);
   color-scheme: dark;
   color: #e8efe9;
   background:
     radial-gradient(900px 520px at 88% -8%, rgba(var(--ac-soft-rgb),.16), transparent 62%),
-    radial-gradient(760px 520px at -12% 108%, rgba(56,160,255,.10), transparent 60%),
+    radial-gradient(760px 520px at -12% 108%, rgba(var(--pd-glow, 56,160,255),.10), transparent 60%),
     radial-gradient(600px 400px at 50% 50%, rgba(130,90,255,.05), transparent 70%),
-    #050806;
+    var(--pd-bg, #050806);
 }
-.painel-dark.bg-gray-50 { background-color: #050806; }
+.painel-dark.bg-gray-50 { background-color: var(--pd-bg, #050806); }
 
 /* Ilhas de vidro */
 .painel-dark .bg-white,
@@ -380,10 +380,10 @@
 /* Telas cheias (ex.: card do CRM): fundo 100% opaco, nada da página de trás aparece */
 .painel-dark .fixed.inset-0.bg-white,
 .painel-dark .fixed.inset-0.bg-gray-50 {
-  background: #0a110d;
+  background: var(--pd-solid, #0a110d);
   background-image:
     radial-gradient(900px 520px at 88% -8%, rgba(var(--ac-soft-rgb),.10), transparent 62%),
-    radial-gradient(760px 520px at -12% 108%, rgba(56,160,255,.07), transparent 60%);
+    radial-gradient(760px 520px at -12% 108%, rgba(var(--pd-glow, 56,160,255),.07), transparent 60%);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -690,7 +690,7 @@
 .painel-dark .focus\:ring-rose-300:focus { --tw-ring-color: color-mix(in oklab, var(--color-rose-400) 45%, transparent); }
 
 /* Área da barra de status / overscroll acompanha o tema escuro do painel */
-html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
+html:has(.painel-dark), body:has(.painel-dark) { background-color: var(--tm-bg, #050806); }
 
 /* Degradês claros -> vidro escuro */
 .painel-dark .from-blue-50, .painel-dark .from-purple-50 { --tw-gradient-from: rgba(120,160,255,.10); }
@@ -780,8 +780,8 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 .painel-tema.painel-shell:not(.painel-dark) {
   background:
     radial-gradient(900px 560px at 86% -10%, color-mix(in srgb, var(--ac) 17%, transparent), transparent 62%),
-    radial-gradient(760px 520px at -10% 105%, rgba(56,160,255,.13), transparent 60%),
-    #edf1ef;
+    radial-gradient(760px 520px at -10% 105%, rgba(var(--pd-glow, 56,160,255),.13), transparent 60%),
+    var(--lt-bg, #edf1ef);
   color: #1f2a24;
 }
 .painel-tema:not(.painel-dark) .text-\[\#1a6b2f\],
@@ -903,7 +903,7 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   border-bottom: 0; box-shadow: none; filter: none;
 }
-.painel-dark .topo-vidro { --topo-base: #060908; }
+.painel-dark .topo-vidro { --topo-base: var(--pd-topo, #060908); }
 .topo-logo, .topo-logo img { background: none !important; box-shadow: none !important; filter: none; opacity: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* no tema escuro a logo vira branca para aparecer sobre o preto */
 .painel-dark .topo-logo img { filter: brightness(0) invert(1); }
@@ -916,7 +916,7 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: #050806; }
 
 /* Listas flutuantes (autocomplete) sempre opacas, em qualquer tema */
 .painel-solido { background: #ffffff; }
-.painel-dark .painel-solido { background: #17231c; border-color: rgba(255,255,255,.14); box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+.painel-dark .painel-solido { background: var(--pd-s0, #17231c); border-color: rgba(255,255,255,.14); box-shadow: 0 12px 32px rgba(0,0,0,.55); }
 .painel-dark .painel-solido button:hover { background: rgba(255,255,255,.08); }
 
 .painel-dark .topo-chip { color: #fff; background: rgba(255,255,255,.14); }

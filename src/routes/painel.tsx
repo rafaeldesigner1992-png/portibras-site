@@ -1,12 +1,12 @@
 import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { moduloDaRota } from "@/lib/modulos";
 import { useFuncionalidades } from "@/lib/funcionalidades";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
 import { MobileNav } from "@/components/painel/MobileNav";
 import { TopoPainel } from "@/components/painel/TopoPainel";
-import { useTema, aplicarTemaRemoto } from "@/lib/tema";
+import { useTema, aplicarTemaRemoto, varsDoEsquema, fundoDoEsquema } from "@/lib/tema";
 import { registrarPreferenciasRemotas, reiniciarPreferencias } from "@/lib/preferencias";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,15 @@ function PainelLayout() {
   useEffect(() => { if (bloqueada) navigate({ to: "/painel" }); }, [bloqueada, navigate]);
   const mainRef = useRef<HTMLElement>(null);
   const { escuro, acento } = useTema();
+  const varsTema = useMemo(() => varsDoEsquema(acento, escuro), [acento, escuro]);
+  // fundo da área da barra de status / sobra de rolagem acompanha o esquema escolhido
+  useEffect(() => {
+    const raiz = document.documentElement, fundo = fundoDoEsquema(acento, escuro);
+    raiz.style.setProperty("--tm-bg", fundo);
+    const meta = document.querySelector('meta[name="theme-color"]'); const antes = meta?.getAttribute("content") ?? null;
+    meta?.setAttribute("content", fundo);
+    return () => { raiz.style.removeProperty("--tm-bg"); if (meta && antes !== null) meta.setAttribute("content", antes); };
+  }, [acento, escuro]);
 
   // Tabelas viram "cards" no celular: cada célula recebe o nome da coluna (data-label)
   useEffect(() => {
@@ -88,7 +97,7 @@ function PainelLayout() {
   if (!usuario) return null;
 
   return (
-    <div data-acento={acento} className={cn("painel-tema painel-shell flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col overflow-hidden bg-gray-50", escuro && "painel-dark")}>
+    <div data-acento={acento} style={varsTema as CSSProperties} className={cn("painel-tema painel-shell flex h-[calc(100dvh-env(safe-area-inset-top,0px))] flex-col overflow-hidden bg-gray-50", escuro && "painel-dark")}>
       {/* Faixa do topo: logo, dias do ano, tempo, perfil e usuários online */}
       <TopoPainel />
       <div className="flex min-h-0 flex-1">
