@@ -363,11 +363,10 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
 
     // ── Nível de risco do prédio
     };
-    titulo("Panorama da vistoria");
     // Base normativa por porta: 3 dobradiças, 1 fechadura/barra, 1 placa fotoluminescente, 1 contramarco (e 1 folha)
     const GRUPOS: { l: string; porPorta: number; ks: (k: string) => boolean }[] = [
       { l: "Dobradiças", porPorta: 3, ks: k => k.startsWith("dobradica") },
-      { l: "Fechadura ou barra antipânico", porPorta: 1, ks: k => k.startsWith("fechadura") || k.startsWith("barra_antipanico") },
+      { l: "Fechadura / barra", porPorta: 1, ks: k => k.startsWith("fechadura") || k.startsWith("barra_antipanico") },
       { l: "Placa fotoluminescente", porPorta: 1, ks: k => k.startsWith("placa") },
       { l: "Contramarco", porPorta: 1, ks: k => k === "contramarco" },
       { l: "Folha da porta", porPorta: 1, ks: k => k === "porta_corta_fogo" },
@@ -375,28 +374,45 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     const linhasMat = GRUPOS.map(g => ({ l: g.l, base: g.porPorta * itens.length, v: Object.entries(rMat.condenados).filter(([k]) => g.ks(k)).reduce((a, [, q]) => a + q, 0) })).filter(x => x.v > 0);
     const pecasNorma = linhasMat.reduce((a, g) => a + g.v, 0);
     const baseTotal = Math.max(1, GRUPOS.reduce((a, g) => a + g.porPorta * itens.length, 0));
-    const hGraf = 34 + Math.max(1, linhasMat.length) * 6.4 + 3;
-    garantir(hGraf);
-    doc.setFillColor(255, 255, 255); doc.setDrawColor(...P5); doc.setLineWidth(0.4); doc.roundedRect(M, y, LARG, hGraf, 3, 3, "FD");
-    // gráfico 1: portas por situação (barra empilhada)
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P0); doc.text(`Portas vistoriadas: ${itens.length}`, M + 5, y + 7);
-    { const segs: [string, number, RGB][] = [["Conforme", nConf, P2], ["Com ressalva", nRess, [176, 112, 0]], ["Não conforme", nNao, VERM], ["Sem situação", nSem, [160, 165, 163]]];
-      const bw = LARG - 10; let x = M + 5; const by = y + 10;
-      doc.setFillColor(...FUNDO); doc.roundedRect(M + 5, by, bw, 6, 3, 3, "F");
-      for (const [, n, c] of segs) { if (!n) continue; const w = (n / totP) * bw; doc.setFillColor(...c); doc.roundedRect(x + 0.3, by, Math.max(w - 0.6, 1), 6, 2.5, 2.5, "F"); x += w; }
-      let lx = M + 5; doc.setFontSize(8);
-      for (const [nome, n, c] of segs) { if (!n) continue; doc.setFillColor(...c); doc.circle(lx + 1.2, by + 10.2, 1.2, "F"); doc.setFont("helvetica", "bold"); doc.setTextColor(...P0); const t = `${nome}: ${n} (${pct(n, totP)})`; doc.text(t, lx + 4, by + 11); lx += doc.getTextWidth(t) + 11; } }
-    // gráfico 2: peças condenadas (% sobre o total de peças condenadas)
-    { const y0 = y + 7 + 6 + 9 + 8; doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...P0); doc.text(`Peças condenadas: ${pecasNorma} de ${baseTotal} peças exigidas (${pct(pecasNorma, baseTotal)})`, M + 5, y0 - 2);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(...CINZA); doc.text(`% sobre o exigido pela ${NORMA} (pintura fora da conta)`, W - M - 5, y0 - 2, { align: "right" });
-      if (!linhasMat.length) { doc.setFontSize(8.5); doc.setTextColor(...CINZA); doc.text("Nenhuma peça condenada.", M + 5, y0 + 5); }
-      const wRot = 58, wBar = LARG - 10 - wRot - 44;
-      linhasMat.forEach((g, i) => { const yy = y0 + 4 + i * 6.4; const f = Math.min(1, g.v / g.base);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(g.l, M + 5, yy + 3.4);
-        doc.setFillColor(...FUNDO); doc.roundedRect(M + 5 + wRot, yy, wBar, 4.2, 2, 2, "F");
-        doc.setFillColor(...P3); doc.roundedRect(M + 5 + wRot, yy, Math.max(f * wBar, 3), 4.2, 2, 2, "F");
-        doc.setFont("helvetica", "bold"); doc.setTextColor(...P1); doc.text(`${g.v} de ${g.base} · ${pct(g.v, g.base)}`, M + 5 + wRot + wBar + 3, yy + 3.4); }); }
-    y += hGraf + 9;
+    // Indicadores em cartões (um número grande + matriz de pontos proporcional)
+    const tile = (x: number, ty: number, w: number, h: number, tit: string, valor: string, sub: string, cor: RGB, cheios: number, total: number, grande = true) => {
+      doc.setFillColor(...FUNDO); doc.roundedRect(x, ty, w, h, 3.5, 3.5, "F");
+      doc.setFillColor(255, 255, 255); doc.roundedRect(x + 0.6, ty + 0.6, w - 1.2, h - 1.2, 3, 3, "F");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(grande ? 9.5 : 8.5); doc.setTextColor(...P0); doc.text(tit, x + 5, ty + 7);
+      doc.setFillColor(...FUNDO); doc.circle(x + w - 8, ty + 7, 3.4, "F");
+      doc.setDrawColor(...P0); doc.setLineWidth(0.35); doc.line(x + w - 9.3, ty + 8.3, x + w - 6.7, ty + 5.7); doc.line(x + w - 8.9, ty + 5.7, x + w - 6.7, ty + 5.7); doc.line(x + w - 6.7, ty + 5.7, x + w - 6.7, ty + 7.9);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(grande ? 22 : 17); doc.setTextColor(...P0); doc.text(valor, x + 5, ty + h - (grande ? 12 : 10));
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(sub, x + 5, ty + h - 5);
+      // matriz de pontos (coluna por coluna, de baixo para cima)
+      const n = Math.max(1, Math.min(total, 60)); const cf = Math.round((cheios / Math.max(1, total)) * n);
+      const linhasD = n > 30 ? 5 : n > 12 ? 4 : n > 6 ? 3 : 1; const cols = Math.ceil(n / linhasD); const passo = n <= 12 ? 3.6 : 2.5; const raio = n <= 12 ? 1.2 : 0.85;
+      const wMat = cols * passo; const x0 = x + w - 5 - wMat + passo / 2 - 1; const y0 = ty + h - 6;
+      for (let i = 0; i < n; i++) {
+        const c = Math.floor(i / linhasD), r = i % linhasD;
+        const cor2: RGB = i < cf ? cor : [226, 229, 228];
+        doc.setFillColor(...cor2); doc.circle(x0 + c * passo, y0 - r * passo, raio, "F");
+      }
+    };
+    const pctN = (v: number, t: number) => pct(v, t);
+    titulo("Panorama da vistoria");
+    { const gap = 4, w2 = (LARG - gap) / 2, h = 34; garantir(2 * h + gap + 6);
+      tile(M, y, w2, h, "Portas conformes", pctN(nConf, itens.length), `${nConf} de ${itens.length} portas`, P2, nConf, itens.length);
+      tile(M + w2 + gap, y, w2, h, "Portas com ressalva", pctN(nRess, itens.length), `${nRess} de ${itens.length} portas`, [212, 140, 20], nRess, itens.length);
+      tile(M, y + h + gap, w2, h, "Portas não conformes", pctN(nNao, itens.length), `${nNao} de ${itens.length} portas`, VERM, nNao, itens.length);
+      tile(M + w2 + gap, y + h + gap, w2, h, "Peças condenadas", pctN(pecasNorma, baseTotal), `${pecasNorma} de ${baseTotal} peças exigidas`, P3, pecasNorma, baseTotal);
+      y += 2 * h + gap + 5;
+      if (linhasMat.length) {
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...P1); doc.text(`Peças condenadas por item · % sobre o exigido pela ${NORMA}`, M, y + 3); y += 6;
+        const w3 = (LARG - 2 * gap) / 3, h3 = 30;
+        for (let i = 0; i < linhasMat.length; i += 3) {
+          garantir(h3 + gap);
+          linhasMat.slice(i, i + 3).forEach((g, j) => tile(M + j * (w3 + gap), y, w3, h3, g.l, pctN(g.v, g.base), `${g.v} de ${g.base}`, P3, g.v, g.base, false));
+          y += h3 + gap;
+        }
+        y += 1;
+      }
+      doc.setFont("helvetica", "italic"); doc.setFontSize(6.5); doc.setTextColor(...CINZA); doc.text("Base de cálculo por porta: 3 dobradiças, 1 fechadura ou barra antipânico, 1 placa fotoluminescente, 1 contramarco e 1 folha. Pintura e demais itens não entram no percentual.", M, y + 2, { maxWidth: LARG });
+      y += 13; }
 
     // ── Resumo de trocas + resumo de portas com locais e medidas
     garantir(47);
