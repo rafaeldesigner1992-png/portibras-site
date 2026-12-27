@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { RankingTop3 } from "@/components/painel/RankingTop3";
+import { useFuncionalidades } from "@/lib/funcionalidades";
 import { PainelIA } from "@/components/painel/PainelIA";
 import { VISOES, VISAO_DO_PERFIL, type Secao, type Visao } from "@/lib/visoes";
 import { DesempenhoEquipe } from "@/components/painel/DesempenhoEquipe";
@@ -299,11 +300,10 @@ function DashboardPage() {
 
   // Painel por função: cada perfil abre na sua visão; o administrador pode alternar entre todas
   const visaoPadrao: Visao = usuario ? (usuario.cargo?.ativo && VISOES[usuario.cargo.visao] ? usuario.cargo.visao : VISAO_DO_PERFIL[usuario.perfil] ?? "direcao") : "direcao";
-  const [visaoEscolhida, setVisaoEscolhida] = useState<Visao | null>(() => { try { return localStorage.getItem("portibras_visao") as Visao | null; } catch { return null; } });
   const eAdmin = usuario?.perfil === "admin";
-  const visao: Visao = eAdmin && visaoEscolhida && VISOES[visaoEscolhida] ? visaoEscolhida : visaoPadrao;
+  const funcs = useFuncionalidades();
+  const visao: Visao = visaoPadrao;
   const ver = (k: Secao) => VISOES[visao].secoes.includes(k);
-  const trocarVisao = (v: Visao) => { setVisaoEscolhida(v); try { localStorage.setItem("portibras_visao", v); } catch { /* ok */ } };
 
   const agora = new Date();
   const hora = agora.getHours();
@@ -603,10 +603,10 @@ function DashboardPage() {
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             <span className="max-sm:hidden">Atualizar</span>
           </button>
-          {!celularCab && <RankingTop3 />}
+          {!celularCab && funcs.ligada("ranking_topo") && <RankingTop3 />}
         </div>
       </div>
-      {celularCab && <RankingTop3 className="-mt-2 justify-center" />}
+      {celularCab && funcs.ligada("ranking_topo") && <RankingTop3 className="-mt-2 justify-center" />}
 
       {/* ── Erro ── */}
       {erro && (
@@ -616,18 +616,10 @@ function DashboardPage() {
         </div>
       )}
 
-      {/* ── Seletor de visão (administrador) ── */}
-      {eAdmin && (
-        <div className="-mt-2 flex flex-wrap gap-1.5">
-          {(Object.keys(VISOES) as Visao[]).map(v => (
-            <button key={v} onClick={() => trocarVisao(v)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", v === visao ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200")}>{VISOES[v].label}</button>
-          ))}
-        </div>
-      )}
       {!eAdmin && <p className="-mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Painel · {VISOES[visao].label} — {VISOES[visao].descricao}</p>}
 
       {/* ── IA semanal (automática) ── */}
-      {usuario && <PainelIA usuarioId={usuario.id} visao={visao} admin={eAdmin} />}
+      {usuario && funcs.ligada("relatorio_ia") && <PainelIA usuarioId={usuario.id} visao={visao} admin={eAdmin} />}
 
       {/* ── Painel da gestão: desempenho de cada colaborador ── */}
       {(visao === "gerencia" || visao === "direcao") && <DesempenhoEquipe />}

@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { moduloDaRota } from "@/lib/modulos";
+import { useFuncionalidades } from "@/lib/funcionalidades";
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
@@ -19,7 +20,9 @@ function PainelLayout() {
   const { pathname } = useLocation();
   // Página fora do cargo: volta para o painel. Cargos e Configurações são só da administração.
   const moduloExigido = moduloDaRota(pathname);
-  const bloqueada = !!usuario && ((moduloExigido !== null && !temAcesso(moduloExigido)) || ((pathname === "/painel/cargos" || pathname === "/painel/configuracoes") && usuario.perfil !== "admin"));
+  const { rotaLigada, carregado: funcCarregadas } = useFuncionalidades();
+  const soAdmin = pathname === "/painel/cargos" || pathname === "/painel/configuracoes" || pathname.startsWith("/painel/admin") || pathname === "/painel/contabilidade" || pathname === "/painel/juridico";
+  const bloqueada = !!usuario && ((moduloExigido !== null && !temAcesso(moduloExigido)) || (soAdmin && usuario.perfil !== "admin") || (funcCarregadas && !rotaLigada(pathname)));
   useEffect(() => { if (bloqueada) navigate({ to: "/painel" }); }, [bloqueada, navigate]);
   const mainRef = useRef<HTMLElement>(null);
   const { escuro, acento } = useTema();

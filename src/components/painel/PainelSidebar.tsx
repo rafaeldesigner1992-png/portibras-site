@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
+import { SlidersHorizontal,
   LayoutDashboard,
   Users,
   FileText,
@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useFuncionalidades } from "@/lib/funcionalidades";
 import { useAuth } from "@/hooks/useAuth";
 import { PERFIS, supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -294,7 +295,8 @@ export function PainelSidebar() {
 
   const { escuro, modo, acento, setModo, setAcento, alternarModo } = useTema();
   const [paletaAberta, setPaletaAberta] = useState(false);
-  const itensVisiveis = MENU.filter((item) => temAcesso(item.modulo));
+  const { rotaLigada } = useFuncionalidades();
+  const itensVisiveis = MENU.filter((item) => temAcesso(item.modulo) && rotaLigada(item.href));
   const visaoDaPessoa = usuario?.cargo?.ativo ? usuario.cargo.visao : usuario ? VISAO_DO_PERFIL[usuario.perfil] : null;
   const grupos = agruparPorSetor(itensVisiveis, visaoDaPessoa);
 
@@ -399,6 +401,11 @@ export function PainelSidebar() {
             <button onClick={() => setPaletaAberta(v => !v)} title="Esquema de cores" aria-label="Esquema de cores" className={cn("sb-btn", paletaAberta && "sb-btn-on", recolhido && "!h-8 !w-8")}>
               <Palette className="h-[18px] w-[18px]" />
             </button>
+            {usuario?.perfil === "admin" && (
+              <Link to="/painel/admin" title="Administração" aria-label="Administração" className={cn("sb-btn", pathname.startsWith("/painel/admin") && "sb-btn-on", recolhido && "!h-8 !w-8")}>
+                <SlidersHorizontal className="h-[18px] w-[18px]" />
+              </Link>
+            )}
             {usuario?.perfil === "admin" && (
               <Link to="/painel/cargos" title="Cargos e Acessos" aria-label="Cargos e Acessos" className={cn("sb-btn", pathname === "/painel/cargos" && "sb-btn-on", recolhido && "!h-8 !w-8")}>
                 <ShieldCheck className="h-[18px] w-[18px]" />

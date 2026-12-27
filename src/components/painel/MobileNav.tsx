@@ -19,11 +19,12 @@ import {
   LayoutGrid,
   Globe,
   X,
-  Trophy, Award, ShieldCheck,
+  Trophy, Award, ShieldCheck, SlidersHorizontal,
   CalendarDays,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useFuncionalidades } from "@/lib/funcionalidades";
 import { PERFIS } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { agruparPorSetor } from "@/lib/menuSetores";
@@ -78,8 +79,9 @@ export function MobileNav() {
     return () => { document.body.style.overflow = ""; };
   }, [menuAberto]);
 
-  const barra = BARRA_ITENS.filter(i => temAcesso(i.modulo)).slice(0, 4);
-  const menu = MENU_ITENS.filter(i => temAcesso(i.modulo));
+  const { rotaLigada } = useFuncionalidades();
+  const barra = BARRA_ITENS.filter(i => temAcesso(i.modulo) && rotaLigada(i.href)).slice(0, 4);
+  const menu = MENU_ITENS.filter(i => temAcesso(i.modulo) && rotaLigada(i.href));
 
   function isAtivo(href: string) {
     return href === "/painel" ? pathname === "/painel" : pathname.startsWith(href);
@@ -199,10 +201,10 @@ export function MobileNav() {
             <div className="flex gap-2.5 px-4 pt-1">
               {usuario?.perfil === "admin" && (
                 <Link
-                  to="/painel/cargos"
+                  to="/painel/admin"
                   className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] py-3 text-sm font-medium text-white/80 active:scale-[0.98]"
                 >
-                  <ShieldCheck className="h-4 w-4" /> Cargos
+                  <SlidersHorizontal className="h-4 w-4" /> Administração
                 </Link>
               )}
               {usuario?.perfil === "admin" && (

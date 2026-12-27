@@ -19,7 +19,7 @@ const SETOR_DA_ROTA: Record<string, Setor> = {
   "/painel/logistica": "operacoes", "/campo": "operacoes",
   "/painel/financeiro": "financeiro",
   "/painel/marketing": "marketing", "/painel/portal": "marketing",
-  "/painel/planejamento": "gestao", "/painel/pessoas": "gestao", "/painel/mapa": "gestao", "/painel/organograma": "gestao",
+  "/painel/planejamento": "gestao", "/painel/pessoas": "gestao", "/painel/mapa": "gestao", "/painel/admin": "gestao", "/painel/organograma": "gestao",
 };
 export const setorDaRota = (href: string): Setor => SETOR_DA_ROTA[href] ?? "gestao";
 

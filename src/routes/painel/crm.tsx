@@ -3642,25 +3642,25 @@ function CrmPage() {
   const eficiencia = calcularEficiencia(partesEfic);
 
   const cardMeta = (
-    <div className="rounded-3xl border border-gray-100 bg-white px-3.5 py-2 shadow-sm md:px-4">
+    <div className="rounded-3xl border border-gray-100 bg-white px-3.5 py-2 shadow-sm md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none">
       {!metaFin ? (
         <p className="flex items-center gap-2 py-2 text-sm text-gray-400"><><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</></p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:gap-x-10 md:gap-y-2">
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Meta do mês</p>
-              <p className="text-base font-bold leading-tight tabular-nums text-[#1a6b2f] md:text-lg">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 md:text-xs md:font-normal md:normal-case md:tracking-normal md:text-gray-500">Meta do mês</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-[#1a6b2f] md:text-3xl md:font-medium md:text-gray-900">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
             </div>
-            <div className="h-9 w-px bg-gray-200 max-md:hidden" />
+            <div className="hidden" />
             <button onClick={() => { setAbaVendas("faturado"); setVendasAberto(true); }} title="Ver as vendas faturadas do mês" className="text-left transition hover:opacity-70">
-              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Realizado · faturado</p>
-              <p className="text-base font-bold leading-tight tabular-nums text-emerald-600 md:text-lg">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 md:text-xs md:font-normal md:normal-case md:tracking-normal md:text-gray-500">Realizado · faturado</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-emerald-600 md:text-3xl md:font-medium md:text-gray-900">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
             </button>
-            <div className="h-9 w-px bg-gray-200 max-md:hidden" />
+            <div className="hidden" />
             <button onClick={() => { setAbaVendas("vendido"); setVendasAberto(true); }} title="Ver os cards fechados no mês" className="text-left transition hover:opacity-70">
-              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Vendido · {vendidasMes.length}</p>
-              <p className="text-base font-bold leading-tight tabular-nums text-sky-600 md:text-lg">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 md:text-xs md:font-normal md:normal-case md:tracking-normal md:text-gray-500">Vendido · {vendidasMes.length}</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-sky-600 md:text-3xl md:font-medium md:text-gray-900">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
             </button>
             <button onClick={() => setChatBPOAberto(v => !v)} title="Consultar o BPO sobre metas e vendas"
               className={cn("btn-pilula btn-pilula-suave !px-3 !py-1.5 !text-xs", chatBPOAberto && "ring-2 ring-[#1a6b2f]/50")}>

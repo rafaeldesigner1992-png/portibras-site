@@ -62,7 +62,7 @@ export function MetasDoSetor({ area, lateral }: { area: Area; lateral?: React.Re
   if (!minhas.length && !manuais.length && !itens.length) return null;
   const pior = itens.some((i) => i.status === "critico") ? "critico" : itens.some((i) => i.status === "atencao") ? "atencao" : itens.length ? "ok" : null;
   return (
-    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm md:rounded-none md:border-0 md:border-b md:bg-transparent md:px-0 md:pb-3 md:shadow-none">
       <div className="flex items-center gap-2">
       <button onClick={() => setAberto(!aberto)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left">
         <span className="flex items-center gap-1.5 text-xs font-bold text-gray-900"><Compass className="h-3.5 w-3.5 text-orange-500" /> Metas {ano} · {NOMES[area]}</span>
