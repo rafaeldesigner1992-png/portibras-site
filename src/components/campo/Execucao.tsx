@@ -19,6 +19,9 @@ const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 const fmtData = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
 
 // ── Aba "Em execução": serviços do aparelho + checklist + portas ─────────────
+// Porta só de manutenção preventiva (sem peça condenada): não exige foto
+const soManutencao = (it: Item) => (it.condenados?.[MANUT_K] ?? 0) > 0 && !Object.entries(it.condenados ?? {}).some(([k, v]) => v > 0 && k !== MANUT_K);
+
 export function Execucao({ online, usuarioNome, abrirId, onAbrirConsumido, onMudou, onEnviar }: {
   online: boolean; usuarioNome: string | null; abrirId: string | null; onAbrirConsumido: () => void; onMudou: () => void; onEnviar: () => Promise<void>;
 }) {
@@ -200,7 +203,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         if (vistoria) {
           if (normaIncompleta(it.itens_norma)) av.push(`${nome}: falta conferir os itens obrigatórios da NBR`);
           else if (faltamNorma(it.itens_norma).length && it.teste_funcionamento === "Conforme") av.push(`${nome}: marcada como Conforme, mas há item não conforme: ${faltamNorma(it.itens_norma).join(", ")}`);
-          if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !(await temFoto(it.id, "depois")) && !it.foto_depois) av.push(`${nome}: falta a foto do defeito`);
+          if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !soManutencao(it) && !(await temFoto(it.id, "depois")) && !it.foto_depois) av.push(`${nome}: falta a foto do defeito`);
           const ex = exigenciasVistoria(it);
           if (ex.medidas === "lae" && !(it.medida_largura && it.medida_altura && it.medida_espessura)) av.push(`${nome}: porta condenada, faltam as medidas (largura, altura e espessura)`);
           if (ex.medidas === "la" && !(it.medida_largura && it.medida_altura)) av.push(`${nome}: contramarco condenado, faltam as medidas (largura e altura)`);
@@ -448,7 +451,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   );
 
   const materiais = (campo: "materiais" | "condenados", titulo: string, cor: string) => {
-    const total = Object.values(i[campo] ?? {}).reduce((a, b) => a + b, 0);
+    const total = Object.entries(i[campo] ?? {}).reduce((a, [k, b]) => a + (k === MANUT_K ? 0 : b), 0);
     return (
       <details className="rounded-xl border border-gray-200 bg-white" open={total > 0}>
         <summary className={cn("cursor-pointer select-none p-3 text-sm font-bold", cor)}>{titulo}{total > 0 && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{total}</span>}</summary>
@@ -514,7 +517,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
             {i.teste_funcionamento === "Conforme" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">Porta conforme: não precisa de foto (economiza tempo e espaço no documento).</p>}
             {i.teste_funcionamento && i.teste_funcionamento !== "Conforme" && (
               <>
-                <div className="flex gap-2">{foto("antes", "Foto da porta (opcional)")}{foto("depois", "Foto do defeito 1")}</div>
+                <div className="flex gap-2">{foto("antes", "Foto da porta (opcional)")}{foto("depois", soManutencao(i) ? "Foto do defeito 1 (opcional)" : "Foto do defeito 1")}</div>
                 {extraAbertas > 0 && <div className="grid grid-cols-2 gap-2">{FOTOS_EXTRAS.slice(0, extraAbertas).map((t, n) => <div key={t} className="flex">{foto(t, `Foto do defeito ${n + 2}`)}</div>)}</div>}
                 {!somenteLeitura && extraAbertas < FOTOS_EXTRAS.length && <button type="button" onClick={() => setExtraAbertas(n => n + 1)} className="h-11 w-full rounded-xl border border-dashed border-gray-300 text-sm font-semibold text-gray-500 active:bg-gray-50">+ Mais uma foto do defeito</button>}
               </>
