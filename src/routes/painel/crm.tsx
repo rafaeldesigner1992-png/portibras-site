@@ -4349,7 +4349,7 @@ function CrmPage() {
           </div>
 
           {/* Corpo: coluna única no celular, 2 colunas no desktop */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+          <div className="flex min-h-0 flex-1 flex-col overflow-clip md:flex-row">
 
             {/* Coluna esquerda — info do lead */}
             {!ehCelular && (
@@ -4360,9 +4360,9 @@ function CrmPage() {
             )}
 
             {/* Coluna direita — abas */}
-            <div className="flex-1 flex flex-col min-w-0 min-h-0">
+            <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-clip">
               {/* Abas */}
-              <div className="flex flex-shrink-0 overflow-x-auto border-b border-gray-100 bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>button]:flex-shrink-0 [&>button]:whitespace-nowrap max-md:[&>button]:px-4 max-md:[&>button]:py-3.5">
+              <div className="flex flex-shrink-0 overflow-x-auto overflow-y-hidden border-b border-gray-100 bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>button]:flex-shrink-0 [&>button]:whitespace-nowrap max-md:[&>button]:px-4 max-md:[&>button]:py-3.5">
                 <button onClick={() => setAbaCard("dados")}
                   className={cn("flex items-center gap-1.5 px-5 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors md:hidden",
                     abaCard === "dados" ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-transparent text-gray-400 hover:text-gray-600")}>
@@ -4489,7 +4489,7 @@ function CrmPage() {
               {abaCard === "orcamento" && <div className="md:hidden">{renderBotoesSalvar(true)}</div>}
 
               {abaCard === "manutencao" && (
-                <div className="flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 min-h-0 overflow-clip">
                   <OrcamentoManutencao
                     lead={cardAberto}
                     onPropostaSalva={() => carregarPropostas(cardAberto.id)}
@@ -4498,7 +4498,7 @@ function CrmPage() {
               )}
 
               {abaCard === "propostas" && (
-                <div className="flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 min-h-0 overflow-clip">
                   <PropostasTab
                     propostas={propostas}
                     carregando={carregandoPropostas}
@@ -4513,7 +4513,7 @@ function CrmPage() {
 
               {/* ── Aba Estrategista Comercial ──────────────────────────── */}
               {abaCard === "estrategista" && (
-                <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex flex-col flex-1 min-h-0 overflow-clip">
                   {/* Análise automática */}
                   <div className="flex-shrink-0 border-b border-gray-100 bg-purple-50/40 p-4">
                     <div className="flex items-center justify-between mb-2">

@@ -431,24 +431,24 @@ export function OrcamentosEnviados({
   const escolhido = itens.find(i => i.escolhido);
 
   return (
-    <div className="border-b border-gray-100 bg-white px-5 py-4">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+    <div className="border-b border-gray-100 bg-white px-3 py-3 md:px-5 md:py-4">
+      <div className="mb-3 flex flex-col gap-2.5 md:mb-2 md:flex-row md:items-center md:justify-between">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 md:text-[10px]">
           <FileText className="h-3.5 w-3.5" /> Orçamentos enviados ao cliente
           {itens.length > 0 && <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">{itens.length}</span>}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
           <button onClick={abrirBusca} disabled={tabelaFalta}
-            className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50", buscaAberta ? "border-sky-400 bg-sky-50 text-sky-700" : "border-sky-300 text-sky-600 hover:bg-sky-50")}>
+            className={cn("col-span-2 flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-semibold disabled:opacity-50 md:col-span-1 md:h-auto md:px-2.5 md:py-1.5 md:text-xs", buscaAberta ? "border-sky-400 bg-sky-50 text-sky-700" : "border-sky-300 text-sky-600 hover:bg-sky-50")}>
             <Link2 className="h-3.5 w-3.5" /> Buscar no Conta Azul
           </button>
           <a href="https://pro.contaazul.com/#/ca/vendas/servicos/orcamentos" target="_blank" rel="noopener noreferrer" title="Abrir os orçamentos no Conta Azul"
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50">
+            className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 px-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 md:h-auto md:px-2.5 md:py-1.5 md:text-xs">
             Abrir Conta Azul ↗
           </a>
           <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={e => adicionar(e.target.files)} />
           <button onClick={() => inputRef.current?.click()} disabled={enviando || tabelaFalta}
-            className="flex items-center gap-1.5 rounded-lg border border-[#1a6b2f] px-2.5 py-1.5 text-xs font-semibold text-[#1a6b2f] hover:bg-green-50 disabled:opacity-50">
+            className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#1a6b2f] px-3 text-sm font-semibold text-[#1a6b2f] hover:bg-green-50 disabled:opacity-50 md:h-auto md:px-2.5 md:py-1.5 md:text-xs">
             {enviando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
             {enviando ? "Lendo PDF…" : "Anexar PDF"}
           </button>
@@ -458,10 +458,10 @@ export function OrcamentosEnviados({
       {buscaAberta && (
         <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sky-700">Orçamentos em aberto no Conta Azul</p>
-          <form className="mb-2 flex gap-2" onSubmit={e => { e.preventDefault(); void buscarCA(termo, termo.replace(/\D/g, "").length >= 11 ? termo : (termo.trim() ? "" : leadCnpj)); }}>
+          <form className="mb-2 flex flex-col gap-2 sm:flex-row" onSubmit={e => { e.preventDefault(); void buscarCA(termo, termo.replace(/\D/g, "").length >= 11 ? termo : (termo.trim() ? "" : leadCnpj)); }}>
             <input value={termo} onChange={e => setTermo(e.target.value)} placeholder="Nome do cliente, CNPJ ou nº do orçamento"
-              className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-400" />
-            <button type="submit" className="flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">
+              className="h-11 min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-base outline-none focus:border-sky-400 sm:h-auto sm:py-1.5 sm:text-xs" />
+            <button type="submit" className="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700 sm:h-auto sm:px-3 sm:py-1.5 sm:text-xs">
               {buscando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />} Buscar
             </button>
           </form>
@@ -472,15 +472,15 @@ export function OrcamentosEnviados({
               {resultados.map(v => {
                 const jaTem = itens.some(i => i.ca_venda_id === v.id);
                 return (
-                  <li key={v.id} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-gray-800">Orçamento nº {v.numero ?? "—"} <span className="font-normal text-gray-400">· {v.cliente_nome}</span></p>
+                  <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+                    <div className="min-w-0 flex-1 basis-[55%]">
+                      <p className="text-xs font-semibold text-gray-800 max-sm:whitespace-normal sm:truncate">Orçamento nº {v.numero ?? "—"} <span className="font-normal text-gray-400">· {v.cliente_nome}</span></p>
                       <p className="text-[11px] text-gray-400">{v.data_emissao ? new Date(v.data_emissao).toLocaleDateString("pt-BR") : "sem data"} · {statusLegivel(v.status)}</p>
                     </div>
-                    <span className="shrink-0 text-xs font-bold tabular-nums text-[#1a6b2f]">{brl(v.valor_total)}</span>
-                    <a href={`https://app.contaazul.com/sales/quotes/${v.id}`} target="_blank" rel="noopener noreferrer" title="Abrir no Conta Azul" className="shrink-0 text-gray-400 hover:text-sky-600"><ExternalLink className="h-3.5 w-3.5" /></a>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-[#1a6b2f] sm:text-xs">{brl(v.valor_total)}</span>
+                    <a href={`https://app.contaazul.com/sales/quotes/${v.id}`} target="_blank" rel="noopener noreferrer" title="Abrir no Conta Azul" className="shrink-0 p-1.5 text-gray-400 hover:text-sky-600 max-sm:order-last"><ExternalLink className="h-4 w-4" /></a>
                     <button disabled={jaTem || vinculando === v.id} onClick={() => vincularVenda(v)}
-                      className="shrink-0 rounded-md bg-[#1a6b2f] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#155824] disabled:bg-gray-200 disabled:text-gray-400">
+                      className="h-10 shrink-0 rounded-md bg-[#1a6b2f] px-3.5 text-xs font-semibold text-white hover:bg-[#155824] disabled:bg-gray-200 disabled:text-gray-400 max-sm:order-last max-sm:flex-1 sm:h-auto sm:px-2.5 sm:py-1 sm:text-[11px]">
                       {jaTem ? "Vinculado" : vinculando === v.id ? "…" : "Vincular"}
                     </button>
                   </li>
@@ -536,7 +536,7 @@ export function OrcamentosEnviados({
                           </label>
                         )}
                         {o.ca_cliente && <span className="truncate text-[11px] text-gray-400">{o.ca_cliente}</span>}
-                        <button onClick={() => remover(o)} className="ml-auto text-gray-300 hover:text-red-500" title="Remover"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => remover(o)} className="ml-auto p-2 text-gray-300 hover:text-red-500 md:p-0" title="Remover"><Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5" /></button>
                       </div>
                       {vinculado && (
                         <div className="mt-2">
