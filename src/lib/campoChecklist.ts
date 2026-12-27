@@ -18,22 +18,13 @@ const SERVICO: Modelo = [
   ["Ao terminar", "Resumo apresentado ao acompanhante", false],
 ];
 
-const VISTORIA: Modelo = [
-  ["Antes de começar", "Avisar síndico/zelador da chegada", false],
-  ["Antes de começar", "Conferir a lista de portas e andares a vistoriar", false],
-  ["Antes de começar", "EPIs em uso (luvas, óculos, calçado)", true],
-  ["Em cada porta (NBR 11.742)", "Folha sem empeno, furos ou corrosão", false],
-  ["Em cada porta (NBR 11.742)", "Contramarco íntegro e bem fixado", false],
-  ["Em cada porta (NBR 11.742)", "Dobradiças: 3 por folha, com mola ou helicoidais corretas", false],
-  ["Em cada porta (NBR 11.742)", "Fechadura / barra antipânico funcionando", false],
-  ["Em cada porta (NBR 11.742)", "Mola aérea ou selecionador de folha (porta dupla)", false],
-  ["Em cada porta (NBR 11.742)", "Fechamento completo, sem arrastar e sem barulho", false],
-  ["Registro", "Todas as portas do escopo vistoriadas e lançadas", true],
-  ["Registro", "Foto de cada porta", true],
-  ["Registro", "Condenações e soluções propostas lançadas", true],
-  ["Registro", "Resultado apresentado ao acompanhante", false],
+// Na vistoria o que é conferido porta a porta fica no formulário da porta; o checklist guarda só a chegada e o acompanhamento.
+const VISTORIA: CheckItem[] = [
+  { id: "", grupo: "Antes de começar", texto: "Comunicar chegada — quem recebeu", obrigatorio: true, feito: false, tipo: "chegada", valor: "" },
+  { id: "", grupo: "Antes de começar", texto: "Acompanhamento", obrigatorio: true, feito: false, tipo: "acomp", valor: "", por: "" },
 ];
 
 export function checklistPadrao(tipo: "servico" | "vistoria"): CheckItem[] {
-  return (tipo === "vistoria" ? VISTORIA : SERVICO).map(([grupo, texto, obrigatorio]) => ({ id: uid(), grupo, texto, obrigatorio, feito: false }));
+  if (tipo === "vistoria") return VISTORIA.map(c => ({ ...c, id: uid() }));
+  return SERVICO.map(([grupo, texto, obrigatorio]) => ({ id: uid(), grupo, texto, obrigatorio, feito: false }));
 }

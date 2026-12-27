@@ -98,7 +98,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
   if ((servico.checklist ?? []).length) {
     autoTable(doc, {
       startY: y, head: [["Checklist", ""]], headStyles: { fillColor: [90, 90, 90] }, styles: { fontSize: 8.5, cellPadding: 1.2 },
-      body: servico.checklist.map(c => [c.texto, c.feito ? "Feito" : "Não marcado"]), columnStyles: { 1: { cellWidth: 28, halign: "center" } },
+      body: servico.checklist.map(c => [c.tipo === "chegada" ? `Chegada comunicada — recebeu: ${c.valor || "—"}` : c.tipo === "acomp" ? `Acompanhamento: ${c.valor === "sim" ? `Sim, por ${c.por || "—"}` : c.valor === "nao" ? "Não" : "—"}` : c.texto, c.feito ? "Feito" : "Não marcado"]), columnStyles: { 1: { cellWidth: 28, halign: "center" } },
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
   }

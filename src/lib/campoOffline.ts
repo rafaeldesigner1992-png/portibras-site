@@ -28,7 +28,8 @@ export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? 
 export type Qtds = Record<string, number>;
 export type TipoFoto = "antes" | "depois" | "inviabilidade";
 
-export interface CheckItem { id: string; grupo: string; texto: string; obrigatorio: boolean; feito: boolean; }
+// tipo "chegada": valor = nome de quem recebeu. tipo "acomp": valor = "sim" | "nao", por = quem acompanha (obrigatório se sim).
+export interface CheckItem { id: string; grupo: string; texto: string; obrigatorio: boolean; feito: boolean; tipo?: "chegada" | "acomp"; valor?: string; por?: string; }
 
 export interface Servico {
   id: string;

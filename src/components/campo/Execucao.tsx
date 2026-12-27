@@ -152,6 +152,25 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     const f: Servico = { ...s, checklist: (s.checklist ?? []).map(c => (c.id === id ? { ...c, feito: !c.feito } : c)) };
     await salvarServicoLocal(f); setS(f);
   }
+  // atualiza o checklist de vistorias abertas antes desta versão (só chegada + acompanhamento)
+  useEffect(() => {
+    if (s.tipo === "vistoria" && s.status === "em_andamento" && !(s.checklist ?? []).some(c => c.tipo)) {
+      const f: Servico = { ...s, checklist: checklistPadrao("vistoria") };
+      setS(f); salvarServicoLocal(f);
+    }
+  }, [s.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function preencher(id: string, mudanca: Partial<CheckItem>) {
+    if (s.status === "finalizado") return;
+    const lista = (s.checklist ?? []).map(c => {
+      if (c.id !== id) return c;
+      const n = { ...c, ...mudanca };
+      n.feito = n.tipo === "chegada" ? !!n.valor?.trim() : n.valor === "nao" || (n.valor === "sim" && !!n.por?.trim());
+      return n;
+    });
+    const ac = lista.find(c => c.tipo === "acomp");
+    const f: Servico = { ...s, checklist: lista, ...(ac ? { acompanhado: ac.valor === "sim", nome_acompanhante: ac.valor === "sim" ? ac.por?.trim() || null : null } : {}) };
+    await salvarServicoLocal(f); setS(f);
+  }
   const check = s.checklist ?? [];
   const checkFeitos = check.filter(c => c.feito).length;
 
@@ -209,7 +228,20 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
             {Array.from(new Set(check.map(c => c.grupo))).map(g => (
               <div key={g} className="mb-2">
                 <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">{g}</p>
-                {check.filter(c => c.grupo === g).map(c => (
+                {check.filter(c => c.grupo === g).map(c => c.tipo === "chegada" ? (
+                  <div key={c.id} className="px-2 py-2">
+                    <p className="mb-1 flex items-center gap-1.5 text-sm text-gray-800">{c.feito ? <CheckCircle className="h-5 w-5 text-[#1a6b2f]" /> : <Circle className="h-5 w-5 text-gray-300" />}Comunicou a chegada. Quem recebeu?{!c.feito && <span className="text-[10px] font-bold text-red-500">obrigatório</span>}</p>
+                    <input value={c.valor ?? ""} onChange={e => preencher(c.id, { valor: e.target.value })} disabled={s.status === "finalizado"} placeholder="Nome de quem recebeu" className="h-11 w-full rounded-lg border border-gray-300 px-3 text-base" />
+                  </div>
+                ) : c.tipo === "acomp" ? (
+                  <div key={c.id} className="px-2 py-2">
+                    <p className="mb-1 flex items-center gap-1.5 text-sm text-gray-800">{c.feito ? <CheckCircle className="h-5 w-5 text-[#1a6b2f]" /> : <Circle className="h-5 w-5 text-gray-300" />}Houve acompanhamento?{!c.feito && <span className="text-[10px] font-bold text-red-500">obrigatório</span>}</p>
+                    <div className="flex gap-2">{(["sim", "nao"] as const).map(v => (
+                      <button key={v} onClick={() => preencher(c.id, { valor: v })} disabled={s.status === "finalizado"} className={cn("h-11 flex-1 rounded-full text-sm font-semibold", c.valor === v ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{v === "sim" ? "Sim" : "Não"}</button>
+                    ))}</div>
+                    {c.valor === "sim" && <input value={c.por ?? ""} onChange={e => preencher(c.id, { por: e.target.value })} disabled={s.status === "finalizado"} placeholder="Acompanhado por quem? (obrigatório)" className="mt-2 h-11 w-full rounded-lg border border-gray-300 px-3 text-base" />}
+                  </div>
+                ) : (
                   <button key={c.id} onClick={() => marcar(c.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left active:bg-gray-50">
                     {c.feito ? <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#1a6b2f]" /> : <Circle className="mt-0.5 h-5 w-5 flex-shrink-0 text-gray-300" />}
                     <span className={cn("text-sm", c.feito ? "text-gray-400 line-through" : "text-gray-800")}>{c.texto}{c.obrigatorio && !c.feito && <span className="ml-1 text-[10px] font-bold text-red-500">obrigatório</span>}</span>
