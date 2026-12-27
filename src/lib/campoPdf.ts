@@ -4,6 +4,7 @@
 // Tudo aqui é determinístico: só imprime o que foi registrado no formulário, sem texto gerado por IA e sem arredondar medidas.
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { BANDEIRA_BR, BANDEIRA_RJ, BANDEIRA_PR } from "@/lib/campoBandeiras";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
 export const NORMA = "NBR 11.742/26";   // texto do modelo; para mudar o ano da norma em todos os relatórios, altere aqui
@@ -596,6 +597,74 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
 
   if (vistoria && blocoTrocasFinal) { y += 4; (blocoTrocasFinal as () => void)(); }
   if (vistoria) {
+    // ── Credenciais e conformidade (última página)
+    type C3 = [number, number, number];
+    const FUN: C3 = [241, 243, 242];
+    const ico = {
+      escudo: (cx: number, cy: number, r: number, cor: C3) => {   // escudo com cadeado (proteção de dados)
+        doc.setFillColor(...cor); doc.lines([[r * 0.95, r * 0.25], [0, r * 0.9], [-r * 0.95, r * 0.8], [-r * 0.95, -r * 0.8], [0, -r * 0.9]], cx - r * 0.95 + r * 0.95, cy - r * 1.15 + r * 0.0, [1, 1], "F", true);
+        doc.setFillColor(...cor); doc.lines([[r * 0.95, r * 0.25], [0, r * 0.9], [-r * 0.95, r * 0.8], [-r * 0.95, -r * 0.8], [0, -r * 0.9]], cx, cy - r * 1.15, [1, 1], "F", true);
+        doc.setFillColor(255, 255, 255); doc.roundedRect(cx - r * 0.42, cy - r * 0.15, r * 0.84, r * 0.62, 0.6, 0.6, "F");
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(r * 0.2); doc.lines([[0, -r * 0.25], [r * 0.5, 0], [0, r * 0.25]], cx - r * 0.25, cy - r * 0.05, [1, 1], "S", false);
+        doc.setFillColor(...cor); doc.circle(cx, cy + r * 0.17, r * 0.09, "F");
+      },
+      balanca: (cx: number, cy: number, r: number, cor: C3) => {  // balança da justiça (registro jurídico)
+        doc.setDrawColor(...cor); doc.setFillColor(...cor); doc.setLineWidth(r * 0.14);
+        doc.line(cx, cy - r * 0.9, cx, cy + r * 0.8); doc.line(cx - r * 0.9, cy - r * 0.6, cx + r * 0.9, cy - r * 0.6); doc.line(cx - r * 0.45, cy + r * 0.85, cx + r * 0.45, cy + r * 0.85);
+        doc.setLineWidth(r * 0.08);
+        for (const dx of [-0.9, 0.9]) {
+          const bx = cx + r * dx; doc.line(bx, cy - r * 0.6, bx - r * 0.38, cy + r * 0.1); doc.line(bx, cy - r * 0.6, bx + r * 0.38, cy + r * 0.1);
+          doc.lines([[r * 0.76, 0], [-r * 0.38, r * 0.4]], bx - r * 0.38, cy + r * 0.1, [1, 1], "F", true);
+        }
+      },
+      documento: (cx: number, cy: number, r: number, cor: C3) => {  // documento com selo
+        doc.setFillColor(...cor); doc.roundedRect(cx - r * 0.7, cy - r * 0.95, r * 1.4, r * 1.9, 1, 1, "F");
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(r * 0.08);
+        for (const k of [-0.55, -0.3, -0.05]) doc.line(cx - r * 0.4, cy + r * k, cx + r * 0.4, cy + r * k);
+        doc.setFillColor(255, 255, 255); doc.circle(cx + r * 0.35, cy + r * 0.55, r * 0.34, "F");
+        doc.setFillColor(...cor); doc.circle(cx + r * 0.35, cy + r * 0.55, r * 0.24, "F");
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(r * 0.09); doc.lines([[r * 0.1, r * 0.1], [r * 0.2, -r * 0.2]], cx + r * 0.2, cy + r * 0.55, [1, 1], "S", false);
+      },
+    };
+    novaPagina();
+    doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...P1); doc.text("Credenciais e conformidade", M, y + 4);
+    doc.setFillColor(...P3); doc.roundedRect(M, y + 7, 20, 1.2, 0.6, 0.6, "F"); y += 15;
+    // autorização do fabricante
+    { const h = 40; doc.setFillColor(...P1); doc.roundedRect(M, y, LARG, h, 4, 4, "F");
+      doc.setFillColor(255, 255, 255); doc.roundedRect(M + 5, y + 6, 46, 16, 3, 3, "F"); desenharLogo(M + 8, y + 8, 40, 12);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("AUTORIZAÇÃO PARA EXECUÇÃO DE SERVIÇOS", M + 58, y + 9);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(255, 255, 255); doc.text("Empresa autorizada pela MOCELIN", M + 58, y + 16.5);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P5);
+      (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 29 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo, com respaldo técnico do fabricante.", LARG - 64) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
+      y += h + 6; }
+    // normas de referência (texto; sem uso de marca de terceiros)
+    { const gap = 4, w2 = (LARG - gap) / 2, h = 27;
+      const normas: [string, string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência", "Norma de referência das portas corta-fogo vistoriadas"], ["ABNT NBR 11785", "Barra antipânico — Requisitos", "Norma de referência das barras antipânico"]];
+      normas.forEach(([t, st, d], i) => { const x = M + i * (w2 + gap);
+        doc.setFillColor(...FUN); doc.roundedRect(x, y, w2, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 9);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(doc.splitTextToSize(st, w2 - 12)[0] ?? st, x + 7, y + 15);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(d, w2 - 12)[0] ?? d, x + 7, y + 20.5); });
+      y += h + 6; }
+    // selos de segurança e documento
+    { const gap = 4, w3 = (LARG - 2 * gap) / 3, h = 26;
+      const selos: [keyof typeof ico, string, string][] = [["escudo", "Proteção de dados", "Tratamento conforme a LGPD (Lei 13.709/2018)"], ["documento", "Documento rastreável", `Relatório nº ${registro.toUpperCase()}, único e intransferível`], ["balanca", "Registro formal", "Documento técnico de vistoria, com data e responsável"]];
+      selos.forEach(([ic, t, d], i) => { const x = M + i * (w3 + gap);
+        doc.setFillColor(...FUN); doc.roundedRect(x, y, w3, h, 3.5, 3.5, "F");
+        doc.setFillColor(255, 255, 255); doc.circle(x + 11, y + 13, 7.5, "F"); ico[ic](x + 11, y + 13.4, 4.4, P2);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...P0); doc.text(t, x + 21.5, y + 9.5);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); (doc.splitTextToSize(d, w3 - 25) as string[]).slice(0, 3).forEach((l, k) => doc.text(l, x + 21.5, y + 14 + k * 3.4)); });
+      y += h + 6; }
+    // bandeiras
+    { const wf = 18, hf = wf * 0.7, gap = 14; const bs: [string, string][] = [[BANDEIRA_BR, "Brasil"], [BANDEIRA_RJ, "Rio de Janeiro"], [BANDEIRA_PR, "Paraná"]];
+      const tot = bs.length * wf + (bs.length - 1) * gap; let x = M + (LARG - tot) / 2;
+      doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, hf + 13, 3.5, 3.5, "F");
+      for (const [img, nome] of bs) {
+        try { doc.addImage(img, "JPEG", x, y + 4, wf, hf, undefined, "FAST"); } catch { /* sem bandeira */ }
+        doc.setDrawColor(210, 214, 212); doc.setLineWidth(0.2); doc.rect(x, y + 4, wf, hf, "S");
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...P0); doc.text(nome, x + wf / 2, y + 4 + hf + 4, { align: "center" }); x += wf + gap; }
+      y += hf + 13 + 8; }
+
     // Termo de sigilo e confidencialidade
     const texto = [
       "Este relatório e os demais documentos emitidos pela PORTIBRAS SISTEMAS CONTRA INCÊNDIO LTDA são confidenciais e destinam-se exclusivamente ao cliente identificado neste documento.",
