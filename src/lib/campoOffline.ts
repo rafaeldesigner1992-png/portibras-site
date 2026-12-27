@@ -1,6 +1,7 @@
 // Serviço de Campo — armazenamento offline (IndexedDB) + sincronização com o Supabase.
 // Tudo é gravado primeiro no aparelho; quando há internet, a fila é enviada.
 import { supabase } from "@/lib/supabase";
+import { DEFEITOS } from "@/lib/campoCatalogo";
 
 export const MATERIAIS = [
   { k: "dobradica_com_mola", l: "Dobradiça com mola" },
@@ -27,15 +28,29 @@ export const nomeMaterial = (k: string) => MATERIAIS.find(m => m.k === k)?.l ?? 
 
 export type Qtds = Record<string, number>;
 // "antes" = foto da porta; "depois" = 1ª foto do defeito (vistoria); "d2".."d6" = fotos extras do defeito
-export type TipoFoto = "antes" | "depois" | "inviabilidade" | "d2" | "d3" | "d4" | "d5" | "d6";
+export type TipoFoto = "antes" | "depois" | "inviabilidade" | "d2" | "d3" | "d4" | "d5" | "d6" | "cor";   // "cor" = foto da cor da porta (pintura)
 export const FOTOS_EXTRAS: TipoFoto[] = ["d2", "d3", "d4", "d5", "d6"];
-export const TODOS_TIPOS_FOTO: TipoFoto[] = ["antes", "depois", "inviabilidade", ...FOTOS_EXTRAS];
+export const TODOS_TIPOS_FOTO: TipoFoto[] = ["antes", "depois", "inviabilidade", ...FOTOS_EXTRAS, "cor"];
 // Itens obrigatórios por porta (NBR 11.742): true = tem, false = falta, ausente = não conferido
-export interface ItensNorma { dobradicas?: boolean; fechadura?: boolean; placa?: boolean; selo?: boolean }
+export interface ItensNorma { dobradicas?: boolean; fechadura?: boolean; placa?: boolean; selo?: boolean; pintura_recusada?: boolean }
 export const ITENS_NORMA: { k: keyof ItensNorma; l: string }[] = [
   { k: "dobradicas", l: "3 dobradiças" }, { k: "fechadura", l: "1 fechadura ou barra antipânico" },
   { k: "placa", l: "1 placa fotoluminescente" }, { k: "selo", l: "Selo normativo" },
 ];
+// Regras da vistoria a partir do que foi condenado: medidas, pintura (cor + foto da cor)
+export const exigenciasVistoria = (it: Pick<Item, "condenados">) => {
+  const c = it.condenados ?? {};
+  const condPorta = (c.porta_corta_fogo ?? 0) > 0, condMarco = (c.contramarco ?? 0) > 0, pintura = (c.pintura_de_porta ?? 0) > 0;
+  return { condPorta, condMarco, pintura, medidas: condPorta ? "lae" as const : condMarco ? "la" as const : null };
+};
+// Lista de "problema encontrado / solução": editável em Configurações (tabela campo_defeitos); guardada no aparelho para uso offline
+export function listaDefeitos(): { problema: string; solucao: string }[] {
+  try {
+    const l = JSON.parse(localStorage.getItem("campo_defeitos") ?? "null");
+    if (Array.isArray(l) && l.length) return l;
+  } catch { /* usa o padrão */ }
+  return DEFEITOS;
+}
 export const faltamNorma = (n: ItensNorma | null | undefined) => ITENS_NORMA.filter(x => n?.[x.k] === false).map(x => x.l);
 export const normaIncompleta = (n: ItensNorma | null | undefined) => ITENS_NORMA.some(x => n?.[x.k] === undefined);
 
@@ -355,6 +370,9 @@ export async function baixarAgenda(): Promise<void> {
     [...(recentes.data ?? []), ...(abertos.data ?? [])].forEach(a => mapa.set((a as unknown as AtendimentoCache).id, a as unknown as AtendimentoCache));
     await trocarTudo("agenda", [...mapa.values()]);
   }
+  // lista de problemas/soluções configurada pelo administrador
+  const def = await supabase.from("campo_defeitos").select("problema, solucao").eq("ativo", true).order("ordem");
+  if (!def.error && def.data?.length) { try { localStorage.setItem("campo_defeitos", JSON.stringify(def.data)); } catch { /* ignora */ } }
   if (!vist.error) await trocarTudo("vistorias", (vist.data ?? []) as VistoriaCache[]);
 }
 

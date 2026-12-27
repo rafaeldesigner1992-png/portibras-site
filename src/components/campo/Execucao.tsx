@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils";
 import {
   MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, lerServicoLocal,
   listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, temFoto, uid,
-  ITENS_NORMA, FOTOS_EXTRAS, TODOS_TIPOS_FOTO, faltamNorma, normaIncompleta,
+  ITENS_NORMA, FOTOS_EXTRAS, exigenciasVistoria, listaDefeitos, TODOS_TIPOS_FOTO, faltamNorma, normaIncompleta,
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
 import { checklistPadrao } from "@/lib/campoChecklist";
-import { DEFEITOS, INFORMATIVO_PORTA, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
+import { INFORMATIVO_PORTA, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
 
 const agoraHM = () => new Date().toTimeString().slice(0, 5);
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -143,7 +143,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     setEditando({
       id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: bloco || null, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
       tipo_servico: vistoria ? null : "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
-      medida_largura: null, medida_altura: null, medida_espessura: null, cor: corPadrao || null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
+      medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
     });
   }
 
@@ -196,6 +196,11 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           if (normaIncompleta(it.itens_norma)) av.push(`${nome}: falta conferir os itens obrigatórios da NBR`);
           else if (faltamNorma(it.itens_norma).length && it.teste_funcionamento === "Conforme") av.push(`${nome}: marcada como Conforme, mas falta: ${faltamNorma(it.itens_norma).join(", ")}`);
           if (it.teste_funcionamento && it.teste_funcionamento !== "Conforme" && !(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto da porta`);
+          const ex = exigenciasVistoria(it);
+          if (ex.medidas === "lae" && !(it.medida_largura && it.medida_altura && it.medida_espessura)) av.push(`${nome}: porta condenada, faltam as medidas (largura, altura e espessura)`);
+          if (ex.medidas === "la" && !(it.medida_largura && it.medida_altura)) av.push(`${nome}: contramarco condenado, faltam as medidas (largura e altura)`);
+          if (ex.pintura && !it.cor) av.push(`${nome}: pintura marcada, falta a cor da porta`);
+          if (ex.pintura && !(await temFoto(it.id, "cor")) && !it.fotos_extra?.cor) av.push(`${nome}: pintura marcada, falta a foto da cor da porta`);
         } else if (!(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto ANTES`);
         if (!vistoria && !(await temFoto(it.id, "depois")) && !it.foto_depois) av.push(`${nome}: falta a foto DEPOIS`);
         if (!it.teste_funcionamento) av.push(`${nome}: falta ${vistoria ? "a situação da porta" : "o teste de funcionamento"}`);
@@ -352,6 +357,8 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   const set = <K extends keyof Item>(k: K, v: Item[K]) => setI(x => ({ ...x, [k]: v }));
   const [fotos, setFotos] = useState<Partial<Record<TipoFoto, string>>>({});
   const [extraAbertas, setExtraAbertas] = useState(0);
+  const defeitos = useMemo(() => listaDefeitos(), []);
+  const ex = exigenciasVistoria(i);
 
   useEffect(() => {
     let vivos: string[] = [];
@@ -488,10 +495,39 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         {!(vistoria && i.teste_funcionamento === "Conforme") && <>
         {materiais("condenados", "Materiais condenados", "text-red-600")}
         <div><label className="text-xs font-semibold text-gray-500">Problema encontrado</label>
-          <select value={DEFEITOS.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = DEFEITOS.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>
-            <option value="">Nenhum / outro</option>{DEFEITOS.map(d => <option key={d.problema} value={d.problema}>{d.problema}</option>)}</select>
+          <select value={defeitos.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = defeitos.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>
+            <option value="">Nenhum / outro</option>{defeitos.map(d => <option key={d.problema} value={d.problema}>{d.problema}</option>)}</select>
           <textarea value={i.solucao_proposta ?? ""} onChange={e => set("solucao_proposta", e.target.value || null)} placeholder="Solução proposta" rows={2} className={cn(campoTxt, "mt-2")} /></div>
         </>}
+        {vistoria ? (
+          <>
+            {ex.condPorta && !ex.pintura && !i.itens_norma?.pintura_recusada && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
+                <p className="text-sm font-bold text-amber-900">Porta condenada: sugerir pintura?</p>
+                <p className="mt-0.5 text-xs text-amber-800">Se aceitar, informe a cor e registre uma foto da cor da porta.</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button type="button" disabled={somenteLeitura} onClick={() => setI(x => ({ ...x, condenados: { ...x.condenados, pintura_de_porta: 1 }, cor: x.cor || corPadrao || null }))} className="h-11 rounded-xl bg-[#1a6b2f] text-sm font-bold text-white">Aceitar</button>
+                  <button type="button" disabled={somenteLeitura} onClick={() => setI(x => ({ ...x, itens_norma: { ...(x.itens_norma ?? {}), pintura_recusada: true } }))} className="h-11 rounded-xl bg-white text-sm font-bold text-gray-600 ring-1 ring-gray-300">Não</button>
+                </div>
+              </div>
+            )}
+            {ex.medidas && (
+              <div><label className="text-xs font-semibold text-gray-500">{ex.medidas === "lae" ? "Medidas da porta condenada (m)" : "Medidas do contramarco condenado (m)"} · obrigatório</label>
+                <div className={cn("grid gap-1.5", ex.medidas === "lae" ? "grid-cols-3" : "grid-cols-2")}>
+                  {([["medida_largura", "Largura"], ["medida_altura", "Altura"], ["medida_espessura", "Espessura"]] as const).filter(([k]) => ex.medidas === "lae" || k !== "medida_espessura").map(([k, r]) => (
+                    <input key={k} inputMode="decimal" placeholder={r} value={i[k] ?? ""} onChange={e => set(k, e.target.value ? Number(e.target.value.replace(",", ".")) || null : null)} className={campoTxt} />
+                  ))}
+                </div></div>
+            )}
+            {ex.pintura && (
+              <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-3">
+                <label className="text-xs font-semibold text-gray-500">Cor da porta (pintura) · obrigatório</label>
+                <input placeholder={corPadrao ? `Ex.: ${corPadrao}` : "Cor"} value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
+                <div className="flex">{foto("cor", "Foto da cor da porta")}</div>
+              </div>
+            )}
+          </>
+        ) : (
         <div><label className="text-xs font-semibold text-gray-500">Medidas da porta (m) e cor</label>
           <div className="grid grid-cols-4 gap-1.5">
             {([["medida_largura", "Larg."], ["medida_altura", "Alt."], ["medida_espessura", "Esp."]] as const).map(([k, r]) => (
@@ -499,6 +535,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
             ))}
             <input placeholder={corPadrao ? `Cor (padrão: ${corPadrao})` : "Cor"} value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
           </div></div>
+        )}
       </div>
       {!somenteLeitura && (
         <div className="absolute inset-x-0 bottom-0 border-t border-gray-200 bg-white p-3">

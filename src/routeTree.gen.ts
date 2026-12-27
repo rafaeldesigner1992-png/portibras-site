@@ -51,6 +51,7 @@ import { Route as PainelContabilidadeRouteImport } from './routes/painel/contabi
 import { Route as PainelConfiguracoesRouteImport } from './routes/painel/configuracoes'
 import { Route as PainelClientesRouteImport } from './routes/painel/clientes'
 import { Route as PainelCargosRouteImport } from './routes/painel/cargos'
+import { Route as PainelAdminCampoRouteImport } from './routes/painel/admin-campo'
 import { Route as PainelAdminRouteImport } from './routes/painel/admin'
 import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
@@ -264,6 +265,11 @@ const PainelCargosRoute = PainelCargosRouteImport.update({
   path: '/cargos',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelAdminCampoRoute = PainelAdminCampoRouteImport.update({
+  id: '/admin-campo',
+  path: '/admin-campo',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelAdminRoute = PainelAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -283,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
   '/painel/admin': typeof PainelAdminRoute
+  '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByTo {
   '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/painel/admin': typeof PainelAdminRoute
+  '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
   '/painel/admin': typeof PainelAdminRoute
+  '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/configuracoes': typeof PainelConfiguracoesRoute
@@ -422,6 +431,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/portal'
     | '/painel/admin'
+    | '/painel/admin-campo'
     | '/painel/cargos'
     | '/painel/clientes'
     | '/painel/configuracoes'
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/campo'
     | '/diagnostico'
     | '/painel/admin'
+    | '/painel/admin-campo'
     | '/painel/cargos'
     | '/painel/clientes'
     | '/painel/configuracoes'
@@ -512,6 +523,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/portal'
     | '/painel/admin'
+    | '/painel/admin-campo'
     | '/painel/cargos'
     | '/painel/clientes'
     | '/painel/configuracoes'
@@ -856,6 +868,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelCargosRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/admin-campo': {
+      id: '/painel/admin-campo'
+      path: '/admin-campo'
+      fullPath: '/painel/admin-campo'
+      preLoaderRoute: typeof PainelAdminCampoRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/admin': {
       id: '/painel/admin'
       path: '/admin'
@@ -875,6 +894,7 @@ declare module '@tanstack/react-router' {
 
 interface PainelRouteChildren {
   PainelAdminRoute: typeof PainelAdminRoute
+  PainelAdminCampoRoute: typeof PainelAdminCampoRoute
   PainelCargosRoute: typeof PainelCargosRoute
   PainelClientesRoute: typeof PainelClientesRoute
   PainelConfiguracoesRoute: typeof PainelConfiguracoesRoute
@@ -905,6 +925,7 @@ interface PainelRouteChildren {
 
 const PainelRouteChildren: PainelRouteChildren = {
   PainelAdminRoute: PainelAdminRoute,
+  PainelAdminCampoRoute: PainelAdminCampoRoute,
   PainelCargosRoute: PainelCargosRoute,
   PainelClientesRoute: PainelClientesRoute,
   PainelConfiguracoesRoute: PainelConfiguracoesRoute,

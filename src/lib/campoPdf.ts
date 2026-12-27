@@ -143,6 +143,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
       const d1 = await foto(it, "depois"); if (d1) fotosVist.push(["Foto do defeito 1", d1]);
       for (const [n, t] of FOTOS_EXTRAS.entries()) { const e = await foto(it, t); if (e) fotosVist.push([`Foto do defeito ${n + 2}`, e]); }
     }
+    if (vist && (it.condenados?.pintura_de_porta ?? 0) > 0) fotosVist.push([`Cor da porta${it.cor ? ": " + it.cor : ""}`, await foto(it, "cor")]);
     const fotos: [string, string | null][] = it.execucao_possivel
       ? (vist ? fotosVist : [["Antes", await foto(it, "antes")], ["Depois", await foto(it, "depois")]])
       : [["Evidência da inviabilidade", await foto(it, "inviabilidade")]];
