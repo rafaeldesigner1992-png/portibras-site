@@ -19,16 +19,19 @@ const SERVICO: Modelo = [
 ];
 
 const VISTORIA: Modelo = [
-  ["Por porta (NBR 11.742)", "Folha sem empeno, furos ou corrosão", true],
-  ["Por porta (NBR 11.742)", "Contramarco íntegro e bem fixado", true],
-  ["Por porta (NBR 11.742)", "Dobradiças: 3 por folha, com mola ou helicoidais corretas", true],
-  ["Por porta (NBR 11.742)", "Fechadura / barra antipânico funcionando", true],
-  ["Por porta (NBR 11.742)", "Mola aérea ou selecionador de folha (porta dupla)", false],
-  ["Por porta (NBR 11.742)", "Fechamento completo, sem arrastar e sem barulho", true],
-  ["Por porta (NBR 11.742)", "Sinalização de emergência visível", false],
+  ["Antes de começar", "Avisar síndico/zelador da chegada", false],
+  ["Antes de começar", "Conferir a lista de portas e andares a vistoriar", false],
+  ["Antes de começar", "EPIs em uso (luvas, óculos, calçado)", true],
+  ["Em cada porta (NBR 11.742)", "Folha sem empeno, furos ou corrosão", false],
+  ["Em cada porta (NBR 11.742)", "Contramarco íntegro e bem fixado", false],
+  ["Em cada porta (NBR 11.742)", "Dobradiças: 3 por folha, com mola ou helicoidais corretas", false],
+  ["Em cada porta (NBR 11.742)", "Fechadura / barra antipânico funcionando", false],
+  ["Em cada porta (NBR 11.742)", "Mola aérea ou selecionador de folha (porta dupla)", false],
+  ["Em cada porta (NBR 11.742)", "Fechamento completo, sem arrastar e sem barulho", false],
+  ["Registro", "Todas as portas do escopo vistoriadas e lançadas", true],
   ["Registro", "Foto de cada porta", true],
-  ["Registro", "Medidas lançadas (folha e contramarco)", false],
   ["Registro", "Condenações e soluções propostas lançadas", true],
+  ["Registro", "Resultado apresentado ao acompanhante", false],
 ];
 
 export function checklistPadrao(tipo: "servico" | "vistoria"): CheckItem[] {

@@ -50,6 +50,7 @@ export interface Servico {
   resumo: Resumo | null;
   observacoes: string | null;
   _dirty?: boolean;
+  _rev?: string;
 }
 
 export interface Item {
@@ -79,6 +80,7 @@ export interface Item {
   ts_antes: string | null;
   ts_depois: string | null;
   _dirty?: boolean;
+  _rev?: string;
 }
 
 export interface Resumo {
@@ -110,7 +112,7 @@ let _db: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   if (_db) return _db;
   _db = new Promise((resolve, reject) => {
-    const req = indexedDB.open("portibras-campo", 2);
+    const req = indexedDB.open("portibras-campo", 3);
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains("servicos")) d.createObjectStore("servicos", { keyPath: "id" });
@@ -119,6 +121,7 @@ function db(): Promise<IDBDatabase> {
       if (!d.objectStoreNames.contains("clientes")) d.createObjectStore("clientes", { keyPath: "id" });
       if (!d.objectStoreNames.contains("agenda")) d.createObjectStore("agenda", { keyPath: "id" });
       if (!d.objectStoreNames.contains("vistorias")) d.createObjectStore("vistorias", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("exclusoes")) d.createObjectStore("exclusoes", { keyPath: "id" }); // portas apagadas no aparelho, a apagar no servidor
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -136,12 +139,18 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
 
 export const listarServicosLocais = async () =>
   ((await tx<Servico[]>("servicos", "readonly", s => s.getAll())) ?? []).sort((a, b) => (b.data_servico + b.id).localeCompare(a.data_servico + a.id));
-export const salvarServicoLocal = (s: Servico) => tx("servicos", "readwrite", st => st.put({ ...s, _dirty: true }));
+export const salvarServicoLocal = (s: Servico) => tx("servicos", "readwrite", st => st.put({ ...s, _dirty: true, _rev: uid() }));
 export const lerServicoLocal = (id: string) => tx<Servico | undefined>("servicos", "readonly", s => s.get(id));
 export const listarItensLocais = async (servicoId: string) =>
   ((await tx<Item[]>("itens", "readonly", s => s.index("servico_id").getAll(servicoId))) ?? []).sort((a, b) => a.ordem - b.ordem);
-export const salvarItemLocal = (i: Item) => tx("itens", "readwrite", st => st.put({ ...i, _dirty: true }));
-export const removerItemLocal = (id: string) => tx("itens", "readwrite", st => st.delete(id));
+export const salvarItemLocal = (i: Item) => tx("itens", "readwrite", st => st.put({ ...i, _dirty: true, _rev: uid() }));
+// Apagar a porta: some do aparelho, entra na fila de exclusão do servidor e leva as fotos junto
+export async function removerItemLocal(id: string) {
+  await tx("itens", "readwrite", st => st.delete(id));
+  for (const t of ["antes", "depois", "inviabilidade"]) await tx("fotos", "readwrite", st => st.delete(`${id}:${t}`));
+  await tx("exclusoes", "readwrite", st => st.put({ id }));
+}
+export const temFoto = async (itemId: string, tipo: TipoFoto) => !!(await lerFotoLocal(itemId, tipo));
 
 export async function guardarFoto(itemId: string, tipo: TipoFoto, blob: Blob) {
   await tx("fotos", "readwrite", s => s.put({ key: `${itemId}:${tipo}`, blob, enviada: false }));
@@ -181,7 +190,7 @@ export function calcularResumo(itens: Item[]): Resumo {
   for (const i of itens) {
     if (!i.execucao_possivel) r.inviabilidades++;
     else if (i.tipo_servico === "instalacao") r.execucoes++;
-    else r.manutencao += i.qtd_manutencao ?? 1;
+    else if (i.tipo_servico === "manutencao") r.manutencao += i.qtd_manutencao ?? 1;
     for (const [k, v] of Object.entries(i.materiais ?? {})) if (v > 0) r.materiais[k] = (r.materiais[k] ?? 0) + v;
     for (const [k, v] of Object.entries(i.condenados ?? {})) if (v > 0) { r.condenados[k] = (r.condenados[k] ?? 0) + v; r.condenacoes += v; }
   }
@@ -195,54 +204,77 @@ export async function pendentes(): Promise<number> {
     tx<Item[]>("itens", "readonly", st => st.getAll()),
   ]);
   const f = await tx<{ key: string; enviada: boolean }[]>("fotos", "readonly", st => st.getAll());
-  return s.filter(x => x._dirty).length + i.filter(x => x._dirty).length + f.filter(x => !x.enviada).length;
+  const ex = await tx<{ id: string }[]>("exclusoes", "readonly", st => st.getAll());
+  // foto de porta que nunca foi salva (formulário fechado) não conta como pendência
+  const ids = new Set(i.map(x => x.id));
+  return s.filter(x => x._dirty).length + i.filter(x => x._dirty).length + f.filter(x => !x.enviada && ids.has(x.key.split(":")[0])).length + ex.length;
 }
 
 const COL_FOTO: Record<TipoFoto, "foto_antes" | "foto_depois" | "foto_inviabilidade"> = { antes: "foto_antes", depois: "foto_depois", inviabilidade: "foto_inviabilidade" };
 
 export async function sincronizar(): Promise<{ ok: boolean; erro?: string }> {
   if (!navigator.onLine) return { ok: false, erro: "Sem internet" };
+  let primeiroErro: string | undefined;
   try {
+    // 0) portas apagadas no aparelho
+    const exc = await tx<{ id: string }[]>("exclusoes", "readonly", st => st.getAll());
+    for (const e of exc) {
+      const { error } = await supabase.from("servicos_campo_itens").delete().eq("id", e.id);
+      if (error) { primeiroErro ??= `excluir porta: ${error.message}`; continue; }
+      await tx("exclusoes", "readwrite", st => st.delete(e.id));
+    }
     const servicos = (await tx<Servico[]>("servicos", "readonly", s => s.getAll())).filter(s => s._dirty);
     for (const s of servicos) {
-      const itens = await listarItensLocais(s.id);
-      // 1) fotos pendentes deste serviço
-      for (const it of itens) {
-        for (const tipo of ["antes", "depois", "inviabilidade"] as TipoFoto[]) {
-          const reg = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
-          if (!reg || reg.enviada) continue;
-          const path = `${s.id}/${it.id}-${tipo}.jpg`;
-          const { error } = await supabase.storage.from("servico-fotos").upload(path, reg.blob, { contentType: "image/jpeg", upsert: true });
-          if (error) throw new Error(`foto: ${error.message}`);
-          await tx("fotos", "readwrite", st => st.put({ ...reg, enviada: true }));
-          it[COL_FOTO[tipo]] = path;
-          await tx("itens", "readwrite", st => st.put({ ...it, _dirty: true }));
+      try {
+        const itens = await listarItensLocais(s.id);
+        // 1) fotos pendentes deste serviço
+        for (const it of itens) {
+          for (const tipo of ["antes", "depois", "inviabilidade"] as TipoFoto[]) {
+            const reg = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
+            if (!reg || reg.enviada) continue;
+            const path = `${s.id}/${it.id}-${tipo}.jpg`;
+            const { error } = await supabase.storage.from("servico-fotos").upload(path, reg.blob, { contentType: "image/jpeg", upsert: true });
+            if (error) throw new Error(`foto: ${error.message}`);
+            // só marca como enviada se não foi trocada durante o envio
+            const atual = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
+            if (atual && atual.blob === reg.blob) await tx("fotos", "readwrite", st => st.put({ ...atual, enviada: true }));
+            it[COL_FOTO[tipo]] = path;
+            const cur = await tx<Item | undefined>("itens", "readonly", st => st.get(it.id));
+            if (cur) await tx("itens", "readwrite", st => st.put({ ...cur, [COL_FOTO[tipo]]: path, _dirty: true }));
+          }
         }
+        // 2) linhas
+        const resumo = calcularResumo(itens);
+        const { _dirty: _a, _rev: _r, ...sBanco } = s;
+        const { error: e1 } = await supabase.from("servicos_campo").upsert({ ...sBanco, resumo, atualizado_em: new Date().toISOString() });
+        if (e1) throw new Error(e1.message);
+        if (itens.length) {
+          const linhas = itens.map(({ _dirty: _b, _rev: _c, ...i }) => ({ ...i, atualizado_em: new Date().toISOString() }));
+          const { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
+          if (e2) throw new Error(e2.message);
+        }
+        // 3) devolve o andamento para a agenda / vistorias da Logística
+        const concluido = s.status === "finalizado";
+        if (s.atendimento_id) {
+          const upd: Record<string, unknown> = { status: concluido ? "Concluído" : "Em andamento" };
+          if (concluido) upd.relatorio_campo = `Serviço de campo ${s.data_servico}: ${resumo.portas} porta(s), ${resumo.manutencao} manutenção(ões), ${resumo.execucoes} instalação(ões), ${resumo.inviabilidades} inviável(is), ${resumo.condenacoes} condenado(s).`;
+          await supabase.from("atendimentos").update(upd).eq("id", s.atendimento_id);
+        }
+        if (s.vistoria_id) {
+          await supabase.from("vistorias").update(concluido ? { status: "concluida", concluida_em: new Date().toISOString() } : { status: "em_andamento" }).eq("id", s.vistoria_id);
+        }
+        // 4) marca como em dia SÓ o que não mudou durante o envio (evita perder edição feita no meio da sincronização)
+        const sAtual = await tx<Servico | undefined>("servicos", "readonly", st => st.get(s.id));
+        if (sAtual && sAtual._rev === s._rev) await tx("servicos", "readwrite", st => st.put({ ...sAtual, resumo, _dirty: false }));
+        for (const it of itens) {
+          const cur = await tx<Item | undefined>("itens", "readonly", st => st.get(it.id));
+          if (cur && cur._rev === it._rev) await tx("itens", "readwrite", st => st.put({ ...cur, _dirty: false }));
+        }
+      } catch (e) {
+        primeiroErro ??= e instanceof Error ? e.message : String(e);   // um serviço com problema não trava os outros
       }
-      // 2) linhas
-      const resumo = calcularResumo(itens);
-      const { _dirty: _a, ...sBanco } = s;
-      const { error: e1 } = await supabase.from("servicos_campo").upsert({ ...sBanco, resumo, atualizado_em: new Date().toISOString() });
-      if (e1) throw new Error(e1.message);
-      if (itens.length) {
-        const linhas = itens.map(({ _dirty: _b, ...i }) => ({ ...i, atualizado_em: new Date().toISOString() }));
-        const { error: e2 } = await supabase.from("servicos_campo_itens").upsert(linhas);
-        if (e2) throw new Error(e2.message);
-      }
-      // 3) devolve o andamento para a agenda / vistorias da Logística
-      const concluido = s.status === "finalizado";
-      if (s.atendimento_id) {
-        const upd: Record<string, unknown> = { status: concluido ? "Concluído" : "Em andamento" };
-        if (concluido) upd.relatorio_campo = `Serviço de campo ${s.data_servico}: ${resumo.portas} porta(s), ${resumo.manutencao} manutenção(ões), ${resumo.execucoes} instalação(ões), ${resumo.inviabilidades} inviável(is), ${resumo.condenacoes} condenado(s).`;
-        await supabase.from("atendimentos").update(upd).eq("id", s.atendimento_id);
-      }
-      if (s.vistoria_id) {
-        await supabase.from("vistorias").update(concluido ? { status: "concluida", concluida_em: new Date().toISOString() } : { status: "em_andamento" }).eq("id", s.vistoria_id);
-      }
-      await tx("servicos", "readwrite", st => st.put({ ...s, resumo, _dirty: false }));
-      for (const it of itens) await tx("itens", "readwrite", st => st.put({ ...it, _dirty: false }));
     }
-    return { ok: true };
+    return primeiroErro ? { ok: false, erro: primeiroErro } : { ok: true };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : String(e) };
   }

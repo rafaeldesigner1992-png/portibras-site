@@ -3,12 +3,12 @@ import { Camera, CheckCircle2, ChevronLeft, FileDown, Loader2, Plus, Trash2, X, 
 import { cn } from "@/lib/utils";
 import {
   MATERIAIS, calcularResumo, clientesLocais, comprimirFoto, guardarFoto, lerFotoLocal, lerServicoLocal,
-  listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, uid,
+  listarItensLocais, listarServicosLocais, removerItemLocal, salvarItemLocal, salvarServicoLocal, temFoto, uid,
   type CheckItem, type ClienteCache, type Item, type Qtds, type Servico, type TipoFoto,
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
 import { checklistPadrao } from "@/lib/campoChecklist";
-import { DEFEITOS, MOTIVOS_INVIABILIDADE, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
+import { DEFEITOS, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
 
 const agoraHM = () => new Date().toTimeString().slice(0, 5);
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -99,7 +99,7 @@ function NovoServico({ tecnico, onFechar, onCriar }: { tecnico: string | null; o
           </div>
         ) : (
           <div className="relative mb-3">
-            <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Digite o nome do condomínio…" className="w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+            <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Digite o nome do condomínio…" className="w-full rounded-lg border border-gray-300 p-2.5 text-base" />
             {achados.length > 0 && (
               <div className="mt-1 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow">
                 {achados.map(c => <button key={c.id} onClick={() => setCli(c)} className="block w-full border-b border-gray-100 p-2.5 text-left text-sm last:border-0 hover:bg-gray-50">{c.nome}<span className="block text-[11px] text-gray-400">{c.endereco}</span></button>)}
@@ -109,9 +109,9 @@ function NovoServico({ tecnico, onFechar, onCriar }: { tecnico: string | null; o
           </div>
         )}
         <label className="text-xs font-semibold text-gray-500">Descrição do serviço</label>
-        <input value={descricao} onChange={e => setDescricao(e.target.value)} className="mb-3 w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+        <input value={descricao} onChange={e => setDescricao(e.target.value)} className="mb-3 w-full rounded-lg border border-gray-300 p-2.5 text-base" />
         <label className="text-xs font-semibold text-gray-500">Acompanhante (opcional)</label>
-        <input value={acomp} onChange={e => setAcomp(e.target.value)} placeholder="Nome de quem acompanha" className="mb-4 w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+        <input value={acomp} onChange={e => setAcomp(e.target.value)} placeholder="Nome de quem acompanha" className="mb-4 w-full rounded-lg border border-gray-300 p-2.5 text-base" />
         <button onClick={criar} disabled={!cli && busca.trim().length < 2} className="w-full rounded-xl bg-[#1a6b2f] py-3 text-sm font-bold text-white disabled:opacity-40">Iniciar serviço</button>
       </div>
     </div>
@@ -125,19 +125,22 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   const [editando, setEditando] = useState<Item | null>(null);
   const [gerando, setGerando] = useState(false);
   const resumo = useMemo(() => calcularResumo(itens), [itens]);
+  const vistoria = s.tipo === "vistoria";
+  const sit = (v: string) => itens.filter(i => i.teste_funcionamento === v).length;
 
   const carregar = useCallback(async () => setItens(await listarItensLocais(s.id)), [s.id]);
   useEffect(() => { carregar(); }, [carregar]);
 
   function novaPorta() {
     setEditando({
-      id: uid(), servico_id: s.id, ordem: itens.length + 1, bloco_ala: null, andar_coluna: null, tipo_referencia: "Única", execucao_possivel: true, motivo_inviabilidade: null,
-      tipo_servico: "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
+      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: null, andar_coluna: null, tipo_referencia: "Única", execucao_possivel: true, motivo_inviabilidade: null,
+      tipo_servico: vistoria ? null : "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
       medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
     });
   }
 
   const [erroFinal, setErroFinal] = useState("");
+  const [avisos, setAvisos] = useState<string[]>([]);
   async function marcar(id: string) {
     if (s.status === "finalizado") return;
     const f: Servico = { ...s, checklist: (s.checklist ?? []).map(c => (c.id === id ? { ...c, feito: !c.feito } : c)) };
@@ -146,10 +149,23 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   const check = s.checklist ?? [];
   const checkFeitos = check.filter(c => c.feito).length;
 
-  async function finalizar() {
+  async function finalizar(forcar = false) {
     const faltam = check.filter(c => c.obrigatorio && !c.feito);
     if (faltam.length) { setErroFinal(`Faltam ${faltam.length} item(ns) obrigatório(s) no checklist: ${faltam.slice(0, 3).map(c => c.texto).join("; ")}${faltam.length > 3 ? "…" : ""}`); return; }
     setErroFinal("");
+    if (!forcar) {
+      // confere cada porta: fotos e resultado
+      const av: string[] = [];
+      for (const [n, it] of itens.entries()) {
+        const nome = `Porta ${n + 1}`;
+        if (!it.execucao_possivel) { if (!it.motivo_inviabilidade) av.push(`${nome}: falta o motivo da inviabilidade`); if (!(await temFoto(it.id, "inviabilidade")) && !it.foto_inviabilidade) av.push(`${nome}: falta a foto de evidência`); continue; }
+        if (!(await temFoto(it.id, "antes")) && !it.foto_antes) av.push(`${nome}: falta a foto ${vistoria ? "da porta" : "ANTES"}`);
+        if (!vistoria && !(await temFoto(it.id, "depois")) && !it.foto_depois) av.push(`${nome}: falta a foto DEPOIS`);
+        if (!it.teste_funcionamento) av.push(`${nome}: falta ${vistoria ? "a situação da porta" : "o teste de funcionamento"}`);
+      }
+      if (av.length) { setAvisos(av); return; }
+    }
+    setAvisos([]);
     const f: Servico = { ...s, status: "finalizado", hora_termino: agoraHM(), resumo: calcularResumo(itens) };
     await salvarServicoLocal(f); setS(f); onMudou(); if (online) await onEnviar();
   }
@@ -167,7 +183,10 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         <p className="mt-1 text-xs text-gray-400">{fmtData(s.data_servico)} · {s.hora_inicio || "—"}{s.hora_termino ? ` – ${s.hora_termino}` : ""} · {s.tecnico_nome || "—"}{s.nome_acompanhante ? ` · acomp.: ${s.nome_acompanhante}` : ""}</p>
         <p className="text-xs text-gray-400">{s.descricao}</p>
         <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
-          {([["Portas", resumo.portas], ["Manut.", resumo.manutencao], ["Instal.", resumo.execucoes], ["Inviáv.", resumo.inviabilidades], ["Cond.", resumo.condenacoes]] as const).map(([r, v]) => (
+          {(vistoria
+            ? [["Portas", resumo.portas], ["Conform.", sit("Conforme")], ["Ressalva", sit("Com ressalva")], ["Não conf.", sit("Não conforme")], ["Cond.", resumo.condenacoes]]
+            : [["Portas", resumo.portas], ["Manut.", resumo.manutencao], ["Instal.", resumo.execucoes], ["Inviáv.", resumo.inviabilidades], ["Cond.", resumo.condenacoes]]
+          ).map(([r, v]) => (
             <div key={r} className="rounded-lg bg-gray-50 py-1.5"><p className="text-base font-bold text-gray-900">{v}</p><p className="text-[10px] uppercase text-gray-400">{r}</p></div>
           ))}
         </div>
@@ -214,20 +233,29 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
       </div>
 
       <label className="mt-4 block text-xs font-semibold text-gray-500">Observações gerais</label>
-      <textarea defaultValue={s.observacoes ?? ""} onBlur={e => salvarObs(e.target.value)} rows={3} className="w-full rounded-lg border border-gray-300 p-2.5 text-sm" />
+      <textarea defaultValue={s.observacoes ?? ""} onBlur={e => salvarObs(e.target.value)} rows={3} className="w-full rounded-lg border border-gray-300 p-2.5 text-base" />
 
       {erroFinal && <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-xs font-medium text-amber-800">{erroFinal}</p>}
+      {avisos.length > 0 && (
+        <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="mb-1 font-bold">Antes de finalizar, confira:</p>
+          <ul className="list-disc space-y-0.5 pl-4">{avisos.slice(0, 8).map(a => <li key={a}>{a}</li>)}</ul>
+          {avisos.length > 8 && <p className="mt-1">…e mais {avisos.length - 8}.</p>}
+          <button onClick={() => finalizar(true)} className="mt-2 rounded-lg bg-amber-200 px-3 py-2 text-xs font-bold text-amber-950">Finalizar mesmo assim</button>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <button onClick={pdf} disabled={gerando || itens.length === 0} className="flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-bold text-gray-700 disabled:opacity-40">
           {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Gerar PDF
         </button>
         {s.status === "em_andamento"
-          ? <button onClick={finalizar} disabled={itens.length === 0} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1a6b2f] px-4 py-3 text-sm font-bold text-white disabled:opacity-40"><CheckCircle2 className="h-4 w-4" />Finalizar serviço</button>
+          ? <button onClick={() => finalizar()} disabled={itens.length === 0} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1a6b2f] px-4 py-3 text-sm font-bold text-white disabled:opacity-40"><CheckCircle2 className="h-4 w-4" />Finalizar serviço</button>
           : <button onClick={reabrir} className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-600">Reabrir</button>}
       </div>
 
       {editando && (
         <ItemForm
+          vistoria={vistoria}
           item={editando}
           existe={itens.some(i => i.id === editando.id)}
           somenteLeitura={s.status === "finalizado"}
@@ -241,8 +269,8 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
 }
 
 // ── Formulário da porta ──────────────────────────────────────────────────────
-function ItemForm({ item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }: {
-  item: Item; existe: boolean; somenteLeitura: boolean; onFechar: () => void; onSalvo: (i: Item) => void; onExcluir: (id: string) => void;
+function ItemForm({ vistoria, item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }: {
+  vistoria: boolean; item: Item; existe: boolean; somenteLeitura: boolean; onFechar: () => void; onSalvo: (i: Item) => void; onExcluir: (id: string) => void;
 }) {
   const [i, setI] = useState<Item>(item);
   const set = <K extends keyof Item>(k: K, v: Item[K]) => setI(x => ({ ...x, [k]: v }));
@@ -290,9 +318,9 @@ function ItemForm({ item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }
           {MATERIAIS.map(m => (
             <div key={m.k} className="flex items-center gap-2 px-3 py-2">
               <span className="flex-1 text-sm text-gray-700">{m.l}</span>
-              <button disabled={somenteLeitura} onClick={() => qtd(campo, m.k, -1)} className="h-8 w-8 rounded-full bg-gray-100 text-lg font-bold text-gray-600">−</button>
+              <button disabled={somenteLeitura} onClick={() => qtd(campo, m.k, -1)} className="h-10 w-10 rounded-full bg-gray-100 text-xl font-bold text-gray-600 active:bg-gray-200">−</button>
               <span className="w-6 text-center text-sm font-bold">{i[campo][m.k] ?? 0}</span>
-              <button disabled={somenteLeitura} onClick={() => qtd(campo, m.k, 1)} className="h-8 w-8 rounded-full bg-[#1a6b2f] text-lg font-bold text-white">+</button>
+              <button disabled={somenteLeitura} onClick={() => qtd(campo, m.k, 1)} className="h-10 w-10 rounded-full bg-[#1a6b2f] text-xl font-bold text-white active:opacity-80">+</button>
             </div>
           ))}
         </div>
@@ -300,13 +328,13 @@ function ItemForm({ item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }
     );
   };
 
-  const campoTxt = "w-full rounded-lg border border-gray-300 p-2.5 text-sm";
+  const campoTxt = "w-full rounded-lg border border-gray-300 p-2.5 text-base";
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-gray-50">
       <div className="flex items-center gap-2 border-b border-gray-200 bg-white p-3">
-        <button onClick={onFechar}><ChevronLeft className="h-6 w-6 text-gray-600" /></button>
-        <h2 className="mr-auto text-base font-bold">Porta {i.ordem}</h2>
-        {existe && !somenteLeitura && <button onClick={() => confirm("Excluir esta porta?") && onExcluir(i.id)}><Trash2 className="h-5 w-5 text-red-400" /></button>}
+        <button onClick={() => { if (somenteLeitura || JSON.stringify(i) === JSON.stringify(item) || window.confirm("Sair sem salvar as alterações desta porta?")) onFechar(); }} className="flex h-11 w-11 items-center justify-center"><ChevronLeft className="h-6 w-6 text-gray-600" /></button>
+        <h2 className="mr-auto text-base font-bold">{vistoria ? "Vistoria · " : ""}Porta {i.ordem}</h2>
+        {existe && !somenteLeitura && <button onClick={() => confirm("Excluir esta porta?") && onExcluir(i.id)} className="flex h-11 w-11 items-center justify-center"><Trash2 className="h-5 w-5 text-red-400" /></button>}
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-3 pb-28">
         <div className="grid grid-cols-2 gap-2">
@@ -316,6 +344,14 @@ function ItemForm({ item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }
         <div><label className="text-xs font-semibold text-gray-500">Tipo da porta</label>
           <div className="flex flex-wrap gap-1.5">{TIPOS_REFERENCIA.map(t => <button key={t} onClick={() => set("tipo_referencia", t)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", i.tipo_referencia === t ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div>
         </div>
+        {vistoria ? (
+          <>
+            <div><label className="text-xs font-semibold text-gray-500">Situação da porta</label>
+              <div className="flex gap-1.5">{SITUACOES_VISTORIA.map(t => <button key={t} onClick={() => set("teste_funcionamento", t)} className={cn("flex-1 rounded-xl py-3 text-sm font-bold", i.teste_funcionamento === t ? (t === "Conforme" ? "bg-[#1a6b2f] text-white" : t === "Com ressalva" ? "bg-amber-500 text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div></div>
+            <div className="flex gap-2">{foto("antes", "Foto da porta")}{foto("depois", "Foto do defeito")}</div>
+          </>
+        ) : (
+          <>
         <div><label className="text-xs font-semibold text-gray-500">Foi possível executar?</label>
           <div className="flex gap-2">{([[true, "Sim"], [false, "Não"]] as const).map(([v, r]) => <button key={r} onClick={() => set("execucao_possivel", v)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-bold", i.execucao_possivel === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r}</button>)}</div>
         </div>
@@ -337,6 +373,8 @@ function ItemForm({ item, existe, somenteLeitura, onFechar, onSalvo, onExcluir }
           </>
         )}
 
+          </>
+        )}
         {materiais("condenados", "Materiais condenados", "text-red-600")}
         <div><label className="text-xs font-semibold text-gray-500">Problema encontrado</label>
           <select value={DEFEITOS.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = DEFEITOS.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>

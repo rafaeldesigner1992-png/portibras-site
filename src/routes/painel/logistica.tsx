@@ -6471,7 +6471,7 @@ function LogisticaPage() {
                     <label className="label-field">Título *</label>
                     <input className="input-field" value={formAtend.titulo} onChange={e => setFormAtend(f => ({ ...f, titulo: e.target.value }))} placeholder="Ex: Portão automático — Empresa ABC" />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-3 md:gap-4">
                     <div>
                       <label className="label-field">Classificação</label>
                       <select className="input-field" value={formAtend.classificacao} onChange={e => setFormAtend(f => ({ ...f, classificacao: e.target.value as Atendimento["classificacao"] }))}>
@@ -6485,8 +6485,8 @@ function LogisticaPage() {
                       </select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 [&_input]:min-w-0 [&_input]:w-full">
+                    <div className="col-span-2 md:col-span-1">
                       <label className="label-field">Data</label>
                       <input type="date" className="input-field" value={formAtend.data_agendada} onChange={e => setFormAtend(f => ({ ...f, data_agendada: e.target.value }))} />
                     </div>
@@ -6501,11 +6501,11 @@ function LogisticaPage() {
                   </div>
                   <div>
                     <label className="label-field">Responsáveis</label>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 max-md:gap-2.5">
                       {RESPONSAVEIS_OPCOES.map(r => (
                         <button key={r} type="button"
                           onClick={() => setFormAtend(f => ({ ...f, responsaveis: f.responsaveis.includes(r) ? f.responsaveis.filter(x => x !== r) : [...f.responsaveis, r] }))}
-                          className={cn("rounded-full px-3 py-1 text-xs font-medium border transition-colors",
+                          className={cn("rounded-full px-3 py-1 text-xs font-medium border transition-colors max-md:px-4 max-md:py-2.5 max-md:text-sm",
                             formAtend.responsaveis.includes(r) ? "bg-[#1a6b2f] text-white border-[#1a6b2f]" : "border-gray-200 text-gray-600 hover:border-gray-300")}>
                           {r}
                         </button>
@@ -6548,7 +6548,7 @@ function LogisticaPage() {
                       <input className="input-field" value={formAtend.atividade} onChange={e => setFormAtend(f => ({ ...f, atividade: e.target.value }))} placeholder="O que será feito?" />
                     )}
                   </div>
-                  <div className="flex gap-4">
+                  <div className="flex flex-col gap-1 md:flex-row md:gap-4 [&_input[type=checkbox]]:h-5 [&_input[type=checkbox]]:w-5 [&_label]:max-md:min-h-11">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" checked={formAtend.agendado_com_cliente} onChange={e => setFormAtend(f => ({ ...f, agendado_com_cliente: e.target.checked }))} className="rounded" />
                       <span className="text-sm text-gray-700">Agendado com cliente</span>
@@ -6561,7 +6561,7 @@ function LogisticaPage() {
                   {formAtend.agendado_com_cliente && (
                     <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-3 space-y-2">
                       <p className="text-xs font-medium text-blue-700">📧 Confirmação por email ao cliente</p>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                         <div>
                           <label className="text-[10px] font-semibold text-blue-600 uppercase tracking-wide">Nome</label>
                           <input
@@ -6569,7 +6569,7 @@ function LogisticaPage() {
                             placeholder="Nome do cliente"
                             value={formAtend.cliente_nome}
                             onChange={e => setFormAtend(f => ({ ...f, cliente_nome: e.target.value }))}
-                            className="mt-0.5 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+                            className="mt-0.5 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-base md:text-sm focus:border-blue-400 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -6579,7 +6579,7 @@ function LogisticaPage() {
                             placeholder="email@cliente.com"
                             value={formAtend.cliente_email}
                             onChange={e => setFormAtend(f => ({ ...f, cliente_email: e.target.value }))}
-                            className="mt-0.5 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+                            className="mt-0.5 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-base md:text-sm focus:border-blue-400 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -6590,7 +6590,7 @@ function LogisticaPage() {
                           placeholder="outro@email.com, mais@email.com"
                           value={formAtend.cliente_email_cc}
                           onChange={e => setFormAtend(f => ({ ...f, cliente_email_cc: e.target.value }))}
-                          className="mt-0.5 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+                          className="mt-0.5 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-base md:text-sm focus:border-blue-400 focus:outline-none"
                         />
                       </div>
                       <p className="text-[10px] text-blue-500">
@@ -6600,9 +6600,9 @@ function LogisticaPage() {
                   )}
                 </div>
                 {/* ── Gerar no AppSheet ── */}
-                <div className="border-t border-gray-100 px-6 pt-4 pb-2">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Gerar no AppSheet</p>
-                  <div className="flex gap-2 flex-wrap">
+                <details className="border-t border-gray-100 px-6 pt-3 pb-2 md:open:block" open={!ehCelular}>
+                  <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wide text-gray-400 md:mb-2">Gerar no AppSheet (opcional)</summary>
+                  <div className="mt-2 flex gap-2 flex-wrap max-md:[&>button]:w-full max-md:[&>button]:justify-center max-md:[&>button]:py-3">
                     <button
                       type="button"
                       onClick={() => gerarAppSheet("servico")}
@@ -6627,8 +6627,8 @@ function LogisticaPage() {
                       {appSheetStatus.ok ? "✓" : "✗"} {appSheetStatus.msg}
                     </p>
                   )}
-                </div>
-                <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-4">
+                </details>
+                <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-4 max-md:sticky max-md:bottom-0 max-md:bg-[var(--pd-solid,#fff)] max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:[&>button]:h-12 max-md:[&>button:last-child]:flex-1">
                   <button onClick={() => { setModalAtend(false); setAppSheetStatus(null); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
                   <button onClick={salvarAtend} disabled={salvandoAtend || !formAtend.titulo.trim()}
                     className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-5 py-2 text-sm font-semibold text-white hover:bg-[#155824] disabled:opacity-50">
