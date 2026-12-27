@@ -5,6 +5,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { BANDEIRA_BR } from "@/lib/campoBandeiras";
+import { LOGO_CREA, LOGO_CREA_PROP } from "@/lib/campoCrea";
 import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
@@ -645,23 +646,27 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P5);
       (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 38 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo.", LARG - 98) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
       y += h + 6; }
-    // normas de referência (texto; sem uso de marca de terceiros)
-    { const gap = 4, w2 = (LARG - gap) / 2, h = 24;
-      const normas: [string, string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência", "Norma de referência das portas corta-fogo vistoriadas"], ["ABNT NBR 11785", "Barra antipânico — Requisitos", "Norma de referência das barras antipânico"]];
-      normas.forEach(([t, st, d], i) => { const x = M + i * (w2 + gap);
-        doc.setFillColor(...FUN); doc.roundedRect(x, y, w2, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
-        doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 8);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(doc.splitTextToSize(st, w2 - 12)[0] ?? st, x + 7, y + 13.5);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(d, w2 - 12)[0] ?? d, x + 7, y + 18.5); });
+    // normas de referência (texto) + registro profissional (CREA-RJ)
+    { const gap = 4, wn = (LARG - 2 * gap) * 0.355, wc = LARG - 2 * gap - 2 * wn, h = 27;
+      const normas: [string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência"], ["ABNT NBR 11785", "Barra antipânico — Requisitos"]];
+      normas.forEach(([t, st], i) => { const x = M + i * (wn + gap);
+        doc.setFillColor(...FUN); doc.roundedRect(x, y, wn, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 9);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); (doc.splitTextToSize(st, wn - 12) as string[]).slice(0, 2).forEach((l, k) => doc.text(l, x + 7, y + 15 + k * 3.8));
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("Norma de referência", x + 7, y + 22.5); });
+      const xc = M + 2 * (wn + gap); doc.setFillColor(...FUN); doc.roundedRect(xc, y, wc, h, 3.5, 3.5, "F");
+      const hl = h - 5, wl = hl * LOGO_CREA_PROP; try { doc.addImage(LOGO_CREA, "JPEG", xc + 5, y + 2.5, wl, hl, undefined, "FAST"); } catch { /* sem logo */ }
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text("Registro profissional", xc + 5 + wl + 4, y + 13);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text("Engenharia e", xc + 5 + wl + 4, y + 18); doc.text("Agronomia do RJ", xc + 5 + wl + 4, y + 22);
       y += h + 6; }
     // selos de certificação do fabricante (Mocelin)
-    { const h = 40; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
+    { const h = 36; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
       doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P2); doc.text("CERTIFICAÇÕES DO FABRICANTE MOCELIN", M + 5, y + 6);
-      const sw = 52, sh = sw * 0.58, gx = (LARG - 2 * sw - 8) / 2;
+      const sw = 46, sh = sw * 0.58, gx = (LARG - 2 * sw - 8) / 2;
       try { doc.addImage(SELO_ISO, "JPEG", M + gx, y + 8.5, sw, sh, undefined, "FAST"); doc.addImage(SELO_ROTARY, "JPEG", M + gx + sw + 8, y + 8.5, sw, sh, undefined, "FAST"); } catch { /* sem selos */ }
       y += h + 6; }
     // emblemas de proteção de dados e documento
-    { const gap = 4, w4 = (LARG - 3 * gap) / 4, h = 40;
+    { const gap = 4, w4 = (LARG - 3 * gap) / 4, h = 38;
       const selos: [keyof typeof ico, string, string][] = [["escudo", "Proteção de dados", "Tratamento conforme a LGPD (Lei 13.709/2018)"], ["documento", "Documento rastreável", `Relatório nº ${registro.toUpperCase()}, único e intransferível`], ["escudoCheck", "Integridade verificável", "Cópia arquivada com código de integridade (SHA-256)"], ["balanca", "Registro formal", "Documento técnico com data e responsável"]];
       selos.forEach(([ic, t, d], i) => { const x = M + i * (w4 + gap), cx = x + w4 / 2;
         doc.setFillColor(...FUN); doc.roundedRect(x, y, w4, h, 3.5, 3.5, "F");
