@@ -4288,8 +4288,8 @@ function CrmPage() {
         <div className={cn("fixed inset-0 z-50 flex flex-col transition-colors duration-700", cardAberto.etapa === "fechado" ? "bg-[#ecfdf3]" : "bg-white")}>
           {festa && <Comemoracao nome={usuarioFesta?.nome ?? ""} valor={festa.valor} onFim={() => setFesta(null)} />}
           {/* Header */}
-          <div className={cn("flex flex-shrink-0 flex-col gap-2 border-b px-3 py-3 transition-colors duration-700 md:flex-row md:items-center md:justify-between md:gap-0 md:px-6 md:py-4", cardAberto.etapa === "fechado" ? "border-emerald-200 bg-[#dcfce9]" : "border-gray-200 bg-white")}>
-            <div className="flex min-w-0 items-start gap-2 md:items-center md:gap-4">
+          <div className={cn("flex flex-shrink-0 items-start gap-2 border-b px-3 py-3 transition-colors duration-700 md:items-center md:justify-between md:gap-0 md:px-6 md:py-4", cardAberto.etapa === "fechado" ? "border-emerald-200 bg-[#dcfce9]" : "border-gray-200 bg-white")}>
+            <div className="flex min-w-0 flex-1 items-start gap-2 md:flex-none md:items-center md:gap-4">
               <button onClick={() => setCardAberto(null)} className="flex-shrink-0 rounded-lg p-2.5 text-gray-400 hover:bg-gray-100 md:p-2" title="Fechar">
                 <X className="h-5 w-5" />
               </button>
@@ -4314,13 +4314,13 @@ function CrmPage() {
               </div>
               <button
                 onClick={() => enviarParaVistoria(cardAberto)}
-                className="flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 transition-colors hover:bg-orange-100 max-md:h-11 max-md:flex-1 max-md:justify-center"
-                title="Enviar cliente para fila de vistoria técnica"
+                className="flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 transition-colors hover:bg-orange-100 max-md:h-11 max-md:w-11 max-md:justify-center max-md:rounded-full max-md:p-0"
+                title="Enviar cliente para fila de vistoria técnica" aria-label="Enviar para vistoria"
               >
-                <ClipboardCheck className="h-4 w-4" /> <span className="md:hidden">Vistoria</span><span className="hidden md:inline">Enviar para Vistoria</span>
+                <ClipboardCheck className="h-4 w-4" /> <span className="max-md:hidden">Enviar para Vistoria</span>
               </button>
-              <button onClick={() => abrirModal(cardAberto)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 max-md:h-11 max-md:flex-1 max-md:justify-center">
-                <Pencil className="h-4 w-4" /> Editar
+              <button onClick={() => abrirModal(cardAberto)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 max-md:h-11 max-md:w-11 max-md:justify-center max-md:rounded-full max-md:p-0" aria-label="Editar lead" title="Editar">
+                <Pencil className="h-4 w-4" /> <span className="max-md:hidden">Editar</span>
               </button>
             </div>
           </div>
