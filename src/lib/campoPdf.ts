@@ -565,14 +565,6 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       y += 6;
     }
     y += 5;
-    // Resumo de condenações (por material) ao final
-    if (resumoCond.length) {
-      garantir(20);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...P1); doc.text("Resumo de condenações", M, y); y += 6;
-      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-      for (const rc of resumoCond) { const ls = doc.splitTextToSize(`${rc.total} – ${rc.l} – ${rc.portas.join(" ")}`, LARG) as string[]; garantir(ls.length * 4.4 + 1); ls.forEach(l => { doc.text(l, M, y); y += 4.4; }); }
-      y += 4;
-    }
   }
 
   if (obs) {
