@@ -73,3 +73,36 @@ export function PastaDriveCliente({ clienteId, aoMudar }: { clienteId: string; a
     </div>
   );
 }
+
+// Selo laranja: "Vinculado ao Drive" / "Não vinculado ao Drive"
+export function SeloDrive({ vinculado, pasta, className = "" }: { vinculado: boolean; pasta?: string | null; className?: string }) {
+  const base = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:text-xs";
+  const cor = vinculado ? "border-orange-300 bg-orange-100 text-orange-800" : "border-dashed border-orange-300 bg-orange-50 text-orange-600";
+  const txt = vinculado ? "Vinculado ao Drive" : "Não vinculado ao Drive";
+  if (vinculado && pasta) {
+    return <a href={`https://drive.google.com/drive/folders/${pasta}`} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className={`${base} ${cor} hover:bg-orange-200 ${className}`} title="Abrir a pasta do cliente no Drive">{txt}</a>;
+  }
+  return <span className={`${base} ${cor} ${className}`}>{txt}</span>;
+}
+
+// Para o card do CRM: acha o cliente (por id ou CNPJ) e mostra se a pasta do Drive está vinculada
+export function SeloDriveDoLead({ clienteId, cnpj }: { clienteId?: string | null; cnpj?: string | null }) {
+  const [r, setR] = useState<{ achou: boolean; pasta: string | null } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const dig = (cnpj ?? "").replace(/\D/g, "");
+      let q = supabase.from("clientes").select("drive_pasta_id").limit(1);
+      if (clienteId) q = q.eq("id", clienteId);
+      else if (dig.length === 14) q = q.or(`cnpj.eq.${dig},cnpj.eq.${dig.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}`);
+      else { if (vivo) setR({ achou: false, pasta: null }); return; }
+      const { data } = await q;
+      const c = (data as { drive_pasta_id?: string | null }[] | null)?.[0];
+      if (vivo) setR({ achou: !!c, pasta: c?.drive_pasta_id ?? null });
+    })();
+    return () => { vivo = false; };
+  }, [clienteId, cnpj]);
+  if (!r) return null;
+  if (!r.achou) return <span className="inline-flex items-center rounded-full border border-dashed border-orange-300 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-600" title="Cadastre o cliente (com CNPJ) no Banco de Clientes para vincular a pasta">Não vinculado ao Drive · cliente não cadastrado</span>;
+  return <SeloDrive vinculado={!!r.pasta} pasta={r.pasta} />;
+}

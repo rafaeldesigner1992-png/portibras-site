@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useAuth } from "@/hooks/useAuth";
+import { SeloDriveDoLead } from "@/components/painel/PastaDriveCliente";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useMetaMensal } from "@/lib/metaMensal";
 import { CampoBusca, BarraEtapas, MostradorEficiencia, OrcamentosAbertosCA, TempoDoCard, Comemoracao, ModalVendasMes, useFaturadoDoMes, type VendaFechada, calcularEficiencia, tempoDesde, type PartesEficiencia } from "@/components/painel/CrmTopo";
@@ -4324,6 +4325,7 @@ function CrmPage() {
                 <div className="flex items-center gap-2 flex-wrap">
                   {cardAberto.empresa && <span className="text-sm text-gray-500">{cardAberto.empresa}</span>}
                   {cardAberto.cnpj && <span className="text-xs text-gray-400 font-mono">{formatCNPJ(cardAberto.cnpj)}</span>}
+                  <SeloDriveDoLead clienteId={cardAberto.cliente_id} cnpj={cardAberto.cnpj} />
                 </div>
                 <TempoDoCard criadoEm={cardAberto.criado_em} fechadoEm={cardAberto.data_fechamento} etapa={cardAberto.etapa} />
               </div>

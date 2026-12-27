@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
 import { ServicosDoCliente } from "@/components/painel/ServicosDoCliente";
-import { PastaDriveCliente } from "@/components/painel/PastaDriveCliente";
+import { PastaDriveCliente, SeloDrive } from "@/components/painel/PastaDriveCliente";
 import { garantirPastaDrive } from "@/lib/campoRelatorio";
 import { detectarDuplicados, ModalDuplicados, type InfoDuplicado, type ClienteDup } from "@/components/painel/DuplicadosClientes";
 
@@ -45,6 +45,7 @@ interface Cliente {
   observacoes: string | null;
   criado_em: string;
   atualizado_em: string;
+  drive_pasta_id?: string | null;
 }
 
 interface PropostaResumida {
@@ -349,7 +350,10 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver 
           {[cliente.bairro, cliente.cidade].filter(Boolean).join(" · ")}
           {cliente.tipo_edificio && ` · ${cliente.tipo_edificio}`}
         </p>
-        <span className={cn("mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium sm:hidden", st.cor)}>{st.label}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-1 sm:hidden">
+          <span className={cn("inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium", st.cor)}>{st.label}</span>
+          <SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} />
+        </span>
         {duplicado && (
           <p className="mt-1 text-[11px] font-semibold text-amber-700">
             ⚠ Duplicado ({duplicado.motivos.map(m => m === "nome" ? "nome" : "CNPJ").join(" e ")}) · {duplicado.membros.length} cadastros
@@ -367,6 +371,7 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver 
           <span className="hidden text-xs text-gray-400 sm:block"><Users className="inline h-3 w-3 mr-1" />{cliente.sindico}</span>
         )}
         <span className={cn("hidden rounded-full border px-2.5 py-0.5 text-xs font-medium sm:inline", st.cor)}>{st.label}</span>
+        <span className="hidden sm:inline"><SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} /></span>
         <button onClick={e => { e.stopPropagation(); onEdit(); }} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors">
           <Pencil className="h-3.5 w-3.5" />
         </button>
@@ -493,6 +498,7 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", st.cor)}>{st.label}</span>
+            <SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} />
             {cliente.tipo_edificio && <span className="text-xs text-gray-400">{cliente.tipo_edificio}</span>}
           </div>
           <h2 className="text-base font-bold text-gray-900 leading-tight">{cliente.nome}</h2>
