@@ -646,18 +646,14 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...P5);
       (doc.splitTextToSize("A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 38 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo.", LARG - 98) as string[]).forEach((l, i) => doc.text(l, M + 58, y + 23.5 + i * 4.2));
       y += h + 6; }
-    // normas de referência (texto) + registro profissional (CREA-RJ)
-    { const gap = 4, wn = (LARG - 2 * gap) * 0.355, wc = LARG - 2 * gap - 2 * wn, h = 27;
-      const normas: [string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência"], ["ABNT NBR 11785", "Barra antipânico — Requisitos"]];
-      normas.forEach(([t, st], i) => { const x = M + i * (wn + gap);
-        doc.setFillColor(...FUN); doc.roundedRect(x, y, wn, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 9);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); (doc.splitTextToSize(st, wn - 12) as string[]).slice(0, 2).forEach((l, k) => doc.text(l, x + 7, y + 15 + k * 3.8));
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("Norma de referência", x + 7, y + 22.5); });
-      const xc = M + 2 * (wn + gap); doc.setFillColor(...FUN); doc.roundedRect(xc, y, wc, h, 3.5, 3.5, "F");
-      const hl = h - 5, wl = hl * LOGO_CREA_PROP; try { doc.addImage(LOGO_CREA, "JPEG", xc + 5, y + 2.5, wl, hl, undefined, "FAST"); } catch { /* sem logo */ }
-      doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text("Registro profissional", xc + 5 + wl + 4, y + 13);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text("Engenharia e", xc + 5 + wl + 4, y + 18); doc.text("Agronomia do RJ", xc + 5 + wl + 4, y + 22);
+    // normas de referência (texto; sem uso de marca de terceiros)
+    { const gap = 4, w2 = (LARG - gap) / 2, h = 24;
+      const normas: [string, string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência", "Norma de referência das portas corta-fogo vistoriadas"], ["ABNT NBR 11785", "Barra antipânico — Requisitos", "Norma de referência das barras antipânico"]];
+      normas.forEach(([t, st, d], i) => { const x = M + i * (w2 + gap);
+        doc.setFillColor(...FUN); doc.roundedRect(x, y, w2, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 8);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(doc.splitTextToSize(st, w2 - 12)[0] ?? st, x + 7, y + 13.5);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text(doc.splitTextToSize(d, w2 - 12)[0] ?? d, x + 7, y + 18.5); });
       y += h + 6; }
     // selos de certificação do fabricante (Mocelin)
     { const h = 36; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
@@ -675,12 +671,19 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text(t, cx, y + 24, { align: "center" });
         doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(...CINZA); (doc.splitTextToSize(d, w4 - 7) as string[]).slice(0, 3).forEach((l, k) => doc.text(l, cx, y + 28.2 + k * 3.2, { align: "center" })); });
       y += h + 6; }
-    // abrangência nacional
-    { const h = 18; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
-      const wf = 18, hf = wf * 0.7; try { doc.addImage(BANDEIRA_BR, "JPEG", M + 8, y + (h - hf) / 2, wf, hf, undefined, "FAST"); } catch { /* sem bandeira */ }
+    // abrangência nacional (bandeira à esquerda) e registro profissional (CREA-RJ à direita)
+    { const h = 24; doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
+      const wf = 20, hf = wf * 0.7; try { doc.addImage(BANDEIRA_BR, "JPEG", M + 8, y + (h - hf) / 2, wf, hf, undefined, "FAST"); } catch { /* sem bandeira */ }
       doc.setDrawColor(210, 214, 212); doc.setLineWidth(0.2); doc.rect(M + 8, y + (h - hf) / 2, wf, hf, "S");
-      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...P1); doc.text("Atendimento em todo o território nacional", M + 34, y + 8);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...CINZA); doc.text("Instalação e manutenção de portas corta-fogo em qualquer estado do Brasil.", M + 34, y + 13);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...P1); doc.text("Atendimento em todo o território", M + 34, y + 10.5);
+      doc.text("nacional", M + 34, y + 15.5);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA); doc.text("Portas corta-fogo em qualquer estado do Brasil", M + 34, y + 20.5);
+      // divisória e CREA-RJ
+      const hl = h - 8, wl = hl * LOGO_CREA_PROP, xl = M + LARG - 6 - wl;
+      doc.setDrawColor(210, 214, 212); doc.setLineWidth(0.3); doc.line(M + 106, y + 4, M + 106, y + h - 4);
+      doc.setFillColor(255, 255, 255); doc.roundedRect(xl - 1.5, y + 2.5, wl + 3, hl + 3, 2, 2, "F"); try { doc.addImage(LOGO_CREA, "JPEG", xl, y + 4, wl, hl, undefined, "FAST"); } catch { /* sem logo */ }
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text("Registro profissional", M + 111, y + 10.5);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("Engenharia e Agronomia", M + 111, y + 15); doc.text("do Rio de Janeiro", M + 111, y + 19);
       y += h + 6; }
 
     // Termo de sigilo e confidencialidade
