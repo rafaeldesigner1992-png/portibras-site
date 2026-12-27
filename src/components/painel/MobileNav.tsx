@@ -22,6 +22,8 @@ import {
   Trophy, Award, ShieldCheck, SlidersHorizontal, MessagesSquare,
   CalendarDays,
 } from "lucide-react";
+import { Palette } from "lucide-react";
+import { SeletorEsquema } from "@/components/painel/SeletorEsquema";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useFuncionalidades } from "@/lib/funcionalidades";
@@ -69,6 +71,7 @@ export function MobileNav() {
   const routerState = useRouterState();
   const pathname = routerState.location.pathname;
   const [menuAberto, setMenuAberto] = useState(false);
+  const [aparencia, setAparencia] = useState(false);
 
   // Fecha o menu ao navegar
   useEffect(() => { setMenuAberto(false); }, [pathname]);
@@ -198,7 +201,19 @@ export function MobileNav() {
               ))}
             </div>
 
+            {aparencia && (
+              <div className="mx-4 mb-2.5 max-h-[45dvh] overflow-y-auto rounded-2xl bg-white p-3 text-gray-800">
+                <SeletorEsquema colunas={4} />
+              </div>
+            )}
             <div className="flex flex-wrap gap-2.5 px-4 pt-1">
+              <button
+                type="button"
+                onClick={() => setAparencia(v => !v)}
+                className={cn("flex flex-1 items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium active:scale-[0.98]", aparencia ? "bg-white/20 text-white" : "bg-white/[0.06] text-white/80")}
+              >
+                <Palette className="h-4 w-4" /> Aparência
+              </button>
               {usuario?.perfil === "admin" && (
                 <Link
                   to="/painel/admin"
