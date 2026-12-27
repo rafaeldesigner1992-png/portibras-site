@@ -25,13 +25,14 @@ export const MATERIAIS = [
 ] as const;
 
 // Resumo de condenações: total de cada material e em quais portas (nº da porta na lista)
-export function resumoCondenacoes(itens: Pick<Item, "condenados">[]): { k: string; l: string; total: number; portas: number[] }[] {
-  const m = new Map<string, { total: number; portas: number[] }>();
+export function resumoCondenacoes(itens: Pick<Item, "condenados" | "bloco_ala" | "andar_coluna" | "tipo_referencia">[]): { k: string; l: string; total: number; portas: string[] }[] {
+  const m = new Map<string, { total: number; portas: string[] }>();
   itens.forEach((it, n) => {
     for (const [k, q] of Object.entries(it.condenados ?? {})) {
       if (!(q > 0)) continue;
       const x = m.get(k) ?? { total: 0, portas: [] };
-      x.total += q; x.portas.push(n + 1); m.set(k, x);
+      const loc = [it.bloco_ala, it.andar_coluna, it.tipo_referencia].map(v => (v ?? "").trim()).filter(Boolean).join(", ");
+      x.total += q; x.portas.push(`[${loc || `Porta ${n + 1}`}]`); m.set(k, x);
     }
   });
   const ordem = MATERIAIS.map(x => x.k as string);

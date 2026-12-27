@@ -174,7 +174,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[]): 
     doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...VERDE); doc.text("Resumo de condenações", M, 28);
     autoTable(doc, {
       startY: 32, head: [["Material", "Qtd.", "Portas"]], headStyles: { fillColor: VERDE }, styles: { fontSize: 9.5, cellPadding: 1.8 },
-      body: rcPdf.map(r => [r.l, String(r.total), r.portas.join(", ")]), columnStyles: { 1: { cellWidth: 20, halign: "center" } },
+      body: rcPdf.map(r => [r.l, String(r.total), r.portas.join(" ")]), columnStyles: { 1: { cellWidth: 20, halign: "center" } },
     });
   }
 

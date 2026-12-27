@@ -331,13 +331,8 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           <div className="mt-4 rounded-xl border border-gray-200 bg-white p-3">
             <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Resumo de condenações</p>
             {rc.length === 0 ? <p className="mt-2 text-sm text-gray-400">Nenhum material condenado até agora.</p> : (
-              <ul className="mt-1 divide-y divide-gray-100">
-                {rc.map(r => (
-                  <li key={r.k} className="flex items-center gap-3 py-2">
-                    <span className="flex h-9 min-w-9 items-center justify-center rounded-full bg-red-50 px-2 text-sm font-bold text-red-600">{r.total}</span>
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-800">{r.l}</p><p className="text-[11px] text-gray-400">{r.portas.length === 1 ? "Porta" : "Portas"} {r.portas.join(", ")}</p></div>
-                  </li>
-                ))}
+              <ul className="mt-1 space-y-1 text-sm text-gray-800">
+                {rc.map(r => <li key={r.k}><b>{r.total}</b> – {r.l} – <span className="text-gray-500">{r.portas.join(" ")}</span></li>)}
               </ul>
             )}
           </div>
