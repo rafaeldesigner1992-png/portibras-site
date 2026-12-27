@@ -44,9 +44,13 @@ export function EditorDefeitos() {
     setSalvando(true); setMsg(null);
     try {
       if (removidos.length) { const { error } = await supabase.from("campo_defeitos").delete().in("id", removidos); if (error) throw error; }
-      const { data, error } = await supabase.from("campo_defeitos")
-        .upsert(validas.map((l, i) => ({ ...(l.id ? { id: l.id } : {}), problema: l.problema.trim(), solucao: l.solucao.trim(), ativo: l.ativo, tipo: l.tipo, ordem: i })))
-        .select("id, problema, solucao, ativo, tipo, ordem");
+      // linhas novas (sem id) e existentes vão em chamadas separadas: misturar as duas num upsert manda id nulo
+      const campos = (l: Linha, i: number) => ({ problema: l.problema.trim(), solucao: l.solucao.trim(), ativo: l.ativo, tipo: l.tipo, ordem: i });
+      const existentes = validas.map((l, i) => ({ l, i })).filter(x => x.l.id).map(x => ({ id: x.l.id as string, ...campos(x.l, x.i) }));
+      const novas = validas.map((l, i) => ({ l, i })).filter(x => !x.l.id).map(x => campos(x.l, x.i));
+      if (existentes.length) { const { error } = await supabase.from("campo_defeitos").upsert(existentes); if (error) throw error; }
+      if (novas.length) { const { error } = await supabase.from("campo_defeitos").insert(novas); if (error) throw error; }
+      const { data, error } = await supabase.from("campo_defeitos").select("id, problema, solucao, ativo, tipo, ordem").order("ordem");
       if (error) throw error;
       setTodas((data ?? []).sort((a, b) => a.ordem - b.ordem).map(d => ({ ...d, tipo: d.tipo as Tipo, chave: d.id as string })));
       setRemovidos([]);
