@@ -1116,6 +1116,19 @@ function ClientesPage() {
     }
   };
 
+  const exportarCsv = () => {
+    const cols: [string, (c: Cliente) => string | null | undefined][] = [
+      ["id", c => c.id], ["nome", c => c.nome], ["cnpj", c => c.cnpj], ["endereco", c => c.endereco], ["bairro", c => c.bairro],
+      ["cidade", c => c.cidade], ["uf", c => c.uf], ["cep", c => c.cep], ["status", c => c.status], ["drive_pasta_id", c => c.drive_pasta_id],
+    ];
+    const celula = (v: string | null | undefined) => `"${(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [cols.map(([n]) => n).join(";"), ...clientes.map(c => cols.map(([, f]) => celula(f(c))).join(";"))].join("\n");
+    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `clientes-portibras-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const duplicados = useMemo(() => detectarDuplicados(clientes as unknown as ClienteDup[]), [clientes]);
   const gruposDup = useMemo(() => new Set([...duplicados.values()].map(i => i.grupo)).size, [duplicados]);
 
@@ -1154,6 +1167,14 @@ function ClientesPage() {
             >
               <Upload className="h-4 w-4 text-gray-500" />
               <span><span className="hidden sm:inline">Importar </span>CSV</span>
+            </button>
+            <button
+              onClick={exportarCsv}
+              className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors sm:px-4"
+              title="Baixar a lista de clientes (nome, CNPJ, endereço, status, pasta do Drive)"
+            >
+              <Download className="h-4 w-4 text-gray-500" />
+              <span><span className="hidden sm:inline">Exportar </span>CSV</span>
             </button>
             <button
               onClick={abrirNovo}
