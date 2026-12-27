@@ -198,7 +198,7 @@ export async function removerItemLocal(id: string) {
 export const temFoto = async (itemId: string, tipo: TipoFoto) => !!(await lerFotoLocal(itemId, tipo));
 
 export async function guardarFoto(itemId: string, tipo: TipoFoto, blob: Blob) {
-  await tx("fotos", "readwrite", s => s.put({ key: `${itemId}:${tipo}`, blob, enviada: false }));
+  await tx("fotos", "readwrite", s => s.put({ key: `${itemId}:${tipo}`, blob, enviada: false, ts: `${Date.now()}-${Math.random()}` }));
 }
 export async function lerFotoLocal(itemId: string, tipo: TipoFoto): Promise<Blob | null> {
   const r = await tx<{ blob: Blob } | undefined>("fotos", "readonly", s => s.get(`${itemId}:${tipo}`));
@@ -312,14 +312,15 @@ export async function sincronizar(): Promise<{ ok: boolean; erro?: string; aviso
         // 1) fotos pendentes deste serviço
         for (const it of itens) {
           for (const tipo of TODOS_TIPOS_FOTO) {
-            const reg = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
+            const reg = await tx<{ key: string; blob: Blob; enviada: boolean; ts?: string } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
             if (!reg || reg.enviada) continue;
             const path = `${s.id}/${it.id}-${tipo}.jpg`;
             const { error } = await supabase.storage.from("servico-fotos").upload(path, reg.blob, { contentType: "image/jpeg", upsert: true });
             if (error) throw new Error(`foto: ${error.message}`);
             // só marca como enviada se não foi trocada durante o envio
-            const atual = await tx<{ key: string; blob: Blob; enviada: boolean } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
-            if (atual && atual.blob === reg.blob) await tx("fotos", "readwrite", st => st.put({ ...atual, enviada: true }));
+            const atual = await tx<{ key: string; blob: Blob; enviada: boolean; ts?: string } | undefined>("fotos", "readonly", st => st.get(`${it.id}:${tipo}`));
+            if (atual && atual.ts === reg.ts)  // (o Blob lido do IndexedDB é sempre um objeto novo: compara pelo carimbo, não pelo objeto)
+               await tx("fotos", "readwrite", st => st.put({ ...atual, enviada: true }));
             const cur = await tx<Item | undefined>("itens", "readonly", st => st.get(it.id));
             const col = COL_FOTO[tipo];
             if (col) {
