@@ -1029,6 +1029,10 @@ function LogisticaPage() {
   // ── Atendimentos ──────────────────────────────────────────────────────────
   const [atendimentos, setAtendimentos] = useState<Atendimento[]>([]);
   const [voltarContratos, setVoltarContratos] = useState(false);
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>("[data-logi-ativa='1']"); const c = el?.parentElement?.parentElement;
+    if (el && c) c.scrollTo({ left: el.offsetLeft - c.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
+  }, [aba]);
   // A aba vem do menu lateral (?aba=...) e a URL acompanha a aba aberta
   const searchAba = Route.useSearch().aba;
   const navegarLog = Route.useNavigate();
@@ -2917,6 +2921,40 @@ function LogisticaPage() {
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
         <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>
+        {ehCelular && (
+          <div className="order-last -mx-3 w-[calc(100%+1.5rem)] overflow-x-auto px-3 pb-1 scrollbar-none">
+            <div className="logi-abas inline-flex gap-1.5 rounded-full p-1">
+              {([
+                { key: "pedidos", label: "Pedidos", icon: FileCheck },
+                { key: "compras", label: "Compras", icon: ShoppingBag },
+                { key: "entregas", label: "Entregas", icon: Truck },
+                { key: "entregaveis", label: "Entregáveis", icon: PackageCheck },
+                { key: "contratos", label: "Contratos", icon: FileText },
+                { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
+                { key: "gantt", label: "Gantt", icon: BarChart2 },
+                { key: "estoque", label: "Estoque", icon: Package },
+                { key: "equipe", label: "Equipe", icon: HardHat },
+                { key: "tecnico", label: "Área Técnica", icon: Wrench },
+              ] as const).map(({ key, label, icon: Icon }) => {
+                const ativo = aba === key;
+                let badge = 0; let badgeCor = "bg-orange-500";
+                if (key === "pedidos") badge = pedidosLog.filter(p => p.etapa === "tratamento").length;
+                if (key === "estoque") badge = abaixoMinimo.length;
+                if (key === "atendimentos") { badge = atendimentos.filter(a => a.status === "Programado" || a.status === "Em andamento").length; badgeCor = "bg-emerald-500"; }
+                if (key === "tecnico") { badge = ticketsAbertos.length; badgeCor = "bg-blue-500"; }
+                return (
+                  <button key={key} data-logi-ativa={ativo ? "1" : undefined} onClick={() => setAba(key)}
+                    className={cn("logi-aba flex flex-shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-150", ativo && "logi-aba-ativa")}>
+                    <Icon className="h-3.5 w-3.5" />
+                    <span className="whitespace-nowrap">{label}</span>
+                    {badge > 0 && <span className={cn("flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white", badgeCor)}>{badge}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
       </div>
 
       {/* ═══════ ABA PEDIDOS (Kanban de Tratamento) ═══════ */}
