@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { DEFEITOS } from "@/lib/campoCatalogo";
 import { cn } from "@/lib/utils";
+import { EditorMedidas } from "@/components/painel/EditorMedidas";
 
 type Tipo = "vistoria" | "servico";
 type Linha = { id?: string; problema: string; solucao: string; ativo: boolean; chave: string; tipo: Tipo };
@@ -61,6 +62,7 @@ export function EditorDefeitos() {
 
   return (
     <div className="space-y-4">
+      <EditorMedidas />
       <div>
         <h1 className="text-xl font-bold text-gray-900">App de campo · Motivos da condenação</h1>
         <p className="mt-1 text-sm text-gray-500">Cada tipo de atendimento tem a sua lista: o técnico só vê os motivos do tipo em que está trabalhando. Lista que o técnico escolhe em “Motivo da condenação / problema encontrado”. Ao escolher um problema, a solução proposta preenche sozinha (o técnico ainda pode ajustar).</p>

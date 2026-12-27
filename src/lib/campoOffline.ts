@@ -384,6 +384,9 @@ export async function baixarAgenda(): Promise<void> {
     [...(recentes.data ?? []), ...(abertos.data ?? [])].forEach(a => mapa.set((a as unknown as AtendimentoCache).id, a as unknown as AtendimentoCache));
     await trocarTudo("agenda", [...mapa.values()]);
   }
+  // faixas de medida da porta configuradas pelo administrador
+  const med = await supabase.from("campo_config").select("valor").eq("chave", "medidas").maybeSingle();
+  if (!med.error && med.data) { try { localStorage.setItem("campo_medidas", JSON.stringify(med.data.valor)); } catch { /* ignora */ } }
   // lista de problemas/soluções configurada pelo administrador
   const def = await supabase.from("campo_defeitos").select("problema, solucao, tipo").eq("ativo", true).order("ordem");
   if (!def.error && def.data?.length) {

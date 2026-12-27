@@ -9,6 +9,7 @@ import {
 } from "@/lib/campoOffline";
 import { baixarPdfServico } from "@/lib/campoPdf";
 import { checklistPadrao } from "@/lib/campoChecklist";
+import { fmtMedida, lerMedidas, valoresFaixa } from "@/lib/campoMedidas";
 import { INFORMATIVO_PORTA, MOTIVOS_INVIABILIDADE, SITUACOES_VISTORIA, TESTES, TIPOS_REFERENCIA } from "@/lib/campoCatalogo";
 
 const agoraHM = () => new Date().toTimeString().slice(0, 5);
@@ -553,7 +554,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
               <div><label className="text-xs font-semibold text-gray-500">{ex.medidas === "lae" ? "Medidas da porta condenada (m)" : "Medidas do contramarco condenado (m)"} · obrigatório</label>
                 <div className={cn("grid gap-1.5", ex.medidas === "lae" ? "grid-cols-3" : "grid-cols-2")}>
                   {([["medida_largura", "Largura"], ["medida_altura", "Altura"], ["medida_espessura", "Espessura"]] as const).filter(([k]) => ex.medidas === "lae" || k !== "medida_espessura").map(([k, r]) => (
-                    <input key={k} inputMode="decimal" placeholder={r} value={i[k] ?? ""} onChange={e => set(k, e.target.value ? Number(e.target.value.replace(",", ".")) || null : null)} className={campoTxt} />
+                    <SelMedida key={k} rotulo={r} campo={k} valor={i[k]} onChange={v => set(k, v)} className={campoTxt} />
                   ))}
                 </div></div>
             )}
@@ -569,7 +570,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         <div><label className="text-xs font-semibold text-gray-500">Medidas da porta (m) e cor</label>
           <div className="grid grid-cols-4 gap-1.5">
             {([["medida_largura", "Larg."], ["medida_altura", "Alt."], ["medida_espessura", "Esp."]] as const).map(([k, r]) => (
-              <input key={k} inputMode="decimal" placeholder={r} value={i[k] ?? ""} onChange={e => set(k, e.target.value ? Number(e.target.value.replace(",", ".")) || null : null)} className={campoTxt} />
+              <SelMedida key={k} rotulo={r} campo={k} valor={i[k]} onChange={v => set(k, v)} className={campoTxt} />
             ))}
             <input placeholder={corPadrao ? `Cor (padrão: ${corPadrao})` : "Cor"} value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
           </div></div>
@@ -582,5 +583,17 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         </div>
       )}
     </div>
+  );
+}
+
+// Medida escolhida numa lista (faixa configurável em Configurações > App de campo); valor antigo fora da faixa continua aparecendo
+function SelMedida({ rotulo, campo, valor, onChange, className }: { rotulo: string; campo: "medida_largura" | "medida_altura" | "medida_espessura"; valor: number | null; onChange: (v: number | null) => void; className: string }) {
+  const f = lerMedidas()[campo.replace("medida_", "") as "largura" | "altura" | "espessura"];
+  const ops = useMemo(() => { const v = valoresFaixa(f); if (valor != null && !v.some(x => Math.abs(x - valor) < 1e-9)) v.unshift(valor); return v; }, [f.min, f.max, f.passo, valor]);
+  return (
+    <select value={valor ?? ""} onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))} className={className}>
+      <option value="">{rotulo}</option>
+      {ops.map(v => <option key={v} value={v}>{fmtMedida(v, f.passo)}</option>)}
+    </select>
   );
 }
