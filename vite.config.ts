@@ -4,8 +4,16 @@ import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
+
+// Número da versão (src/versao.json, +1 a cada atualização publicada), commit e data/hora do build, mostrados no topo do painel.
+const versao = JSON.parse(readFileSync(resolve(__dirname, "src/versao.json"), "utf8")).numero as number;
+const commit = (process.env.VERCEL_GIT_COMMIT_SHA ?? (() => { try { return execSync("git rev-parse HEAD").toString().trim(); } catch { return ""; } })()).slice(0, 7);
+const build = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
 export default defineConfig({
+  define: { __APP_VERSAO__: JSON.stringify(versao), __APP_COMMIT__: JSON.stringify(commit), __APP_BUILD__: JSON.stringify(build) },
   plugins: [
     TanStackRouterVite({ routesDirectory: "./src/routes", generatedRouteTree: "./src/routeTree.gen.ts" }),
     react(),

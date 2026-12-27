@@ -94,6 +94,11 @@ export function TopoPainel() {
         <img src="/logo-portibras.png" alt="PORTIBRAS" className="h-6 w-auto object-contain" />
       </span>
 
+      {/* Número da versão: sobe a cada atualização publicada */}
+      <span className="topo-chip" title={`Versão ${__APP_VERSAO__} · commit ${__APP_COMMIT__ || "—"} · publicada em ${__APP_BUILD__}`}>
+        <b>v{__APP_VERSAO__}</b>
+      </span>
+
       {/* Dias que faltam para acabar o ano */}
       <span className="topo-chip max-md:!hidden" title={`Hoje é ${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}`}>
         <CalendarClock className="h-3.5 w-3.5" />
