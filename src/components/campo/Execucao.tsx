@@ -126,12 +126,14 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   const [editando, setEditando] = useState<Item | null>(null);
   const [gerando, setGerando] = useState(false);
   // Bloco atual: vale para todas as portas novas até a pessoa abrir outro bloco
-  const chaveBloco = `campo_bloco_${servico.id}`;
-  const [bloco, setBloco] = useState(() => { try { return localStorage.getItem(chaveBloco) ?? ""; } catch { return ""; } });
-  const [trocandoBloco, setTrocandoBloco] = useState(false);
-  const [rascunhoBloco, setRascunhoBloco] = useState("");
-  const definirBloco = (v: string) => { const t = v.trim(); setBloco(t); try { if (t) localStorage.setItem(chaveBloco, t); else localStorage.removeItem(chaveBloco); } catch { /* ignora */ } };
+  // Blocos: cada bloco é uma caixa com as suas portas. Blocos vazios ficam guardados neste aparelho.
+  const chaveBlocos = `campo_blocos_${servico.id}`;
+  const [blocosSalvos, setBlocosSalvos] = useState<string[]>(() => { try { const l = JSON.parse(localStorage.getItem(chaveBlocos) ?? "[]"); return Array.isArray(l) ? l : []; } catch { return []; } });
+  const [novoBloco, setNovoBloco] = useState<string | null>(null);   // null = formulário fechado
+  const gravarBlocos = (l: string[]) => { setBlocosSalvos(l); try { localStorage.setItem(chaveBlocos, JSON.stringify(l)); } catch { /* ignora */ } };
   const resumo = useMemo(() => calcularResumo(itens), [itens]);
+  const nomesBlocos = useMemo(() => Array.from(new Set([...blocosSalvos, ...itens.map(i => i.bloco_ala).filter((x): x is string => !!x)])), [blocosSalvos, itens]);
+  const semBloco = itens.filter(i => !i.bloco_ala);
   const corPadrao = (s.checklist ?? []).find(c => c.tipo === "padrao")?.valor?.trim() ?? "";
   const vistoria = s.tipo === "vistoria";
   const sit = (v: string) => itens.filter(i => i.teste_funcionamento === v).length;
@@ -139,9 +141,9 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   const carregar = useCallback(async () => setItens(await listarItensLocais(s.id)), [s.id]);
   useEffect(() => { carregar(); }, [carregar]);
 
-  function novaPorta() {
+  function novaPorta(blocoNome: string | null) {
     setEditando({
-      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: bloco || null, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
+      id: uid(), servico_id: s.id, ordem: Math.max(0, ...itens.map(x => x.ordem)) + 1, bloco_ala: blocoNome, andar_coluna: null, tipo_referencia: "Única", informativo_porta: null, execucao_possivel: true, motivo_inviabilidade: null,
       tipo_servico: vistoria ? null : "manutencao", teste_funcionamento: null, confirmacao_tecnica: false, qtd_manutencao: 1, materiais: {}, condenados: {}, motivo_falha: null, solucao_proposta: null,
       medida_largura: null, medida_altura: null, medida_espessura: null, cor: null, foto_antes: null, foto_depois: null, foto_inviabilidade: null, ts_antes: null, ts_depois: null,
     });
@@ -214,6 +216,17 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
   async function reabrir() { const f: Servico = { ...s, status: "em_andamento", hora_termino: null }; await salvarServicoLocal(f); setS(f); onMudou(); }
   async function salvarObs(v: string) { const f = { ...s, observacoes: v || null }; await salvarServicoLocal(f); setS(f); }
 
+  const linhaPorta = (i: Item) => (
+          <button key={i.id} onClick={() => setEditando(i)} className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">{itens.indexOf(i) + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{[i.andar_coluna && `Andar ${i.andar_coluna}`, i.informativo_porta].filter(Boolean).join(" · ") || "Porta sem local"}</p>
+              <p className="text-xs text-gray-500">{vistoria ? (i.teste_funcionamento ?? "Sem situação") : !i.execucao_possivel ? "Inviável" : i.tipo_servico === "instalacao" ? "Instalação" : "Manutenção"}{Object.values(i.condenados ?? {}).some(v => v > 0) ? " · com condenados" : ""}</p>
+            </div>
+            {i._dirty && <span className="h-2 w-2 rounded-full bg-amber-400" title="só neste aparelho" />}
+          </button>
+        );
+
   async function pdf() { setGerando(true); try { await baixarPdfServico({ ...s, resumo }, itens); } finally { setGerando(false); } }
 
   return (
@@ -276,39 +289,35 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         </details>
       )}
 
-      {s.status === "em_andamento" && (
-        <div className="mb-3 rounded-xl border border-[#1a6b2f]/30 bg-[#1a6b2f]/5 p-3">
-          <p className="text-xs font-semibold text-gray-500">Bloco / Ala atual</p>
-          {bloco && !trocandoBloco ? (
-            <div className="mt-1 flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-lg font-bold text-[#1a6b2f]">{bloco}</span>
-              <button onClick={() => { setRascunhoBloco(""); setTrocandoBloco(true); }} className="h-10 rounded-lg bg-[#1a6b2f] px-4 text-sm font-bold text-white">Novo bloco</button>
-              <button onClick={() => definirBloco("")} className="h-10 rounded-lg bg-white px-3 text-sm font-semibold text-gray-500 ring-1 ring-gray-200">Limpar</button>
+      <div className="space-y-3">
+        {nomesBlocos.length === 0 && semBloco.length === 0 && s.status !== "em_andamento" && <p className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhuma porta registrada.</p>}
+        {nomesBlocos.map(nome => {
+          const doBloco = itens.filter(i => i.bloco_ala === nome);
+          return (
+            <div key={nome} className="rounded-2xl border border-[#1a6b2f]/30 bg-[#1a6b2f]/5 p-3">
+              <div className="mb-2 flex items-baseline gap-2"><h3 className="text-base font-bold text-[#1a6b2f]">Bloco {nome}</h3><span className="text-xs text-gray-500">{doBloco.length} porta{doBloco.length !== 1 ? "s" : ""}</span></div>
+              <div className="space-y-2">{doBloco.map(linhaPorta)}</div>
+              {s.status === "em_andamento" && <button onClick={() => novaPorta(nome)} className="mt-2 flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-[#1a6b2f] text-sm font-bold text-white"><Plus className="h-4 w-4" />Adicionar porta</button>}
             </div>
-          ) : (
-            <form className="mt-1 flex gap-2" onSubmit={e => { e.preventDefault(); if (rascunhoBloco.trim()) { definirBloco(rascunhoBloco); setTrocandoBloco(false); } }}>
-              <input value={rascunhoBloco} onChange={e => setRascunhoBloco(e.target.value)} placeholder="Ex.: Bloco A" autoFocus={trocandoBloco} className="h-11 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base" />
-              <button type="submit" className="h-11 rounded-lg bg-[#1a6b2f] px-4 text-sm font-bold text-white">Definir</button>
-              {trocandoBloco && <button type="button" onClick={() => setTrocandoBloco(false)} className="h-11 rounded-lg bg-white px-3 text-sm font-semibold text-gray-500 ring-1 ring-gray-200">Cancelar</button>}
-            </form>
-          )}
-          <p className="mt-1.5 text-[11px] text-gray-400">As próximas portas entram neste bloco automaticamente, até você abrir outro.</p>
-        </div>
-      )}
-      <div className="mb-2 flex items-center"><h2 className="mr-auto text-sm font-bold text-gray-700">Portas</h2>
-        {s.status === "em_andamento" && <button onClick={novaPorta} className="flex items-center gap-1.5 rounded-lg bg-[#1a6b2f] px-3 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Adicionar porta</button>}
-      </div>
-      <div className="space-y-2">
-        {itens.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhuma porta registrada ainda.</p>}
-        {itens.map((i, n) => (
-          <button key={i.id} onClick={() => setEditando(i)} className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">{n + 1}</span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{[i.bloco_ala && `Bloco ${i.bloco_ala}`, i.andar_coluna && `Andar ${i.andar_coluna}`].filter(Boolean).join(" · ") || "Porta sem local"}</p>
-              <p className="text-xs text-gray-500">{!i.execucao_possivel ? "Inviável" : i.tipo_servico === "instalacao" ? "Instalação" : "Manutenção"}{Object.values(i.condenados ?? {}).some(v => v > 0) ? " · com condenados" : ""}</p>
+          );
+        })}
+        {semBloco.length > 0 && (
+          <div className="rounded-2xl border border-gray-200 bg-white p-3">
+            <h3 className="mb-2 text-base font-bold text-gray-700">Sem bloco</h3>
+            <div className="space-y-2">{semBloco.map(linhaPorta)}</div>
+          </div>
+        )}
+        {s.status === "em_andamento" && (novoBloco !== null || nomesBlocos.length === 0 ? (
+          <form className="rounded-2xl border border-dashed border-[#1a6b2f]/50 p-3" onSubmit={e => { e.preventDefault(); const t = (novoBloco ?? "").trim(); if (!t) return; if (!nomesBlocos.includes(t)) gravarBlocos([...blocosSalvos, t]); setNovoBloco(null); }}>
+            <label className="text-xs font-semibold text-gray-500">{nomesBlocos.length === 0 ? "Qual é o primeiro bloco / ala?" : "Nome do novo bloco / ala"}</label>
+            <div className="mt-1 flex gap-2">
+              <input autoFocus={nomesBlocos.length > 0} value={novoBloco ?? ""} onChange={e => setNovoBloco(e.target.value)} placeholder="Ex.: A, B, Torre 1" className="h-11 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base" />
+              <button type="submit" className="h-11 rounded-lg bg-[#1a6b2f] px-4 text-sm font-bold text-white">Criar</button>
+              {nomesBlocos.length > 0 && <button type="button" onClick={() => setNovoBloco(null)} className="h-11 rounded-lg bg-white px-3 text-sm font-semibold text-gray-500 ring-1 ring-gray-200">Cancelar</button>}
             </div>
-            {i._dirty && <span className="h-2 w-2 rounded-full bg-amber-400" title="só neste aparelho" />}
-          </button>
+          </form>
+        ) : (
+          <button onClick={() => setNovoBloco("")} className="flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[#1a6b2f]/50 text-sm font-bold text-[#1a6b2f]"><Plus className="h-4 w-4" />Novo bloco</button>
         ))}
       </div>
 
@@ -341,7 +350,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           existe={itens.some(i => i.id === editando.id)}
           somenteLeitura={s.status === "finalizado"}
           onFechar={() => setEditando(null)}
-          onSalvo={async it => { if (it.bloco_ala && it.bloco_ala !== bloco) definirBloco(it.bloco_ala); await salvarItemLocal(it); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
+          onSalvo={async it => { await salvarItemLocal(it); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
           onExcluir={async id => { await removerItemLocal(id); await salvarServicoLocal(s); setEditando(null); await carregar(); onMudou(); }}
         />
       )}
@@ -357,8 +366,18 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   const set = <K extends keyof Item>(k: K, v: Item[K]) => setI(x => ({ ...x, [k]: v }));
   const [fotos, setFotos] = useState<Partial<Record<TipoFoto, string>>>({});
   const [extraAbertas, setExtraAbertas] = useState(0);
-  const defeitos = useMemo(() => listaDefeitos(), []);
+  const defeitos = useMemo(() => listaDefeitos(vistoria ? "vistoria" : "servico"), [vistoria]);
   const ex = exigenciasVistoria(i);
+  // Condenação exige foto para fechar a porta
+  const [tentou, setTentou] = useState(false);
+  const temF = (t: TipoFoto) => !!fotos[t] || !!(t === "antes" ? i.foto_antes : t === "depois" ? i.foto_depois : i.fotos_extra?.[t]);
+  const faltasCond: string[] = [];
+  if (i.execucao_possivel && Object.values(i.condenados ?? {}).some(v => v > 0) && !(vistoria && i.teste_funcionamento === "Conforme")) {
+    if (vistoria && !i.teste_funcionamento) faltasCond.push("a situação da porta");
+    if (!temF("antes")) faltasCond.push(vistoria ? "a foto da porta" : "a foto ANTES do condenado");
+    if (vistoria && !temF("depois")) faltasCond.push("a foto do defeito");
+  }
+  if (vistoria && ex.pintura && !temF("cor")) faltasCond.push("a foto da cor da porta");
 
   useEffect(() => {
     let vivos: string[] = [];
@@ -494,7 +513,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         )}
         {!(vistoria && i.teste_funcionamento === "Conforme") && <>
         {materiais("condenados", "Materiais condenados", "text-red-600")}
-        <div><label className="text-xs font-semibold text-gray-500">Problema encontrado</label>
+        <div><label className="text-xs font-semibold text-gray-500">Motivo da condenação / problema encontrado</label>
           <select value={defeitos.find(d => d.problema === i.motivo_falha)?.problema ?? ""} onChange={e => { const d = defeitos.find(x => x.problema === e.target.value); setI(x => ({ ...x, motivo_falha: d?.problema ?? null, solucao_proposta: d?.solucao ?? x.solucao_proposta })); }} className={campoTxt}>
             <option value="">Nenhum / outro</option>{defeitos.map(d => <option key={d.problema} value={d.problema}>{d.problema}</option>)}</select>
           <textarea value={i.solucao_proposta ?? ""} onChange={e => set("solucao_proposta", e.target.value || null)} placeholder="Solução proposta" rows={2} className={cn(campoTxt, "mt-2")} /></div>
@@ -539,7 +558,8 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
       </div>
       {!somenteLeitura && (
         <div className="absolute inset-x-0 bottom-0 border-t border-gray-200 bg-white p-3">
-          <button onClick={() => onSalvo({ ...i, confirmacao_tecnica: true })} className="w-full rounded-xl bg-[#1a6b2f] py-3.5 text-sm font-bold text-white">Salvar porta</button>
+          {tentou && faltasCond.length > 0 && <p className="mb-2 rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700">Porta com condenação: falta {faltasCond.join(", ")}.</p>}
+          <button onClick={() => { if (faltasCond.length) { setTentou(true); return; } onSalvo({ ...i, confirmacao_tecnica: true }); }} className="w-full rounded-xl bg-[#1a6b2f] py-3.5 text-sm font-bold text-white">Salvar porta</button>
         </div>
       )}
     </div>

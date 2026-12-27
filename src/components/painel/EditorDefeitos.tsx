@@ -5,13 +5,15 @@ import { useAuth } from "@/hooks/useAuth";
 import { DEFEITOS } from "@/lib/campoCatalogo";
 import { cn } from "@/lib/utils";
 
-type Linha = { id?: string; problema: string; solucao: string; ativo: boolean; chave: string };
-const nova = (p = "", s = ""): Linha => ({ problema: p, solucao: s, ativo: true, chave: crypto.randomUUID() });
+type Tipo = "vistoria" | "servico";
+type Linha = { id?: string; problema: string; solucao: string; ativo: boolean; chave: string; tipo: Tipo };
+const nova = (tipo: Tipo, p = "", s = ""): Linha => ({ problema: p, solucao: s, ativo: true, chave: crypto.randomUUID(), tipo });
 
 // Configurações do app de campo: lista de "Problema encontrado" e a "Solução proposta" que o técnico recebe automaticamente.
 export function EditorDefeitos() {
   const { usuario } = useAuth();
-  const [linhas, setLinhas] = useState<Linha[]>([]);
+  const [todas, setTodas] = useState<Linha[]>([]);
+  const [tipo, setTipo] = useState<Tipo>("vistoria");
   const [removidos, setRemovidos] = useState<string[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -19,28 +21,34 @@ export function EditorDefeitos() {
 
   useEffect(() => {
     (async () => {
-      const { data, error } = await supabase.from("campo_defeitos").select("id, problema, solucao, ativo").order("ordem");
-      if (error) setMsg({ ok: false, t: `Não consegui carregar (${error.message}). Falta rodar o SQL 20270111_campo_defeitos.sql no Supabase?` });
-      else setLinhas((data ?? []).map(d => ({ ...d, chave: d.id as string })));
+      const { data, error } = await supabase.from("campo_defeitos").select("id, problema, solucao, ativo, tipo").order("ordem");
+      if (error) setMsg({ ok: false, t: `Não consegui carregar (${error.message}). Faltam rodar os SQLs 20270111_campo_defeitos.sql e 20270112_campo_defeitos_tipo.sql no Supabase?` });
+      else setTodas((data ?? []).map(d => ({ ...d, tipo: d.tipo as Tipo, chave: d.id as string })));
       setCarregando(false);
     })();
   }, []);
 
   if (usuario && usuario.perfil !== "admin") return null;
-  const edit = (c: string, p: Partial<Linha>) => setLinhas(l => l.map(x => (x.chave === c ? { ...x, ...p } : x)));
-  const mover = (i: number, d: -1 | 1) => setLinhas(l => { const n = [...l]; const j = i + d; if (j < 0 || j >= n.length) return l; [n[i], n[j]] = [n[j], n[i]]; return n; });
-  const apagar = (x: Linha) => { if (!confirm("Excluir este problema da lista?")) return; if (x.id) setRemovidos(r => [...r, x.id!]); setLinhas(l => l.filter(y => y.chave !== x.chave)); };
+  const linhas = todas.filter(l => l.tipo === tipo);
+  const edit = (c: string, p: Partial<Linha>) => setTodas(l => l.map(x => (x.chave === c ? { ...x, ...p } : x)));
+  const mover = (i: number, d: -1 | 1) => setTodas(l => {
+    const dest = l.filter(x => x.tipo === tipo); const j = i + d;
+    if (j < 0 || j >= dest.length) return l;
+    [dest[i], dest[j]] = [dest[j], dest[i]];
+    let k = 0; return l.map(x => (x.tipo === tipo ? dest[k++] : x));
+  });
+  const apagar = (x: Linha) => { if (!confirm("Excluir este problema da lista?")) return; if (x.id) setRemovidos(r => [...r, x.id!]); setTodas(l => l.filter(y => y.chave !== x.chave)); };
 
   async function salvar() {
-    const validas = linhas.filter(l => l.problema.trim());
+    const validas = todas.filter(l => l.problema.trim());
     setSalvando(true); setMsg(null);
     try {
       if (removidos.length) { const { error } = await supabase.from("campo_defeitos").delete().in("id", removidos); if (error) throw error; }
       const { data, error } = await supabase.from("campo_defeitos")
-        .upsert(validas.map((l, i) => ({ ...(l.id ? { id: l.id } : {}), problema: l.problema.trim(), solucao: l.solucao.trim(), ativo: l.ativo, ordem: i })))
-        .select("id, problema, solucao, ativo");
+        .upsert(validas.map((l, i) => ({ ...(l.id ? { id: l.id } : {}), problema: l.problema.trim(), solucao: l.solucao.trim(), ativo: l.ativo, tipo: l.tipo, ordem: i })))
+        .select("id, problema, solucao, ativo, tipo, ordem");
       if (error) throw error;
-      setLinhas((data ?? []).sort((a, b) => validas.findIndex(v => v.problema.trim() === a.problema) - validas.findIndex(v => v.problema.trim() === b.problema)).map(d => ({ ...d, chave: d.id as string })));
+      setTodas((data ?? []).sort((a, b) => a.ordem - b.ordem).map(d => ({ ...d, tipo: d.tipo as Tipo, chave: d.id as string })));
       setRemovidos([]);
       setMsg({ ok: true, t: "Salvo. Os técnicos recebem a lista nova na próxima vez que o app de campo sincronizar." });
     } catch (e) { setMsg({ ok: false, t: `Não consegui salvar: ${(e as Error).message}` }); }
@@ -50,14 +58,19 @@ export function EditorDefeitos() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold text-gray-900">App de campo · Problemas encontrados</h1>
-        <p className="mt-1 text-sm text-gray-500">Lista que o técnico escolhe em “Problema encontrado”. Ao escolher um problema, a solução proposta preenche sozinha (o técnico ainda pode ajustar).</p>
+        <h1 className="text-xl font-bold text-gray-900">App de campo · Motivos da condenação</h1>
+        <p className="mt-1 text-sm text-gray-500">Cada tipo de atendimento tem a sua lista: o técnico só vê os motivos do tipo em que está trabalhando. Lista que o técnico escolhe em “Motivo da condenação / problema encontrado”. Ao escolher um problema, a solução proposta preenche sozinha (o técnico ainda pode ajustar).</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {([["vistoria", "Vistoria"], ["servico", "Serviço"]] as const).map(([k, r]) => (
+          <button key={k} onClick={() => setTipo(k)} className={cn("h-11 rounded-xl text-sm font-bold", tipo === k ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r} ({todas.filter(l => l.tipo === k).length})</button>
+        ))}
       </div>
       {carregando ? <Loader2 className="h-5 w-5 animate-spin text-gray-400" /> : (
         <>
           {linhas.length === 0 && (
-            <button onClick={() => setLinhas(DEFEITOS.map(d => nova(d.problema, d.solucao)))} className="w-full rounded-xl border border-dashed border-gray-300 p-4 text-sm font-semibold text-gray-600">
-              Lista vazia: carregar a lista padrão atual ({DEFEITOS.length} itens)
+            <button onClick={() => setTodas(l => [...l, ...DEFEITOS.map(d => nova(tipo, d.problema, d.solucao))])} className="w-full rounded-xl border border-dashed border-gray-300 p-4 text-sm font-semibold text-gray-600">
+              Lista de {tipo === "vistoria" ? "Vistoria" : "Serviço"} vazia: carregar a lista padrão atual ({DEFEITOS.length} itens) para editar
             </button>
           )}
           <div className="space-y-3">
@@ -75,7 +88,7 @@ export function EditorDefeitos() {
             ))}
           </div>
           <div className="sticky bottom-3 flex gap-2">
-            <button onClick={() => setLinhas(l => [...l, nova()])} className="flex h-12 items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700"><Plus className="h-4 w-4" />Adicionar</button>
+            <button onClick={() => setTodas(l => [...l, nova(tipo)])} className="flex h-12 items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700"><Plus className="h-4 w-4" />Adicionar</button>
             <button onClick={salvar} disabled={salvando} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a6b2f] text-sm font-bold text-white disabled:opacity-50">{salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Salvar lista</button>
           </div>
         </>

@@ -44,9 +44,9 @@ export const exigenciasVistoria = (it: Pick<Item, "condenados">) => {
   return { condPorta, condMarco, pintura, medidas: condPorta ? "lae" as const : condMarco ? "la" as const : null };
 };
 // Lista de "problema encontrado / solução": editável em Configurações (tabela campo_defeitos); guardada no aparelho para uso offline
-export function listaDefeitos(): { problema: string; solucao: string }[] {
+export function listaDefeitos(tipo: "vistoria" | "servico"): { problema: string; solucao: string }[] {
   try {
-    const l = JSON.parse(localStorage.getItem("campo_defeitos") ?? "null");
+    const l = JSON.parse(localStorage.getItem(`campo_defeitos_${tipo}`) ?? "null");
     if (Array.isArray(l) && l.length) return l;
   } catch { /* usa o padrão */ }
   return DEFEITOS;
@@ -371,8 +371,15 @@ export async function baixarAgenda(): Promise<void> {
     await trocarTudo("agenda", [...mapa.values()]);
   }
   // lista de problemas/soluções configurada pelo administrador
-  const def = await supabase.from("campo_defeitos").select("problema, solucao").eq("ativo", true).order("ordem");
-  if (!def.error && def.data?.length) { try { localStorage.setItem("campo_defeitos", JSON.stringify(def.data)); } catch { /* ignora */ } }
+  const def = await supabase.from("campo_defeitos").select("problema, solucao, tipo").eq("ativo", true).order("ordem");
+  if (!def.error && def.data?.length) {
+    try {
+      for (const t of ["vistoria", "servico"] as const) {
+        const l = def.data.filter(d => d.tipo === t).map(d => ({ problema: d.problema, solucao: d.solucao }));
+        if (l.length) localStorage.setItem(`campo_defeitos_${t}`, JSON.stringify(l)); else localStorage.removeItem(`campo_defeitos_${t}`);
+      }
+    } catch { /* ignora */ }
+  }
   if (!vist.error) await trocarTudo("vistorias", (vist.data ?? []) as VistoriaCache[]);
 }
 
