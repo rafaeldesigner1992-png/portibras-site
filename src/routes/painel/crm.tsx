@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useAuth } from "@/hooks/useAuth";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useMetaMensal } from "@/lib/metaMensal";
 import { CampoBusca, BarraEtapas, MostradorEficiencia, OrcamentosAbertosCA, TempoDoCard, Comemoracao, ModalVendasMes, useFaturadoDoMes, type VendaFechada, calcularEficiencia, tempoDesde, type PartesEficiencia } from "@/components/painel/CrmTopo";
 
@@ -2620,6 +2621,7 @@ function AbaRenovacoes() {
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 function CrmPage() {
+  const ehCelular = useMediaQuery("(max-width: 767px)");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
@@ -2629,10 +2631,16 @@ function CrmPage() {
   const [filtroPrazo, setFiltroPrazo] = useState("");
   // Filtros combinados (chips)
   const [filtros, setFiltros] = useState<Set<string>>(new Set());
+  // Filtros de prazo são exclusivos entre si (escolher um desmarca os outros)
+  const FILTROS_PRAZO = ["vencido", "hoje", "semana", "a_vencer", "sem_prazo"];
   function toggleFiltro(f: string) {
     setFiltros(prev => {
       const next = new Set(prev);
-      if (next.has(f)) next.delete(f); else next.add(f);
+      if (next.has(f)) next.delete(f);
+      else {
+        if (FILTROS_PRAZO.includes(f)) FILTROS_PRAZO.forEach(x => next.delete(x));
+        next.add(f);
+      }
       return next;
     });
   }
@@ -3556,7 +3564,17 @@ function CrmPage() {
     setUploading(false);
   }
 
-  const hoje = new Date().toISOString().split("T")[0];
+  const dataLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hoje = dataLocal(new Date());
+  const em7dias = dataLocal(new Date(Date.now() + 7 * 86400000));
+  const diasAte = (d: string) => Math.round((new Date(d + "T00:00:00").getTime() - new Date(hoje + "T00:00:00").getTime()) / 86400000);
+  const predPrazo: Record<string, (l: Lead) => boolean> = {
+    vencido:   l => !!((l.proximo_contato && l.proximo_contato < hoje) || (l.prazo && l.prazo < hoje)),
+    hoje:      l => l.proximo_contato === hoje || l.prazo === hoje,
+    semana:    l => [l.proximo_contato, l.prazo].some(d => !!d && d >= hoje && d <= em7dias),
+    a_vencer:  l => !!(l.proximo_contato && l.proximo_contato >= hoje),
+    sem_prazo: l => !l.proximo_contato && !l.prazo,
+  };
   const filtrados = leads.filter(l => {
     const buscaOk = !busca || l.nome?.toLowerCase().includes(busca.toLowerCase()) || l.empresa?.toLowerCase().includes(busca.toLowerCase()) || l.cnpj?.includes(busca);
     // Fechado e Perdido só aparecem quando explicitamente selecionados
@@ -3566,13 +3584,28 @@ function CrmPage() {
     const prazoOk = !filtroPrazo || (l.prazo && l.prazo <= filtroPrazo);
     // Filtros combinados
     const tipoReal = valoresPorLead[l.id]?.tipo ?? l.tipo_negocio;
-    if (filtros.has("a_vencer") && !(l.proximo_contato && l.proximo_contato >= hoje)) return false;
-    if (filtros.has("vencido") && !(l.proximo_contato && l.proximo_contato < hoje)) return false;
+    for (const f of FILTROS_PRAZO) if (filtros.has(f) && !predPrazo[f](l)) return false;
     if (filtros.has("manutencao") && tipoReal !== "manutencao") return false;
     if (filtros.has("orcamento") && tipoReal !== "orcamento") return false;
     if (filtros.has("cliente") && !l.cliente_id) return false;
     return buscaOk && etapaOk && prazoOk;
   });
+
+  // Celular: ordena pelo prazo mais urgente (contato ou prazo final); sem prazo vai para o fim
+  const urgencia = (l: Lead) => [l.proximo_contato, l.prazo].filter(Boolean).sort()[0] ?? "9999-12-31";
+  const listaPrazo = [...filtrados].sort((a, b) => urgencia(a).localeCompare(urgencia(b)) || b.criado_em.localeCompare(a.criado_em));
+  const baseChips = leads.filter(l => filtroEtapa === "todas" ? l.etapa !== "fechado" && l.etapa !== "perdido" : l.etapa === filtroEtapa);
+  const tipoDe = (l: Lead) => valoresPorLead[l.id]?.tipo ?? l.tipo_negocio;
+  const chipsFiltro: { id: string; label: string; n: number; cor: string }[] = [
+    { id: "vencido",    label: "⚠ Vencidos",  n: baseChips.filter(predPrazo.vencido).length,   cor: "red" },
+    { id: "hoje",       label: "Hoje",        n: baseChips.filter(predPrazo.hoje).length,      cor: "orange" },
+    { id: "semana",     label: "7 dias",      n: baseChips.filter(predPrazo.semana).length,    cor: "blue" },
+    { id: "a_vencer",   label: "A vencer",    n: baseChips.filter(predPrazo.a_vencer).length,  cor: "blue" },
+    { id: "sem_prazo",  label: "Sem prazo",   n: baseChips.filter(predPrazo.sem_prazo).length, cor: "gray" },
+    { id: "manutencao", label: "🔧 12×",      n: baseChips.filter(l => tipoDe(l) === "manutencao").length, cor: "orange" },
+    { id: "orcamento",  label: "📄 ORC",      n: baseChips.filter(l => tipoDe(l) === "orcamento").length,  cor: "purple" },
+    { id: "cliente",    label: "✅ Cliente",  n: baseChips.filter(l => !!l.cliente_id).length, cor: "green" },
+  ];
 
   const porEtapa = ETAPA_ORDER.reduce((acc, e) => {
     acc[e] = filtrados.filter(l => l.etapa === e);
@@ -3608,6 +3641,44 @@ function CrmPage() {
   };
   const eficiencia = calcularEficiencia(partesEfic);
 
+  const cardMeta = (
+    <div className="rounded-3xl border border-gray-100 bg-white px-3.5 py-2 shadow-sm md:px-4">
+      {!metaFin ? (
+        <p className="flex items-center gap-2 py-2 text-sm text-gray-400"><><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</></p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div>
+              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Meta do mês</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-[#1a6b2f] md:text-lg">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+            </div>
+            <div className="h-9 w-px bg-gray-200 max-md:hidden" />
+            <button onClick={() => { setAbaVendas("faturado"); setVendasAberto(true); }} title="Ver as vendas faturadas do mês" className="text-left transition hover:opacity-70">
+              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Realizado · faturado</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-emerald-600 md:text-lg">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+            </button>
+            <div className="h-9 w-px bg-gray-200 max-md:hidden" />
+            <button onClick={() => { setAbaVendas("vendido"); setVendasAberto(true); }} title="Ver os cards fechados no mês" className="text-left transition hover:opacity-70">
+              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Vendido · {vendidasMes.length}</p>
+              <p className="text-base font-bold leading-tight tabular-nums text-sky-600 md:text-lg">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+            </button>
+            <button onClick={() => setChatBPOAberto(v => !v)} title="Consultar o BPO sobre metas e vendas"
+              className={cn("btn-pilula btn-pilula-suave !px-3 !py-1.5 !text-xs", chatBPOAberto && "ring-2 ring-[#1a6b2f]/50")}>
+              <Bot className="h-3.5 w-3.5" /> BPO
+            </button>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <div className="h-1.5 min-w-[40%] flex-1 overflow-hidden rounded-full bg-gray-100">
+              <div className={cn("h-full rounded-full transition-all duration-700", metaPctNum! >= 100 ? "bg-emerald-500" : "bg-[#1a6b2f]")} style={{ width: `${metaPctNum}%` }} />
+            </div>
+            <span className="text-[11px] font-bold tabular-nums text-gray-600">{Math.round(metaPctNum!)}%</span>
+            <span className="text-[11px] text-gray-400">{metaPctNum! >= 100 ? "Meta atingida 🎉" : `Faltam ${Math.max(metaFin.meta - realizado, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex h-full">
       {/* Toast de notificação */}
@@ -3617,7 +3688,7 @@ function CrmPage() {
 
       {/* Painel principal */}
       <div className="flex flex-col flex-1 min-w-0 p-6 overflow-auto">
-        <div className="mb-3"><MetasDoSetor area="comercial" /></div>
+        {!ehCelular && <div className="mb-3"><MetasDoSetor area="comercial" /></div>}
         {/* Cabeçalho: título + abas à esquerda · meta, realizado e eficiência no canto superior direito */}
         <div className="mb-3 flex flex-col gap-3 md:flex-row md:flex-nowrap md:items-start md:justify-between md:gap-x-4">
           <div className="flex items-start justify-between gap-3 md:block md:shrink-0">
@@ -3637,48 +3708,38 @@ function CrmPage() {
           </div>
           </div>
 
-          <div className="flex min-w-0 items-stretch justify-end gap-3 md:ml-auto md:flex-1">
+          {!ehCelular && <div className="flex min-w-0 items-stretch justify-end gap-3 md:ml-auto md:flex-1">
             <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-1.5 md:max-w-[46rem]">
-              <div className="rounded-3xl border border-gray-100 bg-white px-3.5 py-2 shadow-sm md:px-4">
-                {!metaFin ? (
-                  <p className="flex items-center gap-2 py-2 text-sm text-gray-400"><><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</></p>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <div>
-                        <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Meta do mês</p>
-                        <p className="text-base font-bold leading-tight tabular-nums text-[#1a6b2f] md:text-lg">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-                      </div>
-                      <div className="h-9 w-px bg-gray-200 max-md:hidden" />
-                      <button onClick={() => { setAbaVendas("faturado"); setVendasAberto(true); }} title="Ver as vendas faturadas do mês" className="text-left transition hover:opacity-70">
-                        <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Realizado · faturado</p>
-                        <p className="text-base font-bold leading-tight tabular-nums text-emerald-600 md:text-lg">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-                      </button>
-                      <div className="h-9 w-px bg-gray-200 max-md:hidden" />
-                      <button onClick={() => { setAbaVendas("vendido"); setVendasAberto(true); }} title="Ver os cards fechados no mês" className="text-left transition hover:opacity-70">
-                        <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Vendido · {vendidasMes.length}</p>
-                        <p className="text-base font-bold leading-tight tabular-nums text-sky-600 md:text-lg">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-                      </button>
-                      <button onClick={() => setChatBPOAberto(v => !v)} title="Consultar o BPO sobre metas e vendas"
-                        className={cn("btn-pilula btn-pilula-suave !px-3 !py-1.5 !text-xs", chatBPOAberto && "ring-2 ring-[#1a6b2f]/50")}>
-                        <Bot className="h-3.5 w-3.5" /> BPO
-                      </button>
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <div className="h-1.5 min-w-[40%] flex-1 overflow-hidden rounded-full bg-gray-100">
-                        <div className={cn("h-full rounded-full transition-all duration-700", metaPctNum! >= 100 ? "bg-emerald-500" : "bg-[#1a6b2f]")} style={{ width: `${metaPctNum}%` }} />
-                      </div>
-                      <span className="text-[11px] font-bold tabular-nums text-gray-600">{Math.round(metaPctNum!)}%</span>
-                      <span className="text-[11px] text-gray-400">{metaPctNum! >= 100 ? "Meta atingida 🎉" : `Faltam ${Math.max(metaFin.meta - realizado, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}</span>
-                    </div>
-                  </>
-                )}
-              </div>
+              {cardMeta}
               <OrcamentosAbertosCA />
             </div>
             <div className="max-md:hidden"><MostradorEficiencia pct={eficiencia} partes={partesEfic} /></div>
-          </div>
+          </div>}
         </div>
+
+        {/* Celular: resumo de metas recolhido (prioridade é a lista de prazos) */}
+        {ehCelular && (
+          <details className="group mb-3 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400">Metas e resumo do mês</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+                    <div className="h-full rounded-full bg-[#1a6b2f]" style={{ width: `${metaPctNum ?? 0}%` }} />
+                  </div>
+                  <span className="text-xs font-bold tabular-nums text-gray-700">{metaPctNum === null ? "—" : `${Math.round(metaPctNum)}%`}</span>
+                  {metaFin && <span className="truncate text-[11px] text-gray-400">faltam {Math.max(metaFin.meta - realizado, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}</span>}
+                </div>
+              </div>
+              <ChevronDown className="h-4 w-4 flex-shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-2 border-t border-gray-100 p-2.5">
+              <MetasDoSetor area="comercial" />
+              {cardMeta}
+              <OrcamentosAbertosCA />
+            </div>
+          </details>
+        )}
 
         {abaPrincipal === "pipeline" && chatBPOAberto && (
           <div className="mb-4 overflow-hidden rounded-2xl border border-[#1a6b2f]/15 bg-white p-3 shadow-sm">
@@ -3746,6 +3807,40 @@ function CrmPage() {
 
         {abaPrincipal === "pipeline" && <>
         {/* Busca, visões e ações */}
+        {/* Celular: busca, novo, visão e filtros de prazo */}
+        {ehCelular && (
+          <div className="mb-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1"><CampoBusca valor={busca} onChange={setBusca} /></div>
+              <button onClick={() => abrirModal()} aria-label="Novo lead" className="btn-pilula btn-pilula-forte !h-12 !w-12 flex-shrink-0 !justify-center !px-0"><Plus className="h-5 w-5" /></button>
+            </div>
+            <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="btn-pilula-grupo flex-shrink-0">
+                <button onClick={() => setView("lista")} className={view === "lista" ? "on" : ""} aria-label="Lista"><LayoutList className="h-4 w-4" /></button>
+                <button onClick={() => setView("kanban")} className={view === "kanban" ? "on" : ""} aria-label="Kanban"><Columns className="h-4 w-4" /></button>
+              </div>
+              {chipsFiltro.map(c => {
+                const ativo = filtros.has(c.id);
+                const cores: Record<string, string> = {
+                  red: "border-red-300 text-red-600", orange: "border-orange-300 text-orange-600", blue: "border-blue-300 text-blue-600",
+                  purple: "border-purple-300 text-purple-600", green: "border-green-300 text-green-700", gray: "border-gray-300 text-gray-500",
+                };
+                return (
+                  <button key={c.id} onClick={() => toggleFiltro(c.id)}
+                    className={cn("flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-semibold transition active:scale-95",
+                      ativo ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : cn("bg-white", cores[c.cor]))}>
+                    {c.label}
+                    <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none", ativo ? "bg-white/25 text-white" : "bg-gray-100 text-gray-600")}>{c.n}</span>
+                  </button>
+                );
+              })}
+              <button onClick={() => importRef.current?.click()} aria-label="Importar CSV" className="flex-shrink-0 rounded-full border border-gray-300 bg-white p-2 text-gray-500"><Upload className="h-4 w-4" /></button>
+              {filtros.size > 0 && <button onClick={() => setFiltros(new Set())} className="flex-shrink-0 whitespace-nowrap px-2 text-xs font-semibold text-gray-400 underline">Limpar</button>}
+            </div>
+            <input ref={importRef} type="file" accept=".csv" className="hidden" onChange={handleImportFile} />
+          </div>
+        )}
+        {!ehCelular && (
         <div className="mb-4 flex flex-wrap items-center gap-2 md:gap-3">
           <div className="flex min-w-0 basis-full md:basis-0 md:flex-1"><CampoBusca valor={busca} onChange={setBusca} /></div>
           <div className="btn-pilula-grupo">
@@ -3771,6 +3866,9 @@ function CrmPage() {
                   {([
                     { id: "a_vencer",   label: "📅 A vencer",         cor: "text-blue-700" },
                     { id: "vencido",    label: "⚠ Vencido",           cor: "text-red-600" },
+                    { id: "hoje",       label: "🔔 Hoje",             cor: "text-orange-600" },
+                    { id: "semana",     label: "🗓 Próximos 7 dias",  cor: "text-blue-700" },
+                    { id: "sem_prazo",  label: "∅ Sem prazo",         cor: "text-gray-600" },
                     { id: "manutencao", label: "🔧 Manutenção 12×",   cor: "text-orange-700" },
                     { id: "orcamento",  label: "📄 Orçamento comum",  cor: "text-purple-700" },
                     { id: "cliente",    label: "✅ Cliente vinculado", cor: "text-[#1a6b2f]" },
@@ -3804,6 +3902,7 @@ function CrmPage() {
           <input ref={importRef} type="file" accept=".csv" className="hidden" onChange={handleImportFile} />
           <button onClick={() => abrirModal()} className="btn-pilula btn-pilula-forte ml-auto md:ml-0"><Plus className="h-4 w-4" /> Novo<span className="max-sm:hidden">&nbsp;Lead</span></button>
         </div>
+        )}
 
         {/* Etapas: (quantidade) - Nome · ORC / Manutenção */}
         <div className="mb-5">
@@ -3816,7 +3915,65 @@ function CrmPage() {
         </div>
 
         {/* LISTA */}
-        {view === "lista" && (
+        {view === "lista" && ehCelular && (
+          carregando ? (
+            <div className="py-16 text-center text-sm text-gray-400">Carregando…</div>
+          ) : listaPrazo.length === 0 ? (
+            <div className="flex flex-col items-center py-16 text-gray-400"><p className="text-sm">Nenhum lead encontrado</p></div>
+          ) : (
+            <ul className="space-y-2.5 pb-28">
+              {listaPrazo.map(lead => {
+                const cfg = ETAPAS[lead.etapa];
+                const pcD = lead.proximo_contato ? diasAte(lead.proximo_contato) : null;
+                const pzD = lead.prazo ? diasAte(lead.prazo) : null;
+                const minD = [pcD, pzD].filter((x): x is number => x !== null).sort((a, b) => a - b)[0] ?? null;
+                const borda = minD === null ? "border-gray-200" : minD < 0 ? "border-red-400 ring-1 ring-red-200" : minD === 0 ? "border-orange-400 ring-1 ring-orange-200" : minD <= 3 ? "border-amber-300" : "border-gray-200";
+                const chip = (icone: React.ReactNode, rotulo: string, d: number | null, data: string | null) => {
+                  if (d === null || !data) return null;
+                  const txt = d < 0 ? `${rotulo} · ${-d}d atrasado` : d === 0 ? `${rotulo} · hoje` : d === 1 ? `${rotulo} · amanhã` : `${rotulo} · em ${d}d`;
+                  const cor = d < 0 ? "bg-red-100 text-red-700" : d === 0 ? "bg-orange-100 text-orange-700" : d <= 3 ? "bg-amber-100 text-amber-700" : "bg-blue-50 text-blue-700";
+                  return (
+                    <span className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold", cor)}>
+                      {icone}{txt}<span className="font-medium opacity-70">{new Date(data + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span>
+                    </span>
+                  );
+                };
+                const tipo = tipoDe(lead);
+                const valor = valoresPorLead[lead.id]?.valor ?? lead.valor_estimado;
+                return (
+                  <li key={lead.id} onClick={() => abrirCard(lead)}
+                    className={cn("relative cursor-pointer rounded-2xl border-2 bg-white p-3.5 shadow-sm active:bg-gray-50", borda)}>
+                    {leadsEmVistoria.has(lead.id) && <span title="Em Vistoria" className="absolute -left-1.5 -top-1.5 z-10 h-4 w-4 rounded-full bg-yellow-400 ring-2 ring-yellow-200" />}
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {chip(<Bell className="h-3 w-3" />, "Contato", pcD, lead.proximo_contato)}
+                      {chip(<Calendar className="h-3 w-3" />, "Prazo", pzD, lead.prazo)}
+                      {pcD === null && pzD === null && <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-1 text-[11px] font-semibold text-gray-500"><Bell className="h-3 w-3" />Sem prazo definido</span>}
+                    </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold leading-snug text-gray-900">{lead.nome}</p>
+                        {lead.empresa && <p className="text-xs text-gray-500">{lead.empresa}</p>}
+                      </div>
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        {tipo === "manutencao" && <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-700">12×</span>}
+                        {tipo === "orcamento" && <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">ORC</span>}
+                      </div>
+                    </div>
+                    <div className="mt-2.5 flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
+                      <select value={lead.etapa} onChange={e => mudarEtapa(lead, e.target.value as Etapa)}
+                        className={cn("max-w-[48%] rounded-full border px-2.5 py-1.5 text-xs font-semibold outline-none", cfg.bg, cfg.cor, cfg.border)}>
+                        {ETAPA_ORDER.map(e => <option key={e} value={e}>{ETAPAS[e].label}</option>)}
+                      </select>
+                      {valor ? <span className="text-sm font-bold tabular-nums text-[#1a6b2f]">{valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}</span> : <span />}
+                      {lead.telefone && <a href={`tel:${lead.telefone.replace(/[^\d+]/g, "")}`} aria-label="Ligar" className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 active:scale-95"><Phone className="h-4 w-4" /></a>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        )}
+        {view === "lista" && !ehCelular && (
           <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden overflow-y-auto max-h-[calc(100vh-260px)]">
             {carregando ? (
               <div className="py-16 text-center text-sm text-gray-400">Carregando…</div>
