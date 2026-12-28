@@ -948,3 +948,7 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: var(--tm-bg, 
 @media (min-width: 1600px) { html:has(.painel-shell) { font-size: 112.5%; } }
 @media (min-width: 1900px) { html:has(.painel-shell) { font-size: 125%; } }
 @media (min-width: 2400px) { html:has(.painel-shell) { font-size: 150%; } }
+
+/* Faixa "Metas do setor": cartão com borda, canto arredondado e brilho suave na cor do esquema */
+.metas-faixa-brilho { background: radial-gradient(120% 220% at 0% 0%, rgba(var(--ac-soft-rgb, 249,115,22), .16), transparent 55%), radial-gradient(90% 200% at 100% 100%, rgba(var(--ac-soft-rgb, 249,115,22), .08), transparent 60%); }
+.painel-dark .metas-faixa { background: linear-gradient(135deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border-color: rgba(var(--ac-soft-rgb, 255,255,255), .28); box-shadow: 0 0 0 1px rgba(255,255,255,.03) inset, 0 8px 28px -14px rgba(var(--ac-soft-rgb, 0,0,0), .55); backdrop-filter: blur(6px); }

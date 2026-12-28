@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MedidorMeta } from "@/components/painel/MedidorMeta";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useAuth } from "@/hooks/useAuth";
 import { SeloDriveDoLead } from "@/components/painel/PastaDriveCliente";
@@ -3656,35 +3657,26 @@ function CrmPage() {
       {!metaFin ? (
         <p className="flex items-center gap-2 py-2 text-sm text-gray-400"><><Loader2 className="h-4 w-4 animate-spin" /> Carregando meta…</></p>
       ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:gap-x-10 md:gap-y-2">
-            <div>
-              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 md:text-xs md:font-normal md:normal-case md:tracking-normal md:text-gray-500">Meta do mês</p>
-              <p className="text-base font-bold leading-tight tabular-nums text-[#1a6b2f] md:text-3xl md:font-medium md:text-gray-900">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+        <div className="flex items-center gap-3 md:gap-6">
+          <div className="w-[42%] max-w-[210px] shrink-0"><MedidorMeta pct={metaPctNum} cor={metaPctNum! >= 100 ? "#10b981" : "#8b5cf6"} /></div>
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-2 text-center">
+            <button onClick={() => { setAbaVendas("faturado"); setVendasAberto(true); }} title="Ver as vendas faturadas do mês" className="min-w-0 transition hover:opacity-70">
+              <p className="truncate text-sm font-semibold tabular-nums text-emerald-500 md:text-xl">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}</p>
+              <p className="text-[10px] text-gray-500 md:text-xs">Realizado</p>
+            </button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold tabular-nums text-gray-900 md:text-xl">{metaFin.meta.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}</p>
+              <p className="text-[10px] text-gray-500 md:text-xs">Meta total</p>
             </div>
-            <div className="hidden" />
-            <button onClick={() => { setAbaVendas("faturado"); setVendasAberto(true); }} title="Ver as vendas faturadas do mês" className="text-left transition hover:opacity-70">
-              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 md:text-xs md:font-normal md:normal-case md:tracking-normal md:text-gray-500">Realizado · faturado</p>
-              <p className="text-base font-bold leading-tight tabular-nums text-emerald-600 md:text-3xl md:font-medium md:text-gray-900">{realizado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-            </button>
-            <div className="hidden" />
-            <button onClick={() => { setAbaVendas("vendido"); setVendasAberto(true); }} title="Ver os cards fechados no mês" className="text-left transition hover:opacity-70">
-              <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 md:text-xs md:font-normal md:normal-case md:tracking-normal md:text-gray-500">Vendido · {vendidasMes.length}</p>
-              <p className="text-base font-bold leading-tight tabular-nums text-sky-600 md:text-3xl md:font-medium md:text-gray-900">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-            </button>
-            <button onClick={() => setChatBPOAberto(v => !v)} title="Consultar o BPO sobre metas e vendas"
-              className={cn("btn-pilula btn-pilula-suave !px-3 !py-1.5 !text-xs", chatBPOAberto && "ring-2 ring-[#1a6b2f]/50")}>
-              <Bot className="h-3.5 w-3.5" /> BPO
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold tabular-nums text-violet-400 md:text-xl">{metaPctNum! >= 100 ? "Atingida 🎉" : Math.max(metaFin.meta - realizado, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}</p>
+              <p className="text-[10px] text-gray-500 md:text-xs">Falta</p>
+            </div>
+            <button onClick={() => { setAbaVendas("vendido"); setVendasAberto(true); }} title="Ver os cards fechados no mês" className="col-span-3 mt-1 rounded-full bg-sky-500/10 px-3 py-1 text-[11px] text-sky-500 transition hover:bg-sky-500/20">
+              Vendido no mês · {vendidasMes.length} · <b className="tabular-nums">{totalVendido.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</b>
             </button>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <div className="h-1.5 min-w-[40%] flex-1 overflow-hidden rounded-full bg-gray-100">
-              <div className={cn("h-full rounded-full transition-all duration-700", metaPctNum! >= 100 ? "bg-emerald-500" : "bg-[#1a6b2f]")} style={{ width: `${metaPctNum}%` }} />
-            </div>
-            <span className="text-[11px] font-bold tabular-nums text-gray-600">{Math.round(metaPctNum!)}%</span>
-            <span className="text-[11px] text-gray-400">{metaPctNum! >= 100 ? "Meta atingida 🎉" : `Faltam ${Math.max(metaFin.meta - realizado, 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}</span>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );
