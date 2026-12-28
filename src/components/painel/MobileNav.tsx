@@ -20,7 +20,7 @@ import {
   Globe,
   X,
   Trophy, Award, ShieldCheck, SlidersHorizontal, MessagesSquare,
-  CalendarDays,
+  CalendarDays, History,
 } from "lucide-react";
 import { Palette } from "lucide-react";
 import { SeletorEsquema } from "@/components/painel/SeletorEsquema";
@@ -59,6 +59,7 @@ const MENU_ITENS = [
   { modulo: "financeiro",  label: "Financeiro",        href: "/painel/financeiro",    icon: DollarSign },
   { modulo: "organograma", label: "Planejamento 2027", href: "/painel/planejamento",  icon: Compass },
   { modulo: "organograma", label: "Mapa da Empresa",  href: "/painel/mapa",          icon: CalendarDays },
+  { modulo: "versoes",     label: "Versões e melhorias", href: "/painel/versoes",    icon: History },
   { modulo: "organograma", label: "Gestão de Equipe", href: "/painel/pessoas",       icon: UserCog },
   { modulo: "organograma", label: "Organograma / RH",  href: "/painel/organograma",   icon: GitBranch },
   { modulo: "crm",         label: "Script de Vendas",  href: "/painel/script-vendas", icon: BookOpen },

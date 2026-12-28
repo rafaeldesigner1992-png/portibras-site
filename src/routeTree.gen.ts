@@ -28,6 +28,7 @@ import { Route as PortalDadosRouteImport } from './routes/portal/dados'
 import { Route as PortalConversasRouteImport } from './routes/portal/conversas'
 import { Route as PortalChamadosRouteImport } from './routes/portal/chamados'
 import { Route as PortalAgendamentosRouteImport } from './routes/portal/agendamentos'
+import { Route as PainelVersoesRouteImport } from './routes/painel/versoes'
 import { Route as PainelScriptVendasRouteImport } from './routes/painel/script-vendas'
 import { Route as PainelRankingRouteImport } from './routes/painel/ranking'
 import { Route as PainelPremiacaoRouteImport } from './routes/painel/premiacao'
@@ -150,6 +151,11 @@ const PortalAgendamentosRoute = PortalAgendamentosRouteImport.update({
   id: '/agendamentos',
   path: '/agendamentos',
   getParentRoute: () => PortalRoute,
+} as any)
+const PainelVersoesRoute = PainelVersoesRouteImport.update({
+  id: '/versoes',
+  path: '/versoes',
+  getParentRoute: () => PainelRoute,
 } as any)
 const PainelScriptVendasRoute = PainelScriptVendasRouteImport.update({
   id: '/script-vendas',
@@ -321,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/painel/premiacao': typeof PainelPremiacaoRoute
   '/painel/ranking': typeof PainelRankingRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/versoes': typeof PainelVersoesRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
   '/portal/conversas': typeof PortalConversasRoute
@@ -367,6 +374,7 @@ export interface FileRoutesByTo {
   '/painel/premiacao': typeof PainelPremiacaoRoute
   '/painel/ranking': typeof PainelRankingRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/versoes': typeof PainelVersoesRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
   '/portal/conversas': typeof PortalConversasRoute
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/painel/premiacao': typeof PainelPremiacaoRoute
   '/painel/ranking': typeof PainelRankingRoute
   '/painel/script-vendas': typeof PainelScriptVendasRoute
+  '/painel/versoes': typeof PainelVersoesRoute
   '/portal/agendamentos': typeof PortalAgendamentosRoute
   '/portal/chamados': typeof PortalChamadosRoute
   '/portal/conversas': typeof PortalConversasRoute
@@ -466,6 +475,7 @@ export interface FileRouteTypes {
     | '/painel/premiacao'
     | '/painel/ranking'
     | '/painel/script-vendas'
+    | '/painel/versoes'
     | '/portal/agendamentos'
     | '/portal/chamados'
     | '/portal/conversas'
@@ -512,6 +522,7 @@ export interface FileRouteTypes {
     | '/painel/premiacao'
     | '/painel/ranking'
     | '/painel/script-vendas'
+    | '/painel/versoes'
     | '/portal/agendamentos'
     | '/portal/chamados'
     | '/portal/conversas'
@@ -560,6 +571,7 @@ export interface FileRouteTypes {
     | '/painel/premiacao'
     | '/painel/ranking'
     | '/painel/script-vendas'
+    | '/painel/versoes'
     | '/portal/agendamentos'
     | '/portal/chamados'
     | '/portal/conversas'
@@ -719,6 +731,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/portal/agendamentos'
       preLoaderRoute: typeof PortalAgendamentosRouteImport
       parentRoute: typeof PortalRoute
+    }
+    '/painel/versoes': {
+      id: '/painel/versoes'
+      path: '/versoes'
+      fullPath: '/painel/versoes'
+      preLoaderRoute: typeof PainelVersoesRouteImport
+      parentRoute: typeof PainelRoute
     }
     '/painel/script-vendas': {
       id: '/painel/script-vendas'
@@ -939,6 +958,7 @@ interface PainelRouteChildren {
   PainelPremiacaoRoute: typeof PainelPremiacaoRoute
   PainelRankingRoute: typeof PainelRankingRoute
   PainelScriptVendasRoute: typeof PainelScriptVendasRoute
+  PainelVersoesRoute: typeof PainelVersoesRoute
   PainelIndexRoute: typeof PainelIndexRoute
   PainelAuthContaAzulRoute: typeof PainelAuthContaAzulRoute
 }
@@ -970,6 +990,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelPremiacaoRoute: PainelPremiacaoRoute,
   PainelRankingRoute: PainelRankingRoute,
   PainelScriptVendasRoute: PainelScriptVendasRoute,
+  PainelVersoesRoute: PainelVersoesRoute,
   PainelIndexRoute: PainelIndexRoute,
   PainelAuthContaAzulRoute: PainelAuthContaAzulRoute,
 }
