@@ -14,7 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ORIGENS, origemDe, inserirLeadComOrigem, atualizarLeadComOrigem } from "@/lib/origemLead";
+import { ORIGENS, lerRefMensagem, origemDe, inserirLeadComOrigem, atualizarLeadComOrigem } from "@/lib/origemLead";
 import { MedidorMeta } from "@/components/painel/MedidorMeta";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useAuth } from "@/hooks/useAuth";
@@ -4698,6 +4698,13 @@ function CrmPage() {
                     className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1a6b2f]" />
                 </div>
               ))}
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">Colar a 1ª mensagem do WhatsApp <span className="font-normal text-gray-400">(preenche a origem sozinho)</span></label>
+                <input type="text" placeholder='Ex.: Olá! iniciar o atendimento! (ref:gads)'
+                  onChange={e => { const r = lerRefMensagem(e.target.value); if (r) setForm(f => ({ ...f, origem: r.origem, campanha: r.campanha ?? f.campanha })); }}
+                  className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1a6b2f]" />
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className={form.origem === "google_ads" ? "" : "col-span-2"}>

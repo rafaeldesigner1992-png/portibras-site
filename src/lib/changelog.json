@@ -1,5 +1,15 @@
 [
  {
+  "numero": 232,
+  "data": "2026-12-28",
+  "titulo": "origem do lead automática (site e WhatsApp)",
+  "hash": "",
+  "itens": [
+   "Site comercial: guarda a origem da visita (Google Ads, Instagram ou site) por 30 dias e anexa um código discreto \"ref:\" à mensagem do WhatsApp",
+   "CRM: campo \"Colar a 1ª mensagem do WhatsApp\" no lead — lê o código e preenche origem e campanha sozinho"
+  ]
+ },
+ {
   "numero": 231,
   "data": "2026-12-28",
   "titulo": "marketing automático, fase 1: origem do lead e funil por canal",

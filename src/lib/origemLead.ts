@@ -28,3 +28,14 @@ export async function atualizarLeadComOrigem(id: string, dados: Record<string, u
   if (r.error && faltaColuna(r.error)) return supabase.from("crm_leads").update(semOrigem(dados)).eq("id", id);
   return r;
 }
+
+// Lê o código "(ref:...)" que o site anexa à primeira mensagem do WhatsApp e devolve origem/campanha.
+export function lerRefMensagem(texto: string): { origem: string; campanha: string | null } | null {
+  const m = /ref:\s*([a-z0-9-]+)/i.exec(texto || "");
+  if (!m) return null;
+  const c = m[1].toLowerCase();
+  if (c.startsWith("gads")) return { origem: "google_ads", campanha: c.length > 5 ? c.slice(5).replace(/-/g, " ") : null };
+  if (c === "insta") return { origem: "instagram", campanha: null };
+  if (c === "site") return { origem: "site", campanha: null };
+  return null;
+}
