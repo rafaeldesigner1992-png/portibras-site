@@ -10,6 +10,7 @@ import { SlidersHorizontal, MessagesSquare,
   UserCog,
   LogOut,
   ChevronRight,
+  ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
   BookOpen,
@@ -316,20 +317,84 @@ export function PainelSidebar() {
   const ehAtivo = (href: string) => pathname === href || (href !== "/painel" && pathname.startsWith(href));
   const grupoAberto = flutuante ? grupos.find(g => g.id === flutuante.id) : undefined;
 
+  // Sanfona: no menu aberto, cada setor expande PARA BAIXO, dentro do próprio menu (lembra o que ficou aberto)
+  const CHAVE_ABERTOS = "portibras_menu_setores";
+  const [abertos, setAbertos] = useState<Setor[]>(() => { try { return JSON.parse(localStorage.getItem(CHAVE_ABERTOS) || "[]"); } catch { return []; } });
+  const gravarAbertos = (l: Setor[]) => { setAbertos(l); try { localStorage.setItem(CHAVE_ABERTOS, JSON.stringify(l)); } catch { /* sem armazenamento */ } };
+  const alternarSetor = (id: Setor) => gravarAbertos(abertos.includes(id) ? abertos.filter(x => x !== id) : [...abertos, id]);
+  // ao entrar numa página, o setor dela se abre sozinho
+  useEffect(() => {
+    const dono = grupos.find(g => g.itens.some(i => ehAtivo(i.href)));
+    if (dono && dono.itens.length > 1 && !abertos.includes(dono.id)) gravarAbertos([...abertos, dono.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  /** Item dentro do setor aberto (inline, para baixo) */
+  const ItemInline = (item: (typeof grupos)[number]["itens"][number]) => {
+    const Icon = item.icon; const on = ehAtivo(item.href);
+    if (item.href === "/painel/logistica") {
+      return (
+        <li key={item.modulo + item.href}>
+          <button type="button" aria-expanded={pastaLog} onClick={() => setPastaLog(v => !v)} className={cn("sb-sub w-full", on && "sb-sub-on")}>
+            <Icon className="h-4 w-4 flex-shrink-0" />
+            <span className="flex-1 truncate text-left">{item.label}</span>
+            <ChevronDown className={cn("h-3.5 w-3.5 opacity-50 transition-transform", pastaLog && "rotate-180")} />
+          </button>
+          <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", pastaLog ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+            <ul className="sb-sub-lista overflow-hidden !my-0 !ml-4">
+              {LOGISTICA_ABAS.map(a => {
+                const AIcon = a.icon; const ativa = abaLogistica === a.key;
+                return (
+                  <li key={a.key}>
+                    <Link to="/painel/logistica" search={{ aba: a.key }} className={cn("sb-sub !py-1.5 !text-[12.5px]", ativa && "sb-sub-on")}>
+                      <AIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span className="flex-1 truncate">{a.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </li>
+      );
+    }
+    return (
+      <li key={item.modulo + item.href}>
+        <Link to={item.href} className={cn("sb-sub", on && "sb-sub-on")}>
+          <Icon className="h-4 w-4 flex-shrink-0" />
+          <span className="flex-1 truncate">{item.label}</span>
+        </Link>
+      </li>
+    );
+  };
+
+  // (função comum, não componente: assim o item não é recriado a cada renderização e a animação funciona)
   const BotaoSetor = ({ g }: { g: (typeof grupos)[number] }) => {
     const Icon = ICONE_SETOR[g.id];
     const dentro = g.itens.some(i => ehAtivo(i.href));
-    const aberta = flutuante?.id === g.id;
-    const classe = cn("sb-item w-full", recolhido && "mx-auto h-10 w-10 justify-center !px-0 !py-0", (dentro || aberta) && "sb-item-on");
+    const sanfona = !recolhido && g.itens.length > 1;
+    const aberta = sanfona ? abertos.includes(g.id) : flutuante?.id === g.id;
+    const classe = cn("sb-item w-full", recolhido && "mx-auto h-10 w-10 justify-center !px-0 !py-0", dentro && "sb-item-on", !dentro && aberta && "bg-[var(--sb-hover)]");
     const conteudo = (<>
       <Icon className="h-[18px] w-[18px] flex-shrink-0" />
       {!recolhido && <span className="flex-1 truncate text-left">{g.label}</span>}
-      {!recolhido && g.itens.length > 1 && <ChevronRight className={cn("h-4 w-4 flex-shrink-0 opacity-50 transition-transform", aberta && "rotate-180")} />}
+      {sanfona && <ChevronDown className={cn("h-4 w-4 flex-shrink-0 opacity-60 transition-transform duration-200", aberta && "rotate-180")} />}
     </>);
-    // Setor com um item só: vai direto, sem painel
+    // Setor com um item só: vai direto, sem lista
     if (g.itens.length === 1) {
       return <Link to={g.itens[0].href} title={recolhido ? g.label : undefined} className={classe}>{conteudo}</Link>;
     }
+    if (sanfona) {
+      return (
+        <>
+          <button type="button" aria-expanded={aberta} className={classe} onClick={() => alternarSetor(g.id)}>{conteudo}</button>
+          <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", aberta ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+            <ul className="sb-sub-lista space-y-0.5 overflow-hidden">{g.itens.map(ItemInline)}</ul>
+          </div>
+        </>
+      );
+    }
+    // Menu recolhido (só ícones): não há espaço para abrir embaixo, então mostra o painel ao lado
     return (
       <button type="button" title={recolhido ? g.label : undefined} aria-expanded={aberta} aria-haspopup="menu" className={classe}
         onClick={e => {
@@ -363,7 +428,7 @@ export function PainelSidebar() {
 
         <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ul className="space-y-1">
-            {grupos.map(g => <li key={g.id}><BotaoSetor g={g} /></li>)}
+            {grupos.map(g => <li key={g.id}>{BotaoSetor({ g })}</li>)}
           </ul>
         </nav>
 

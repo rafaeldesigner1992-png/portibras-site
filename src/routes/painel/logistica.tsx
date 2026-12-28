@@ -964,6 +964,30 @@ function LogisticaPage() {
 
   // ── Pedidos Logísticos ─────────────────────────────────────────────────────
   const [pedidosLog, setPedidosLog] = useState<PedidoLogistico[]>([]);
+  // Agendamentos em aberto (para o marcador "Agendado" nos cartões do pipeline)
+  type AgendaLeve = { id: string; crm_lead_id: string | null; cliente_nome: string | null; titulo: string; data_agendada: string; hora_inicio: string | null };
+  const [agendaLeve, setAgendaLeve] = useState<AgendaLeve[]>([]);
+  async function carregarAgendaLeve() {
+    const { data } = await supabase.from("atendimentos").select("id, crm_lead_id, cliente_nome, titulo, data_agendada, hora_inicio")
+      .not("data_agendada", "is", null).in("status", ["Programado", "Em andamento"]).order("data_agendada", { ascending: true });
+    setAgendaLeve((data ?? []) as AgendaLeve[]);
+  }
+  const marcadorAgenda = useMemo(() => {
+    const nrm = (t?: string | null) => (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const hoje = hojeISO();
+    const porNome = new Map<string, AgendaLeve[]>();
+    for (const a of agendaLeve) for (const k of new Set([nrm(a.cliente_nome), nrm(a.titulo)])) if (k) porNome.set(k, [...(porNome.get(k) ?? []), a]);
+    const mapa: Record<string, { data: string; hora: string | null; passou: boolean }> = {};
+    for (const p of pedidosLog) {
+      if (p.etapa === "concluido" || p.etapa === "cancelado") continue;
+      let achados = agendaLeve.filter(a => (p.atendimento_id && a.id === p.atendimento_id) || (p.crm_lead_id && a.crm_lead_id === p.crm_lead_id));
+      if (!achados.length) achados = porNome.get(nrm(p.cliente_empresa || p.cliente_nome)) ?? [];
+      if (!achados.length) continue;
+      const proximo = achados.find(a => a.data_agendada >= hoje) ?? achados[achados.length - 1];
+      mapa[p.id] = { data: proximo.data_agendada, hora: proximo.hora_inicio, passou: proximo.data_agendada < hoje };
+    }
+    return mapa;
+  }, [agendaLeve, pedidosLog]);
   const [carregandoPedLog, setCarregandoPedLog] = useState(false);
   const [viewPedidos, setViewPedidos] = useState<"kanban" | "lista">("kanban");
   // Celular: sem kanban — lista compacta por etapa
@@ -1879,6 +1903,7 @@ function LogisticaPage() {
     setCarregandoPedLog(true);
     // Cruza orçamentos ↔ Conta Azul, cria pedidos de vendas faturadas e confere pagamentos (silencioso se a migration não rodou)
     try { await supabase.rpc("fn_vincular_orcamentos_ca"); } catch { /* sem migration: segue */ }
+    void carregarAgendaLeve();
     const { data } = await supabase
       .from("logistica_pedidos")
       .select("*")
@@ -2303,6 +2328,7 @@ function LogisticaPage() {
 
     setModalAtend(false);
     await carregarAtendimentos();
+    void carregarAgendaLeve();
     setSalvandoAtend(false);
     if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); }
   }
@@ -2400,14 +2426,16 @@ function LogisticaPage() {
     }).catch(err => console.warn("Falha ao enviar email de status:", err));
   }
 
-  async function confirmarCancelamento() {
+  async function confirmarCancelamento(semAviso = false) {
     if (!modalCancelar) return;
+    if (semAviso && !isAdmin) return; // excluir sem avisar o cliente: só administrador
     setProcessandoStatusAtend(true);
     await supabase.from("atendimentos").delete().eq("id", modalCancelar.id);
-    enviarEmailStatusAtend("cancelamento", modalCancelar);
+    if (!semAviso) enviarEmailStatusAtend("cancelamento", modalCancelar);
     setModalCancelar(null);
     setProcessandoStatusAtend(false);
     await carregarAtendimentos();
+    void carregarAgendaLeve();
   }
 
   async function confirmarConclusao(tipo: "total" | "parcial") {
@@ -3259,6 +3287,20 @@ function LogisticaPage() {
 
                             {/* Nome do cliente */}
                             <p className="mb-2 text-xs font-semibold leading-tight text-gray-900 line-clamp-2">{cliente}</p>
+
+                            {/* Marcador: agendamento feito para este cliente */}
+                            {marcadorAgenda[p.id] && (() => {
+                              const m = marcadorAgenda[p.id];
+                              const dt = new Date(m.data + "T00:00:00");
+                              const dia = dt.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+                              return (
+                                <span title={m.passou ? "Agendamento já passou e ainda não foi concluído" : "Agendamento marcado na agenda"}
+                                  className={cn("mb-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums text-white shadow-sm", m.passou ? "bg-amber-500" : "bg-indigo-600")}>
+                                  <CalendarIcon className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{m.passou ? "Passou" : "Agendado"} · {dia} {m.data.split("-").reverse().slice(0, 2).join("/")}{m.hora ? ` · ${m.hora.slice(0, 5)}` : ""}</span>
+                                </span>
+                              );
+                            })()}
 
                             {/* Progresso do serviço: "x de y" + barra + % */}
                             {tTotal > 0 && pct !== null && <PilulaProgresso feitas={tConc} total={tTotal} pct={pct} className="mb-2" />}
@@ -6259,11 +6301,20 @@ function LogisticaPage() {
                       className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
                       Voltar
                     </button>
-                    <button onClick={confirmarCancelamento} disabled={processandoStatusAtend}
+                    <button onClick={() => confirmarCancelamento(false)} disabled={processandoStatusAtend}
                       className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
-                      {processandoStatusAtend ? "Removendo…" : "Remover"}
+                      {processandoStatusAtend ? "Removendo…" : modalCancelar.cliente_email ? "Remover e avisar" : "Remover"}
                     </button>
                   </div>
+                  {isAdmin && (
+                    <div className="border-t border-gray-100 pt-3">
+                      <button onClick={() => confirmarCancelamento(true)} disabled={processandoStatusAtend}
+                        className="w-full rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">
+                        Excluir sem avisar o cliente
+                      </button>
+                      <p className="mt-1.5 text-center text-[11px] text-gray-400">Só administradores. Remove da agenda e não envia nenhum e-mail.</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

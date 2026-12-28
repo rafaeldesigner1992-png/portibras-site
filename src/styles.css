@@ -847,6 +847,12 @@ html:has(.painel-dark), body:has(.painel-dark) { background-color: var(--tm-bg, 
   box-shadow: 0 12px 24px -12px var(--ac); font-weight: 600; }
 .painel-dark .sb-item-on, .painel-dark .sb-item-on:hover { background: linear-gradient(135deg, var(--ac-soft), var(--ac-soft-2)); color: #04170a;
   box-shadow: 0 12px 24px -12px rgba(var(--ac-soft-rgb), .7); }
+.sb-sub { display: flex; align-items: center; gap: .65rem; border-radius: .8rem; padding: .42rem .7rem;
+  font-size: .8125rem; font-weight: 500; color: var(--sb-text); transition: background .15s, color .15s; }
+.sb-sub:hover { background: var(--sb-hover); color: var(--ink, inherit); }
+.sb-sub-on, .sb-sub-on:hover { background: var(--sb-hover); color: var(--ac); font-weight: 600; }
+.painel-dark .sb-sub-on, .painel-dark .sb-sub-on:hover { color: var(--ac-soft); }
+.sb-sub-lista { margin: .2rem 0 .4rem 1.45rem; padding-left: .55rem; border-left: 1px solid var(--sb-card-line); min-height: 0; }
 .sb-label { font-size: .7rem; font-weight: 600; letter-spacing: .02em; color: var(--sb-muted); }
 .sb-btn { display: flex; height: 2.25rem; width: 2.25rem; align-items: center; justify-content: center; border-radius: .8rem;
   color: var(--sb-text); transition: background .15s, color .15s; }
