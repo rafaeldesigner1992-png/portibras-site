@@ -17,7 +17,7 @@ const CORS = {
 };
 
 const WINDSOR_KEY = Deno.env.get("WINDSOR_API_KEY") ?? "";
-const WINDSOR_API = "https://connectors.windsor.ai/api/v1/data";
+const WINDSOR_API = "https://connectors.windsor.ai/google_ads";
 const GOOGLE_ADS_ACCOUNT = "569-519-6221";
 
 serve(async (req) => {
@@ -45,11 +45,10 @@ serve(async (req) => {
 
     const params = new URLSearchParams({
       api_key: WINDSOR_KEY,
-      connector: "google_ads",
       date_from: dataInicio,
       date_to: dataFim,
       fields: "campaign,date,impressions,clicks,spend,conversions,ctr,cpc,cpa",
-      account_id: GOOGLE_ADS_ACCOUNT,
+      select_accounts: GOOGLE_ADS_ACCOUNT,
     });
 
     const res = await fetch(`${WINDSOR_API}?${params}`);

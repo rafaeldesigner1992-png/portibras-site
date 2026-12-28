@@ -1,5 +1,14 @@
 [
  {
+  "numero": 233,
+  "data": "2026-12-28",
+  "titulo": "correção da sincronização automática do Google Ads",
+  "hash": "",
+  "itens": [
+   "Função sync-google-ads passa a usar o endereço correto da API do Windsor (antes retornava erro 404)"
+  ]
+ },
+ {
   "numero": 232,
   "data": "2026-12-28",
   "titulo": "origem do lead automática (site e WhatsApp)",
