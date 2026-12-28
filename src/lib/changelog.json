@@ -1,5 +1,17 @@
 [
  {
+  "numero": 231,
+  "data": "2026-12-28",
+  "titulo": "marketing automático, fase 1: origem do lead e funil por canal",
+  "hash": "",
+  "itens": [
+   "Campo \"Origem do lead\" (e campanha) no CRM, com etiqueta colorida no card",
+   "Hunter e cards vindos da base de clientes já nascem com origem",
+   "Painel \"Funil de entrada por origem\" na página Marketing, com custo por lead e por fechamento do Google Ads",
+   "Histórico do Google Ads (set–dez/2026) pronto para carregar no painel"
+  ]
+ },
+ {
   "numero": 230,
   "data": "2026-12-28",
   "titulo": "página Versões e melhorias (administrador)",

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
+import { FunilOrigem } from "@/components/painel/FunilOrigem";
 
 export const Route = createFileRoute("/painel/marketing")({
   component: MarketingPage,
@@ -358,6 +359,12 @@ function MarketingPage() {
           {erro}
         </div>
       )}
+
+      {/* ── Funil de entrada por origem (leads do CRM x gasto em anúncios da Portibras) ── */}
+      <FunilOrigem
+        dias={periodo === "hoje" ? 1 : Number(periodo)}
+        gastoAds={dados.filter(d => !/buskas/i.test(d.campaign)).reduce((t, d) => t + Number(d.spend || 0), 0)}
+      />
 
       {/* ── Sem dados ── */}
       {!carregando && semDados && !erro && (

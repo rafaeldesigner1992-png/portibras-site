@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
+import { inserirLeadComOrigem } from "@/lib/origemLead";
 import { MapaCliente } from "@/components/painel/MapaCliente";
 import { ServicosDoCliente } from "@/components/painel/ServicosDoCliente";
 import { PastaDriveCliente, SeloDrive } from "@/components/painel/PastaDriveCliente";
@@ -428,7 +429,8 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
       }
 
       // Primeiro insert sem cliente_id (caso a coluna ainda não exista no banco)
-      const { data: novoLead, error } = await supabase.from("crm_leads").insert({
+      const { data: novoLead, error } = await inserirLeadComOrigem({
+        origem: "base_clientes",
         nome: cliente.sindico || cliente.nome,
         empresa: cliente.nome,
         cnpj: cliente.cnpj?.replace(/\D/g, "") || "",
@@ -438,7 +440,7 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
         endereco_fiscal: endereco,
         endereco_atendimento: endereco,
         observacoes: "",
-      }).select("id").single();
+      });
 
       if (error) {
         alert(`Erro ao criar card: ${error.message}`);

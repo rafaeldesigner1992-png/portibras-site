@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ORIGENS, origemDe, inserirLeadComOrigem, atualizarLeadComOrigem } from "@/lib/origemLead";
 import { MedidorMeta } from "@/components/painel/MedidorMeta";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { useAuth } from "@/hooks/useAuth";
@@ -61,6 +62,8 @@ interface Lead {
   data_inicio: string | null;
   data_fechamento: string | null;
   orcamento_conta_azul_id: string | null;
+  origem?: string | null;
+  campanha?: string | null;
 }
 
 interface ClienteVinculado {
@@ -2691,7 +2694,8 @@ function CrmPage() {
         const chave = chaveCliente({ cnpj: r["cnpj"], empresa: r["empresa"] || r["title"], nome });
         if (chave && abertos.has(chave)) { repetidos++; continue; }
         if (chave) abertos.add(chave);
-        await supabase.from("crm_leads").insert({
+        await inserirLeadComOrigem({
+          origem: "hunter",
           nome,
           empresa:              r["empresa"]  || r["title"] || "",
           cnpj:                 (r["cnpj"] || "").replace(/\D/g, ""),
@@ -3268,7 +3272,7 @@ function CrmPage() {
       }
     } else {
       setSelecionado(null);
-      setForm({ nome: "", empresa: "", cnpj: "", telefone: "", email: "", etapa: "prospecto", valor_estimado: null, tipo_negocio: null, observacoes: "", prazo: null, proximo_contato: null, endereco_fiscal: "", endereco_atendimento: "", cliente_id: null });
+      setForm({ nome: "", empresa: "", cnpj: "", telefone: "", email: "", etapa: "prospecto", valor_estimado: null, tipo_negocio: null, observacoes: "", prazo: null, proximo_contato: null, endereco_fiscal: "", endereco_atendimento: "", cliente_id: null, origem: null, campanha: null });
     }
     setModal(true);
   }
@@ -3369,9 +3373,11 @@ function CrmPage() {
       proximo_contato: form.proximo_contato ?? null,
       endereco_fiscal: form.endereco_fiscal,
       endereco_atendimento: form.endereco_atendimento,
+      origem: form.origem || null,
+      campanha: form.origem === "google_ads" ? (form.campanha || null) : null,
     };
     if (selecionado) {
-      await supabase.from("crm_leads").update({ ...payload, cliente_id: clienteId }).eq("id", selecionado.id);
+      await atualizarLeadComOrigem(selecionado.id, { ...payload, cliente_id: clienteId });
     } else {
       const chaveNova = chaveCliente(payload);
       const jaTem = chaveNova ? leads.find((l) => l.etapa !== "fechado" && l.etapa !== "perdido" && chaveCliente(l) === chaveNova) : undefined;
@@ -3379,7 +3385,7 @@ function CrmPage() {
         setToast({ msg: `Já existe um card em aberto para este cliente (${jaTem.empresa || jaTem.nome}). Use o existente para não duplicar.`, tipo: "erro" });
         return;
       }
-      const { data: novo } = await supabase.from("crm_leads").insert({ ...payload, data_inicio: new Date().toISOString() }).select("id").single();
+      const { data: novo } = await inserirLeadComOrigem({ ...payload, data_inicio: new Date().toISOString() });
       if (novo?.id && clienteId) {
         await supabase.from("crm_leads").update({ cliente_id: clienteId }).eq("id", novo.id);
       }
@@ -4125,6 +4131,7 @@ function CrmPage() {
                       <div className="min-w-0">
                         <p className="text-[15px] font-semibold leading-snug text-gray-900">{lead.nome}</p>
                         {lead.empresa && <p className="text-xs text-gray-500">{lead.empresa}</p>}
+                        {origemDe(lead.origem) && <span className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${origemDe(lead.origem)!.cor}`}>{origemDe(lead.origem)!.label}</span>}
                       </div>
                       <div className="flex flex-shrink-0 items-center gap-1">
                         {tipo === "manutencao" && <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-700">12×</span>}
@@ -4691,6 +4698,24 @@ function CrmPage() {
                     className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1a6b2f]" />
                 </div>
               ))}
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className={form.origem === "google_ads" ? "" : "col-span-2"}>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Origem do lead <span className="font-normal text-gray-400">(de onde veio?)</span></label>
+                  <select value={form.origem ?? ""} onChange={e => setForm({ ...form, origem: e.target.value || null })}
+                    className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1a6b2f]">
+                    <option value="">Não informado</option>
+                    {ORIGENS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </div>
+                {form.origem === "google_ads" && (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700">Campanha</label>
+                    <input type="text" value={form.campanha ?? ""} onChange={e => setForm({ ...form, campanha: e.target.value })} placeholder="Nome da campanha"
+                      className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#1a6b2f]" />
+                  </div>
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
