@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
+import { MapaCliente } from "@/components/painel/MapaCliente";
 import { ServicosDoCliente } from "@/components/painel/ServicosDoCliente";
 import { PastaDriveCliente, SeloDrive } from "@/components/painel/PastaDriveCliente";
 import { garantirPastaDrive } from "@/lib/campoRelatorio";
@@ -398,11 +399,11 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
   cliente: Cliente;
   onClose: () => void;
   onEdit: () => void;
-  abaInicial?: "dados" | "crm" | "atendimentos" | "ltv" | "visitas";
+  abaInicial?: "dados" | "crm" | "atendimentos" | "ltv" | "visitas" | "mapa";
 }) {
   const [propostas, setPropostas] = useState<PropostaResumida[]>([]);
   const [atendimentos, setAtendimentos] = useState<AtendimentoResumido[]>([]);
-  const [aba, setAba] = useState<"dados"|"crm"|"atendimentos"|"ltv"|"visitas">(abaInicial ?? "dados");
+  const [aba, setAba] = useState<"dados"|"crm"|"atendimentos"|"ltv"|"visitas"|"mapa">(abaInicial ?? "dados");
   const [vendas, setVendas] = useState<VendaCA[]>([]);
   const [custos, setCustos] = useState<{ dia: string; valor: number; total_dia: number; n_clientes: number }[]>([]);
   const [criandoLead, setCriandoLead] = useState(false);
@@ -512,7 +513,7 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
 
       {/* Abas */}
       <div className="flex border-b border-gray-100">
-        {([["dados","Dados",FileText],["crm","CRM",ChevronRight],["atendimentos","Atend.",Wrench],["visitas","Visitas",ClipboardCheck],["ltv","LTV",TrendingUp]] as const).map(([id, label, Icon]) => (
+        {([["dados","Dados",FileText],["crm","CRM",ChevronRight],["atendimentos","Atend.",Wrench],["visitas","Visitas",ClipboardCheck],["mapa","Mapa",MapPin],["ltv","LTV",TrendingUp]] as const).map(([id, label, Icon]) => (
           <button key={id} onClick={() => setAba(id)}
             className={cn("flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors",
               aba === id ? "border-b-2 border-[#1a6b2f] text-[#1a6b2f]" : "text-gray-500 hover:text-gray-700"
@@ -612,6 +613,8 @@ function PainelDetalhe({ cliente, onClose, onEdit, abaInicial }: {
         )}
 
         {aba === "visitas" && <ServicosDoCliente clienteId={cliente.id} clienteNome={cliente.nome} />}
+
+        {aba === "mapa" && <MapaCliente clienteId={cliente.id} clienteNome={cliente.nome} />}
 
         {aba === "atendimentos" && (
           <div className="space-y-2">

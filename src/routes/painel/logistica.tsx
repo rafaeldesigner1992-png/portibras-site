@@ -7,6 +7,7 @@ import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
 import { AgenteLogistica } from "@/components/painel/AgenteLogistica";
 import { useSinaisConversa, SinalConversa, PilulaProgresso, MedidorEntrega, EtapasEntrega, TileDado, corDaEntrega, type PassoEntrega } from "@/components/painel/LogisticaVisual";
 import { useState, useEffect, useMemo } from "react";
+import { MATERIAIS } from "@/lib/campoOffline";
 import { supabase } from "@/lib/supabase";
 import {
   Package, Plus, AlertTriangle, X, ShoppingCart,
@@ -492,6 +493,8 @@ interface ItemAquisicao {
   unidade: string;
   custo_unitario: number | null;
   fornecedor: string | null;
+  fabricante?: string | null;
+  material_chave?: string | null;
   link_compra: string | null;
   status: "pendente" | "pedido" | "recebido";
   observacoes: string | null;
@@ -1017,7 +1020,7 @@ function LogisticaPage() {
   const [custoEditando, setCustoEditando] = useState<PedidoCusto | null>(null);
   const [aquisicoes, setAquisicoes] = useState<ItemAquisicao[]>([]);
   const [carregandoAquis, setCarregandoAquis] = useState(false);
-  const [formAquis, setFormAquis] = useState({ nome: "", quantidade: "1", unidade: "un", custo_unitario: "", fornecedor: "", link_compra: "", observacoes: "" });
+  const [formAquis, setFormAquis] = useState({ nome: "", quantidade: "1", unidade: "un", custo_unitario: "", fornecedor: "", fabricante: "", material_chave: "", link_compra: "", observacoes: "" });
   const [buscaSupAquis, setBuscaSupAquis] = useState("");
   const [supAquisAberto, setSupAquisAberto] = useState(false);
   const [supSelecionado, setSupSelecionado] = useState<Suprimento | null>(null);
@@ -2144,12 +2147,14 @@ function LogisticaPage() {
       unidade: formAquis.unidade || "un",
       custo_unitario: formAquis.custo_unitario ? parseFloat(formAquis.custo_unitario.replace(",", ".")) : null,
       fornecedor: formAquis.fornecedor || null,
+      ...(formAquis.fabricante.trim() ? { fabricante: formAquis.fabricante.trim() } : {}),
+      ...(formAquis.material_chave ? { material_chave: formAquis.material_chave } : {}),
       link_compra: formAquis.link_compra || null,
       observacoes: formAquis.observacoes || null,
       status: "pendente",
     }).select().single();
     if (data) setAquisicoes(aq => [...aq, data as ItemAquisicao]);
-    setFormAquis({ nome: "", quantidade: "1", unidade: "un", custo_unitario: "", fornecedor: "", link_compra: "", observacoes: "" });
+    setFormAquis({ nome: "", quantidade: "1", unidade: "un", custo_unitario: "", fornecedor: "", fabricante: "", material_chave: "", link_compra: "", observacoes: "" });
     setSupSelecionado(null);
     setBuscaSupAquis("");
     setSalvandoAquis(false);
@@ -4141,6 +4146,7 @@ function LogisticaPage() {
                                   <div className="flex items-center gap-3 text-xs text-gray-400">
                                     {a.custo_unitario != null && <span>{fmt(a.custo_unitario)}/un</span>}
                                     {a.fornecedor && <span>{a.fornecedor}</span>}
+                                    {a.fabricante && <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 font-medium">Fab.: {a.fabricante}</span>}
                                     {a.link_compra && <a href={a.link_compra} target="_blank" rel="noopener noreferrer" className="text-[#1a6b2f] hover:underline flex items-center gap-0.5"><ExternalLink className="h-3 w-3" />Link</a>}
                                   </div>
                                 </div>
@@ -4272,6 +4278,20 @@ function LogisticaPage() {
                               )}
                             </div>
                           )}
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-[10px] text-gray-400 mb-1 block">Fabricante da peça (marca)</label>
+                              <input className="input-field text-sm" placeholder="Ex.: Papaiz, Stam…" value={formAquis.fabricante} onChange={e => setFormAquis(f => ({ ...f, fabricante: e.target.value }))} />
+                            </div>
+                            <div>
+                              <label className="text-[10px] text-gray-400 mb-1 block">Tipo de peça (p/ durabilidade)</label>
+                              <select className="input-field text-sm" value={formAquis.material_chave} onChange={e => setFormAquis(f => ({ ...f, material_chave: e.target.value }))}>
+                                <option value="">— não é peça da porta —</option>
+                                {MATERIAIS.map(m => <option key={m.k} value={m.k}>{m.l}</option>)}
+                              </select>
+                            </div>
+                          </div>
 
                           <button
                             onClick={salvarAquisicao}
