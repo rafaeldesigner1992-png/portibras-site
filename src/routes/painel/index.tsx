@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { ClientesIndicadores } from "@/components/painel/ClientesIndicadores";
 import { RankingTop3 } from "@/components/painel/RankingTop3";
 import { useFuncionalidades } from "@/lib/funcionalidades";
 import { PainelIA } from "@/components/painel/PainelIA";
@@ -123,60 +124,6 @@ function DonutChart({
   );
 }
 
-
-// ─── Clientes: painel de indicadores em barras ───────────
-const PADROES: Record<string, React.CSSProperties> = {
-  pontos: { backgroundColor: "#0c0f0d", backgroundImage: "radial-gradient(circle, #5b605d 38%, transparent 42%)", backgroundSize: "14px 14px" },
-  listras: { backgroundColor: "#0c0f0d", backgroundImage: "repeating-linear-gradient(135deg, #3a3d3b 0 5px, #0c0f0d 5px 12px)" },
-  brilho: { background: "radial-gradient(120% 90% at 50% 0%, #d9f26a 0%, #7fbf3a 45%, #1d3b12 100%)" },
-  grade: { backgroundColor: "#0c0f0d", backgroundImage: "linear-gradient(#3a3d3b 1px, transparent 1px), linear-gradient(90deg, #3a3d3b 1px, transparent 1px)", backgroundSize: "12px 12px" },
-  ondas: { backgroundColor: "#0c0f0d", backgroundImage: "repeating-radial-gradient(circle at 50% 120%, #4a4f4c 0 2px, #0c0f0d 2px 10px)" },
-  azul: { background: "radial-gradient(120% 90% at 50% 0%, #7fe3ff 0%, #2f8fc7 45%, #0f2a3d 100%)" },
-};
-
-function ClientesIndicadores({ loading, d }: { loading: boolean; d: DashboardData | null }) {
-  const [cresceu, setCresceu] = useState(false);
-  const celular = useMediaQuery("(max-width: 639px)");
-  useEffect(() => { if (!loading) { const t = setTimeout(() => setCresceu(true), 60); return () => clearTimeout(t); } }, [loading]);
-  const total = d?.totalClientes ?? 0;
-  const itens: { v: number; label: string; ajuda: string; padrao: string }[] = [
-    { v: total, label: "Clientes totais", ajuda: `Mesmo número do Banco de Clientes${(d?.clientesProspects ?? 0) > 0 ? ` (inclui ${d?.clientesProspects} prospect${d?.clientesProspects !== 1 ? "s" : ""})` : ""}`, padrao: "pontos" },
-    { v: d?.clientesAtivos ?? 0, label: "Clientes ativos", ajuda: "Venda faturada nos últimos 6 meses", padrao: "brilho" },
-    { v: d?.clientesInativos ?? 0, label: "Clientes inativos", ajuda: "Sem venda faturada em 6 meses", padrao: "listras" },
-    { v: d?.clientesNaLogistica ?? 0, label: "Na logística", ajuda: "Com serviço em aberto", padrao: "azul" },
-    { v: d?.clientesAtivosSemServico ?? 0, label: "Ativos sem serviço em aberto", ajuda: "Oportunidade de novo serviço", padrao: "grade" },
-    { v: d?.clientesParaRenovar ?? 0, label: "Para renovação", ajuda: "Renovação em aberto (inclui vencidas)", padrao: "ondas" },
-  ];
-  return (
-    <div className="rounded-3xl bg-[#050706] p-4 text-white shadow-sm sm:p-7">
-      <h2 className="mb-4 text-base font-light tracking-wide text-white/90 sm:mb-6 sm:text-lg">Indicadores de clientes</h2>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-6">
-        {itens.map((it) => {
-          const pct = total > 0 ? it.v / total : 0;
-          const altura = cresceu ? (celular ? Math.max(30, Math.round(pct * 96)) : Math.max(48, Math.round(pct * 170))) : 0;
-          return (
-            <div key={it.label} className="flex min-w-0 flex-col justify-end">
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-extralight tabular-nums leading-none sm:text-6xl">{loading ? "—" : it.v}</span>
-                {!loading && it.label !== "Clientes totais" && <span className="text-xs font-light text-white/70 sm:text-base">{Math.round(pct * 100)}%</span>}
-              </div>
-              <p className="mt-1 text-xs font-light leading-tight text-white/60 sm:mt-1.5 sm:text-sm">{it.label}</p>
-              <div className="mt-2 flex h-[96px] items-end sm:mt-3 sm:h-[170px]">
-                <div className="w-full rounded-[16px] transition-[height] duration-[900ms] ease-out" style={{ ...PADROES[it.padrao], height: altura }} />
-              </div>
-              <p className="mt-1.5 text-[10px] leading-snug text-white/35 sm:mt-2 sm:text-[11px]">{it.ajuda}</p>
-            </div>
-          );
-        })}
-      </div>
-      {!loading && (
-        <p className="mt-4 text-[10px] leading-relaxed text-white/40 sm:mt-6 sm:text-xs">
-          Ativo = venda FATURADA no Conta Azul nos últimos 6 meses (ou marcado com "Manter este status"). Orçamento não conta. Os números são os mesmos do Banco de Clientes. Fechados no CRM em 6 meses: {d?.fechados6m}.
-        </p>
-      )}
-    </div>
-  );
-}
 
 // ─── KPI Card ───────────────────────────────────────────
 function KPICard({
