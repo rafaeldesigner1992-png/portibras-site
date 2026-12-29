@@ -7,8 +7,10 @@ const num = (t: string) => { const n = parseFloat(String(t).replace(/\./g, "").r
 const txt = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
 
 type Sup = { id: string; nome: string; codigo: string | null; categoria: string | null; unidade: string; custo_unitario: number; mo_unitario: number | null; tempo_instalacao_min: number; tipo?: string | null };
-type Lig = { id: string; servico_id: string; material_id: string; quantidade: number };
-type FormL = { material_id: string; quantidade: string };
+type Cons = { id: string; nome: string; unidade_compra: string; custo_unidade: number; uso_por_porta: number };
+type Lig = { id: string; servico_id: string; material_id: string | null; consumivel_id: string | null; quantidade: number };
+// ref: "p:<id>" produto do catálogo · "c:<id>" material de uso comum
+type FormL = { ref: string; quantidade: string };
 type Form = { nome: string; codigo: string; unidade: string; mo: string; tempo: string; materiais: FormL[] };
 const VAZIO: Form = { nome: "", codigo: "", unidade: "un", mo: "", tempo: "", materiais: [] };
 
@@ -18,16 +20,19 @@ export function ServicosCatalogo() {
   const [falta, setFalta] = useState(false);
   const [todos, setTodos] = useState<Sup[]>([]);
   const [ligs, setLigs] = useState<Lig[]>([]);
+  const [cons, setCons] = useState<Cons[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
   const carregar = useCallback(async () => {
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       supabase.from("logistica_suprimentos").select("id,nome,codigo,categoria,unidade,custo_unitario,mo_unitario,tempo_instalacao_min,tipo").order("nome"),
-      supabase.from("logistica_servico_materiais").select("id,servico_id,material_id,quantidade"),
+      supabase.from("logistica_servico_materiais").select("id,servico_id,material_id,consumivel_id,quantidade"),
+      supabase.from("logistica_consumiveis").select("id,nome,unidade_compra,custo_unidade,uso_por_porta").eq("ativo", true).order("nome"),
     ]);
     if (a.error || b.error) { setFalta(true); setCarregando(false); return; }
+    setCons(((c.data ?? []) as Cons[]).map((x) => ({ ...x, custo_unidade: Number(x.custo_unidade) || 0, uso_por_porta: Number(x.uso_por_porta) || 0 })));
     setTodos(((a.data ?? []) as Sup[]).map((s) => ({ ...s, custo_unitario: Number(s.custo_unitario) || 0, mo_unitario: s.mo_unitario != null ? Number(s.mo_unitario) : null })));
     setLigs(((b.data ?? []) as Lig[]).map((l) => ({ ...l, quantidade: Number(l.quantidade) || 0 })));
     setCarregando(false);
@@ -36,14 +41,18 @@ export function ServicosCatalogo() {
 
   const servicos = useMemo(() => todos.filter((s) => s.tipo === "servico"), [todos]);
   const produtos = useMemo(() => todos.filter((s) => s.tipo !== "servico"), [todos]);
-  const matDe = useCallback((sid: string) => ligs.filter((l) => l.servico_id === sid).map((l) => ({ ...l, mat: todos.find((t) => t.id === l.material_id) })), [ligs, todos]);
-  const custoMat = (sid: string) => matDe(sid).reduce((t, l) => t + l.quantidade * (l.mat?.custo_unitario ?? 0), 0);
+  const matDe = useCallback((sid: string) => ligs.filter((l) => l.servico_id === sid).map((l) => {
+    const p = l.material_id ? todos.find((t) => t.id === l.material_id) : null; const c = l.consumivel_id ? cons.find((t) => t.id === l.consumivel_id) : null;
+    return { ...l, nome: p?.nome ?? c?.nome ?? null, custo: p?.custo_unitario ?? c?.custo_unidade ?? 0, comum: !!l.consumivel_id };
+  }), [ligs, todos, cons]);
+  const custoMat = (sid: string) => matDe(sid).reduce((t, l) => t + l.quantidade * l.custo, 0);
+  const custoRef = (ref: string) => (ref.startsWith("p:") ? produtos.find((x) => x.id === ref.slice(2))?.custo_unitario : cons.find((x) => x.id === ref.slice(2))?.custo_unidade) ?? 0;
 
   function editar(s: Sup) {
     setEditId(s.id);
-    setForm({ nome: s.nome, codigo: s.codigo ?? "", unidade: s.unidade, mo: txt(s.mo_unitario), tempo: txt(s.tempo_instalacao_min || null), materiais: matDe(s.id).map((l) => ({ material_id: l.material_id, quantidade: txt(l.quantidade) })) });
+    setForm({ nome: s.nome, codigo: s.codigo ?? "", unidade: s.unidade, mo: txt(s.mo_unitario), tempo: txt(s.tempo_instalacao_min || null), materiais: matDe(s.id).map((l) => ({ ref: l.consumivel_id ? "c:" + l.consumivel_id : "p:" + l.material_id, quantidade: txt(l.quantidade) })) });
   }
-  const custoForm = form ? form.materiais.reduce((t, l) => t + num(l.quantidade) * (produtos.find((p) => p.id === l.material_id)?.custo_unitario ?? 0), 0) : 0;
+  const custoForm = form ? form.materiais.reduce((t, l) => t + num(l.quantidade) * custoRef(l.ref), 0) : 0;
 
   async function salvar() {
     if (!form || !form.nome.trim()) return;
@@ -53,11 +62,11 @@ export function ServicosCatalogo() {
     if (editId) { const r = await supabase.from("logistica_suprimentos").update(payload).eq("id", editId); if (r.error) { setSalvando(false); alert(r.error.message); return; } }
     else { const r = await supabase.from("logistica_suprimentos").insert(payload).select("id").single(); if (r.error || !r.data) { setSalvando(false); alert(r.error?.message ?? "Erro"); return; } id = r.data.id as string; }
     await supabase.from("logistica_servico_materiais").delete().eq("servico_id", id!);
-    const linhas = form.materiais.filter((l) => l.material_id && num(l.quantidade) > 0);
+    const linhas = form.materiais.filter((l) => l.ref && num(l.quantidade) > 0);
     if (linhas.length) {
-      const m = new Map<string, number>(); linhas.forEach((l) => m.set(l.material_id, (m.get(l.material_id) ?? 0) + num(l.quantidade)));
-      const r = await supabase.from("logistica_servico_materiais").insert([...m.entries()].map(([material_id, quantidade]) => ({ servico_id: id, material_id, quantidade })));
-      if (r.error) alert("O serviço foi salvo, mas os materiais não: " + r.error.message);
+      const m = new Map<string, number>(); linhas.forEach((l) => m.set(l.ref, (m.get(l.ref) ?? 0) + num(l.quantidade)));
+      const r = await supabase.from("logistica_servico_materiais").insert([...m.entries()].map(([ref, quantidade]) => ({ servico_id: id, material_id: ref.startsWith("p:") ? ref.slice(2) : null, consumivel_id: ref.startsWith("c:") ? ref.slice(2) : null, quantidade })));
+      if (r.error) alert("O serviço foi salvo, mas os materiais não: " + r.error.message + (/consumivel_id/i.test(r.error.message) ? "\n\nRode o SQL 20270128_servico_consumiveis.sql no Supabase." : ""));
     }
     setSalvando(false); setForm(null); setEditId(null); await carregar();
   }
@@ -84,7 +93,7 @@ export function ServicosCatalogo() {
               return (
                 <tr key={s.id} className="align-top hover:bg-gray-50/60">
                   <td className="px-4 py-3"><p className="font-medium text-gray-900">{s.nome}</p><p className="text-xs text-gray-400">por {s.unidade}{s.tempo_instalacao_min > 0 && ` · ${s.tempo_instalacao_min} min`}{s.codigo && ` · ${s.codigo}`}</p></td>
-                  <td className="px-4 py-3 text-xs text-gray-600">{ms.length === 0 ? <span className="text-gray-300">—</span> : <><p className="font-semibold text-gray-800">{brl(cm)}</p>{ms.map((l) => <p key={l.id}>{String(l.quantidade).replace(".", ",")}× {l.mat?.nome ?? "material removido"}</p>)}</>}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{ms.length === 0 ? <span className="text-gray-300">—</span> : <><p className="font-semibold text-gray-800">{brl(cm)}</p>{ms.map((l) => <p key={l.id}>{String(l.quantidade).replace(".", ",")}× {l.nome ?? "material removido"}{l.comum && <span className="text-gray-400"> (uso comum)</span>} · {brl(l.quantidade * l.custo)}</p>)}</>}</td>
                   <td className="px-4 py-3 font-semibold text-gray-800">{brl(mo)}</td>
                   <td className="px-4 py-3 font-bold text-emerald-700">{brl(cm + mo)}</td>
                   <td className="px-4 py-3"><div className="flex justify-end gap-1"><button onClick={() => editar(s)} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil className="h-3.5 w-3.5" /></button><button onClick={() => void excluir(s)} className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button></div></td>
@@ -108,19 +117,23 @@ export function ServicosCatalogo() {
               <label className="block">Código / Ref.<input className={campo} value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} /></label>
               <div>
                 <p className="mb-1 font-medium">Materiais gastos em 1 {form.unidade}</p>
-                {form.materiais.length === 0 && <p className="mb-2 text-xs text-gray-400">Nenhum material. Adicione os produtos do catálogo que o serviço consome.</p>}
-                {form.materiais.map((l, i) => {
-                  const p = produtos.find((x) => x.id === l.material_id);
-                  return (
-                    <div key={i} className="mb-2 flex items-center gap-2">
-                      <select className={campo} value={l.material_id} onChange={(e) => setForm({ ...form, materiais: form.materiais.map((x, j) => j === i ? { ...x, material_id: e.target.value } : x) })}><option value="">Escolha o material…</option>{produtos.map((x) => <option key={x.id} value={x.id}>{x.nome} · {brl(x.custo_unitario)}/{x.unidade}</option>)}</select>
-                      <input className={campo + " !w-20 text-right"} inputMode="decimal" value={l.quantidade} onChange={(e) => setForm({ ...form, materiais: form.materiais.map((x, j) => j === i ? { ...x, quantidade: e.target.value } : x) })} placeholder="Qtd" />
-                      <span className="w-20 shrink-0 text-right text-xs tabular-nums text-gray-500">{p ? brl(num(l.quantidade) * p.custo_unitario) : ""}</span>
-                      <button onClick={() => setForm({ ...form, materiais: form.materiais.filter((_, j) => j !== i) })} className="text-gray-400 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
-                    </div>
-                  );
-                })}
-                <button onClick={() => setForm({ ...form, materiais: [...form.materiais, { material_id: "", quantidade: "1" }] })} className="text-xs font-semibold text-[#1a6b2f] hover:underline">+ Adicionar material</button>
+                {form.materiais.length === 0 && <p className="mb-2 text-xs text-gray-400">Nenhum material. Adicione produtos do catálogo e materiais de uso comum (lubrificante, parafusos…) que o serviço consome.</p>}
+                {form.materiais.map((l, i) => (
+                  <div key={i} className="mb-2 flex items-center gap-2">
+                    <select className={campo} value={l.ref} onChange={(e) => {
+                      const ref = e.target.value; const c = ref.startsWith("c:") ? cons.find((x) => x.id === ref.slice(2)) : null;
+                      setForm({ ...form, materiais: form.materiais.map((x, j) => j === i ? { ref, quantidade: c && c.uso_por_porta > 0 ? txt(Math.round(c.uso_por_porta * 1000) / 1000) : x.quantidade } : x) });
+                    }}>
+                      <option value="">Escolha o material…</option>
+                      <optgroup label="Produtos do catálogo">{produtos.map((x) => <option key={x.id} value={"p:" + x.id}>{x.nome} · {brl(x.custo_unitario)}/{x.unidade}</option>)}</optgroup>
+                      <optgroup label="Materiais de uso comum (Compras)">{cons.map((x) => <option key={x.id} value={"c:" + x.id}>{x.nome} · {brl(x.custo_unidade)}/{x.unidade_compra}</option>)}</optgroup>
+                    </select>
+                    <input className={campo + " !w-20 text-right"} inputMode="decimal" value={l.quantidade} onChange={(e) => setForm({ ...form, materiais: form.materiais.map((x, j) => j === i ? { ...x, quantidade: e.target.value } : x) })} placeholder="Qtd" />
+                    <span className="w-20 shrink-0 text-right text-xs tabular-nums text-gray-500">{l.ref ? brl(num(l.quantidade) * custoRef(l.ref)) : ""}</span>
+                    <button onClick={() => setForm({ ...form, materiais: form.materiais.filter((_, j) => j !== i) })} className="text-gray-400 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                ))}
+                <button onClick={() => setForm({ ...form, materiais: [...form.materiais, { ref: "", quantidade: "1" }] })} className="text-xs font-semibold text-[#1a6b2f] hover:underline">+ Adicionar material</button>
               </div>
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Custo de 1 {form.unidade}: materiais <b>{brl(custoForm)}</b> + mão de obra <b>{brl(num(form.mo))}</b> = <b>{brl(custoForm + num(form.mo))}</b></p>
             </div>
@@ -147,14 +160,16 @@ export function LancarServicoNoPedido({ pedidoId, custos, onMudou }: { pedidoId:
     void (async () => {
       const [a, b] = await Promise.all([
         supabase.from("logistica_suprimentos").select("id,nome,codigo,categoria,unidade,custo_unitario,mo_unitario,tempo_instalacao_min,tipo").eq("tipo", "servico").order("nome"),
-        supabase.from("logistica_servico_materiais").select("servico_id,quantidade,material:material_id(nome,custo_unitario,unidade)"),
+        supabase.from("logistica_servico_materiais").select("servico_id,quantidade,material:material_id(nome,custo_unitario,unidade),consumivel:consumivel_id(nome,custo_unidade,unidade_compra)"),
       ]);
       if (a.error || b.error) { setSemSql(true); return; }
       setServicos(((a.data ?? []) as Sup[]).map((s) => ({ ...s, custo_unitario: Number(s.custo_unitario) || 0, mo_unitario: s.mo_unitario != null ? Number(s.mo_unitario) : null })));
       const m: typeof mats = {};
-      for (const l of (b.data ?? []) as unknown as { servico_id: string; quantidade: number; material: { nome: string; custo_unitario: number; unidade: string } | { nome: string; custo_unitario: number; unidade: string }[] | null }[]) {
-        const mat = Array.isArray(l.material) ? l.material[0] : l.material; if (!mat) continue;
-        (m[l.servico_id] ??= []).push({ nome: mat.nome, custo: Number(mat.custo_unitario) || 0, unidade: mat.unidade, quantidade: Number(l.quantidade) || 0 });
+      for (const l of (b.data ?? []) as unknown as { servico_id: string; quantidade: number; material: { nome: string; custo_unitario: number; unidade: string } | { nome: string; custo_unitario: number; unidade: string }[] | null; consumivel: { nome: string; custo_unidade: number; unidade_compra: string } | { nome: string; custo_unidade: number; unidade_compra: string }[] | null }[]) {
+        const mat = Array.isArray(l.material) ? l.material[0] : l.material;
+        const cn = Array.isArray(l.consumivel) ? l.consumivel[0] : l.consumivel;
+        if (mat) (m[l.servico_id] ??= []).push({ nome: mat.nome, custo: Number(mat.custo_unitario) || 0, unidade: mat.unidade, quantidade: Number(l.quantidade) || 0 });
+        else if (cn) (m[l.servico_id] ??= []).push({ nome: cn.nome + " (uso comum)", custo: Number(cn.custo_unidade) || 0, unidade: cn.unidade_compra, quantidade: Number(l.quantidade) || 0 });
       }
       setMats(m);
     })();

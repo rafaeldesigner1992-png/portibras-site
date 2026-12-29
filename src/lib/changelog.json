@@ -1,5 +1,16 @@
 [
   {
+    "numero": 261,
+    "data": "2026-12-29",
+    "titulo": "Serviços do catálogo levam materiais de uso comum (lubrificantes, parafusos)",
+    "hash": "",
+    "itens": [
+      "No serviço, a lista de materiais aceita produtos do catálogo e materiais de uso comum de Compras, com o custo já cadastrado; o custo do serviço soma tudo",
+      "Lançamento no card do pedido também puxa os materiais de uso comum",
+      "SQL 20270128_servico_consumiveis.sql"
+    ]
+  },
+  {
     "numero": 260,
     "data": "2026-12-29",
     "titulo": "Catálogo com Serviços (mão de obra + materiais) e lançamento no card do pedido",
