@@ -1,5 +1,16 @@
 [
  {
+  "numero": 237,
+  "data": "2026-12-29",
+  "titulo": "Custos do pedido: material vem dos materiais do próprio pedido",
+  "hash": "",
+  "itens": [
+   "Na aba Custos, categoria Material passa a escolher entre os materiais do pedido (descrição, quantidade e valor vêm preenchidos)",
+   "Custo unitário do catálogo de Suprimentos preenche a compra automaticamente ao vincular",
+   "Avisa quando o custo de um material já foi lançado"
+  ]
+ },
+ {
   "numero": 236,
   "data": "2026-12-29",
   "titulo": "Plano da Logística: vínculo passa a usar a lista de materiais (Suprimentos)",

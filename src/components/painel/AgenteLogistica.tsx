@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 import { calcularPlano, fmtBR, horasFmt, textoCliente, type Extracao, type TempoServico } from "@/lib/planoEntrega";
 
 type PedidoMin = { id: string; cliente_empresa: string | null; cliente_nome: string | null; data_sinal?: string | null; prazo_entrega?: string | null };
-type Linha = { id: string; nome: string; quantidade: number; unidade: string | null; status: string; fabrica?: string | null; previsao_entrega?: string | null; comprado_em?: string | null; boleto_url?: string | null; nf_url?: string | null; suprimento_id?: string | null };
-type ItemEst = { id: string; nome: string; codigo: string | null; unidade: string | null };
+type Linha = { id: string; nome: string; quantidade: number; unidade: string | null; status: string; fabrica?: string | null; previsao_entrega?: string | null; comprado_em?: string | null; boleto_url?: string | null; nf_url?: string | null; suprimento_id?: string | null; custo_unitario?: number | null };
+type ItemEst = { id: string; nome: string; codigo: string | null; unidade: string | null; custo_unitario: number | null };
 const semAc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const palavras = (t: string) => new Set(semAc(t).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
 // sugere o item da lista de materiais que mais se parece com o nome vendido (o usuário confirma)
@@ -187,7 +187,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
     setCompras((aq.data ?? []) as Linha[]);
   }, [pedido.id]);
   useEffect(() => { void carregar(); }, [carregar]);
-  useEffect(() => { void supabase.from("logistica_suprimentos").select("id,nome,codigo,unidade").order("nome").then(({ data }) => setSuprimentos((data ?? []) as ItemEst[])); }, []);
+  useEffect(() => { void supabase.from("logistica_suprimentos").select("id,nome,codigo,unidade,custo_unitario").order("nome").then(({ data }) => setSuprimentos((data ?? []) as ItemEst[])); }, []);
 
   // grava as escolhas do plano (o que comprar, o que executar, qual item da lista de materiais) sem precisar aprovar
   async function mudarExt(novo: Extracao) {
@@ -203,7 +203,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
       if (m.suprimento_id || m.suprimento_auto === false) return m;
       const sug = sugerirMaterial(m.descricao, suprimentos);
       if (!sug) return m;
-      mudou = true; return { ...m, suprimento_id: sug.id, suprimento_nome: sug.nome, suprimento_auto: true };
+      mudou = true; return { ...m, suprimento_id: sug.id, suprimento_nome: sug.nome, suprimento_auto: true, custo_unitario: m.custo_unitario ?? sug.custo_unitario ?? null };
     });
     if (mudou) void mudarExt({ ...ext, materiais: mats });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -459,7 +459,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
                 </div>
                 {r.forn && r.mat && (
                   <div className="mt-2 flex items-center gap-2">
-                    <select value={r.mat.suprimento_id ?? ""} onChange={(e) => { const it = suprimentos.find((x) => x.id === e.target.value); void mudarExt({ ...ext, materiais: ext.materiais.map((x) => (x === r.mat ? { ...x, suprimento_id: it?.id ?? null, suprimento_nome: it?.nome ?? null, suprimento_auto: false } : x)) }); }}
+                    <select value={r.mat.suprimento_id ?? ""} onChange={(e) => { const it = suprimentos.find((x) => x.id === e.target.value); void mudarExt({ ...ext, materiais: ext.materiais.map((x) => (x === r.mat ? { ...x, suprimento_id: it?.id ?? null, suprimento_nome: it?.nome ?? null, suprimento_auto: false, custo_unitario: it?.custo_unitario ?? x.custo_unitario ?? null } : x)) }); }}
                       className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs">
                       <option value="">Sem vínculo com a lista de materiais</option>
                       {suprimentos.map((it) => <option key={it.id} value={it.id}>{it.nome}{it.codigo ? ` (${it.codigo})` : ""}</option>)}
@@ -506,7 +506,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
                     <input type="checkbox" checked={c.status !== "pendente"} onChange={(e) => void salvarCompra(c.id, e.target.checked ? { status: "pedido", comprado_em: hojeISO() } : { status: "pendente", comprado_em: null })} />
                     {c.nome} <span className="text-gray-400">× {c.quantidade}</span>
                   </label>
-                  <select value={c.suprimento_id ?? ""} onChange={(e) => void salvarCompra(c.id, { suprimento_id: e.target.value || null })} className="max-w-[16rem] rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600" title="Material da lista de materiais (Suprimentos)">
+                  <select value={c.suprimento_id ?? ""} onChange={(e) => { const it = suprimentos.find((x) => x.id === e.target.value); void salvarCompra(c.id, { suprimento_id: e.target.value || null, ...(it && c.custo_unitario == null && it.custo_unitario != null ? { custo_unitario: it.custo_unitario } : {}) }); }} className="max-w-[16rem] rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600" title="Material da lista de materiais (Suprimentos)">
                     <option value="">Sem vínculo com a lista de materiais</option>
                     {suprimentos.map((it) => <option key={it.id} value={it.id}>{it.nome}</option>)}
                   </select>

@@ -532,6 +532,7 @@ interface PedidoCusto {
   automatico: boolean;
   data_referencia: string | null;
   obs: string | null;
+  aquisicao_id?: string | null;
   criado_em: string;
 }
 
@@ -1016,6 +1017,7 @@ function LogisticaPage() {
     valor: "",
     quantidade: "1",
     obs: "",
+    aquisicao_id: "",
   });
   const [custoEditando, setCustoEditando] = useState<PedidoCusto | null>(null);
   const [aquisicoes, setAquisicoes] = useState<ItemAquisicao[]>([]);
@@ -2063,6 +2065,7 @@ function LogisticaPage() {
 
   async function salvarCusto() {
     if (!pedidoAberto || !formCusto.descricao.trim() || !formCusto.valor) return;
+    if (formCusto.categoria === "material" && !formCusto.aquisicao_id) { alert("Escolha o material do pedido. Se ele não está na lista, cadastre primeiro na aba Aquisição."); return; }
     setSalvandoCusto(true);
     const payload = {
       pedido_id: pedidoAberto.id,
@@ -2073,16 +2076,21 @@ function LogisticaPage() {
       quantidade: parseFloat(formCusto.quantidade.replace(",", ".")) || 1,
       obs: formCusto.obs.trim() || null,
       automatico: false,
+      aquisicao_id: formCusto.categoria === "material" ? (formCusto.aquisicao_id || null) : null,
     };
+    // banco ainda sem a coluna do vínculo (SQL 20270122 não rodou): grava sem ela e não perde o custo
+    const semVinculo = ({ aquisicao_id: _a, ...r }: typeof payload) => r;
     if (custoEditando) {
-      const { error } = await supabase.from("pedido_custos").update(payload).eq("id", custoEditando.id);
+      let { error } = await supabase.from("pedido_custos").update(payload).eq("id", custoEditando.id);
+      if (error && /aquisicao_id|column/i.test(error.message)) ({ error } = await supabase.from("pedido_custos").update(semVinculo(payload)).eq("id", custoEditando.id));
       if (error) { console.error("[custos] update error:", error); alert("Erro ao salvar: " + error.message); setSalvandoCusto(false); return; }
       setCustoEditando(null);
     } else {
-      const { error } = await supabase.from("pedido_custos").insert(payload);
+      let { error } = await supabase.from("pedido_custos").insert(payload);
+      if (error && /aquisicao_id|column/i.test(error.message)) ({ error } = await supabase.from("pedido_custos").insert(semVinculo(payload)));
       if (error) { console.error("[custos] insert error:", error); alert("Erro ao salvar: " + error.message); setSalvandoCusto(false); return; }
     }
-    setFormCusto({ categoria: "material", descricao: "", valor: "", quantidade: "1", obs: "" });
+    setFormCusto({ categoria: "material", descricao: "", valor: "", quantidade: "1", obs: "", aquisicao_id: "" });
     // Recarrega direto do banco para garantir lista atualizada
     await carregarCustos(pedidoAberto.id);
     setSalvandoCusto(false);
@@ -4538,6 +4546,7 @@ function LogisticaPage() {
                                             valor: String(c.valor).replace(".", ","),
                                             quantidade: String(c.quantidade).replace(".", ","),
                                             obs: c.obs ?? "",
+                                            aquisicao_id: c.aquisicao_id ?? "",
                                           });
                                         }}
                                         className="rounded-lg p-1 text-gray-300 hover:bg-blue-50 hover:text-blue-500 transition-colors"
@@ -4569,13 +4578,34 @@ function LogisticaPage() {
                             <div className="grid grid-cols-2 gap-2">
                               <select
                                 value={formCusto.categoria}
-                                onChange={e => setFormCusto(f => ({ ...f, categoria: e.target.value as PedidoCusto["categoria"] }))}
+                                onChange={e => setFormCusto(f => ({ ...f, categoria: e.target.value as PedidoCusto["categoria"], ...(e.target.value !== "material" ? { aquisicao_id: "" } : {}) }))}
                                 className="col-span-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#1a6b2f] focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]/20"
                               >
                                 {CATEGORIAS.map(c => (
                                   <option key={c.key} value={c.key}>{c.emoji} {c.label}</option>
                                 ))}
                               </select>
+                              {formCusto.categoria === "material" ? (
+                                <div className="col-span-2 space-y-1">
+                                  <select
+                                    value={formCusto.aquisicao_id}
+                                    onChange={e => {
+                                      const aq = aquisicoes.find(a => a.id === e.target.value);
+                                      setFormCusto(f => aq
+                                        ? { ...f, aquisicao_id: aq.id, descricao: aq.nome, quantidade: String(aq.quantidade).replace(".", ","), valor: aq.custo_unitario != null ? String(aq.custo_unitario).replace(".", ",") : f.valor }
+                                        : { ...f, aquisicao_id: "", descricao: "" });
+                                    }}
+                                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#1a6b2f] focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]/20"
+                                  >
+                                    <option value="">Escolha o material deste pedido*</option>
+                                    {aquisicoes.map(a => {
+                                      const ja = custosPedido.some(c => c.aquisicao_id === a.id && c.id !== custoEditando?.id);
+                                      return <option key={a.id} value={a.id}>{a.nome} × {a.quantidade}{ja ? " — custo já lançado" : ""}</option>;
+                                    })}
+                                  </select>
+                                  {aquisicoes.length === 0 && <p className="text-[11px] text-amber-600">Este pedido ainda não tem materiais. Lance primeiro na aba Plano (Aprovar e lançar) ou em Aquisição.</p>}
+                                </div>
+                              ) : (
                               <input
                                 type="text"
                                 placeholder="Descrição do custo*"
@@ -4583,6 +4613,7 @@ function LogisticaPage() {
                                 onChange={e => setFormCusto(f => ({ ...f, descricao: e.target.value }))}
                                 className="col-span-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm placeholder:text-gray-300 focus:border-[#1a6b2f] focus:outline-none focus:ring-2 focus:ring-[#1a6b2f]/20"
                               />
+                              )}
                               <input
                                 type="text"
                                 inputMode="decimal"
@@ -4612,7 +4643,7 @@ function LogisticaPage() {
                                 <button
                                   onClick={() => {
                                     setCustoEditando(null);
-                                    setFormCusto({ categoria: "material", descricao: "", valor: "", quantidade: "1", obs: "" });
+                                    setFormCusto({ categoria: "material", descricao: "", valor: "", quantidade: "1", obs: "", aquisicao_id: "" });
                                   }}
                                   className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-500 hover:bg-gray-100 transition-colors"
                                 >
