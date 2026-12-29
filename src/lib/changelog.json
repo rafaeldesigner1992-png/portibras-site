@@ -1,5 +1,16 @@
 [
   {
+    "numero": 266,
+    "data": "2026-12-29",
+    "titulo": "Fluxo de caixa: editar o valor direto no dia",
+    "hash": "",
+    "itens": [
+      "Clicar no valor de Entra, Sai ou Gastos mensais de um dia abre o detalhe do que compõe aquele valor",
+      "Em cada item dá para desconsiderar (desmarcar) ou digitar outro valor, só naquele dia; o saldo recalcula na hora",
+      "Dias ajustados ficam marcados com ✎ e o botão 'original' restaura o valor"
+    ]
+  },
+  {
     "numero": 265,
     "data": "2026-12-29",
     "titulo": "Fluxo de caixa: gastos mensais com detalhe e seleção",

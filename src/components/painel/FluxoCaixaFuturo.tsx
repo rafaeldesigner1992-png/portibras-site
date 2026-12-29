@@ -82,25 +82,36 @@ export function FluxoCaixaFuturo() {
     })();
   }, []);
 
+  // Ajustes feitos direto no valor de um dia: itens desconsiderados e valores alterados (valem só para aquele lançamento/dia)
+  const [ign, setIgn] = useState<Set<string>>(new Set());
+  const [alt, setAlt] = useState<Record<string, number>>({});
+  const [diaPop, setDiaPop] = useState<{ dia: string; col: "ent" | "sai" | "fixos" } | null>(null);
+
+  // Todos os lançamentos individuais (com data) de hoje até 3 anos à frente
+  const eventos = useMemo(() => {
+    const fim = addDias(hoje, 1095);
+    const out: { key: string; dia: string; col: "ent" | "sai" | "fixos"; nome: string; detalhe: string; valor: number }[] = [];
+    for (const e of base) {
+      if (e.dia < hoje && !incluidos.has(e.id)) continue;
+      const d = e.dia < hoje ? hoje : e.dia; if (d > fim) continue;
+      out.push({ key: e.id, dia: d, col: e.tipo === "entrada" ? "ent" : "sai", nome: e.descricao || e.origem, detalhe: e.origem + (e.dia < hoje ? ` · venceu em ${dmy(e.dia)}` : ""), valor: e.valor });
+    }
+    const grupos: [boolean, Item[], string][] = [[usarFixos, fixosL, "Custo fixo"], [usarDividas, dividasL, "Dívida"], [usarDist, distL, "Pró-labore/adiantamento"]];
+    let m = hoje.slice(0, 7);
+    while (m <= fim.slice(0, 7)) {
+      const dia = m === hoje.slice(0, 7) ? (hoje > `${m}-10` ? hoje : `${m}-10`) : `${m}-10`;
+      if (dia <= fim) for (const [on, lista, rot] of grupos) if (on) for (const i of lista) if (!excl.has(i.key) && i.valor > 0) out.push({ key: `${i.key}@${dia}`, dia, col: "fixos", nome: i.nome, detalhe: [rot, i.detalhe].filter(Boolean).join(" · "), valor: i.valor });
+      const [y, mm] = m.split("-").map(Number); m = new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7);
+    }
+    return out;
+  }, [base, hoje, incluidos, usarFixos, usarDividas, usarDist, fixosL, dividasL, distL, excl]);
+
   // Série diária de hoje até 3 anos à frente: saldo real e saldo com a simulação
   const serie = useMemo(() => {
     const fim = addDias(hoje, 1095);
     const mapa = new Map<string, { ent: number; sai: number; fixos: number; sim: number }>();
     const get = (d: string) => { if (!mapa.has(d)) mapa.set(d, { ent: 0, sai: 0, fixos: 0, sim: 0 }); return mapa.get(d)!; };
-    for (const e of base) {
-      if (e.dia < hoje && !incluidos.has(e.id)) continue;
-      const d = e.dia < hoje ? hoje : e.dia; if (d > fim) continue;
-      const p = get(d); if (e.tipo === "entrada") p.ent += e.valor; else p.sai += e.valor;
-    }
-    const recorrente = (usarFixos ? fixos : 0) + (usarDividas ? dividas : 0) + (usarDist ? dist : 0);
-    if (recorrente > 0) {
-      let m = hoje.slice(0, 7);
-      while (m <= fim.slice(0, 7)) {
-        const dia = m === hoje.slice(0, 7) ? (hoje > `${m}-10` ? hoje : `${m}-10`) : `${m}-10`;
-        if (dia <= fim) get(dia).fixos += recorrente;
-        const [y, mm] = m.split("-").map(Number); m = new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7);
-      }
-    }
+    for (const ev of eventos) { if (ign.has(ev.key)) continue; get(ev.dia)[ev.col] += alt[ev.key] ?? ev.valor; }
     for (const sm of sims) {
       const alvo = sm.dia < hoje ? hoje : sm.dia;
       const sinal = sm.tipo === "entrada" ? 1 : -1;
@@ -123,7 +134,7 @@ export function FluxoCaixaFuturo() {
       out.push({ dia: d, ...v, saldo: acc, saldoSim: accSim });
     }
     return out;
-  }, [base, saldo, fixos, dividas, dist, usarFixos, usarDividas, usarDist, hoje, incluidos, sims]);
+  }, [eventos, ign, alt, saldo, hoje, sims]);
 
   // Janela exibida: mês, trimestre ou ano (calendário), navegando para frente a partir do atual
   const janela = useMemo(() => {
@@ -143,7 +154,8 @@ export function FluxoCaixaFuturo() {
 
   const linhasJanela = useMemo(() => serie.filter((r) => r.dia >= janela.ini && r.dia <= janela.fim), [serie, janela]);
   const comSim = sims.length > 0;
-  const linhas = todosDias ? linhasJanela : linhasJanela.filter((r) => r.ent || r.sai || r.fixos || r.sim);
+  const diasComItem = useMemo(() => new Set(eventos.map((e) => e.dia)), [eventos]);
+  const linhas = todosDias ? linhasJanela : linhasJanela.filter((r) => r.ent || r.sai || r.fixos || r.sim || diasComItem.has(r.dia));
   const meses = useMemo(() => {
     const g: { mes: string; rows: typeof linhas; ent: number; sai: number; fixos: number; sim: number; saldo: number; saldoSim: number }[] = [];
     for (const r of linhas) {
@@ -171,6 +183,12 @@ export function FluxoCaixaFuturo() {
   }
 
   if (carregando) return <div className="flex items-center gap-2 p-6 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Montando o fluxo de caixa…</div>;
+  const celula = (dia: string, col: "ent" | "sai" | "fixos", v: number) => {
+    const itens = eventos.filter((e) => e.dia === dia && e.col === col);
+    if (itens.length === 0) return v ? brl(v) : "—";
+    const mexido = itens.some((e) => ign.has(e.key) || alt[e.key] !== undefined);
+    return <button onClick={() => setDiaPop({ dia, col })} title="Clique para ver o que compõe este valor" className={cn("rounded px-1 underline decoration-dotted underline-offset-2 hover:bg-black/5", mexido && "bg-yellow-100/60")}>{v ? brl(v) : "R$ 0,00"}{mexido ? " ✎" : ""}</button>;
+  };
   const lb = (v: number, cls = "") => <span className={cn("tabular-nums", v < 0 ? "text-red-600" : cls || "text-gray-900")}>{brl(v)}</span>;
   return (
     <div className="space-y-4">
@@ -291,9 +309,9 @@ export function FluxoCaixaFuturo() {
                   return (
                     <tr key={r.dia} className="border-b border-gray-50">
                       <td className="px-3 py-1.5 font-medium text-gray-800">{r.dia.slice(8)}/{r.dia.slice(5, 7)} <span className="text-[11px] font-normal text-gray-400">{dt.toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" })}</span></td>
-                      <td className="px-3 py-1.5 text-right tabular-nums text-emerald-700">{r.ent ? brl(r.ent) : "—"}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums text-red-600">{r.sai ? brl(r.sai) : "—"}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums text-orange-600">{r.fixos ? brl(r.fixos) : "—"}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-emerald-700">{celula(r.dia, "ent", r.ent)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-red-600">{celula(r.dia, "sai", r.sai)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-orange-600">{celula(r.dia, "fixos", r.fixos)}</td>
                       {comSim && <td className={cn("px-3 py-1.5 text-right tabular-nums", r.sim < 0 ? "text-red-600" : "text-blue-600")}>{r.sim ? brl(r.sim) : "—"}</td>}
                       <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", sd < 0 ? "text-red-600" : "text-gray-900")}>{brl(sd)}</td>
                       <td className="px-3 py-1.5"><div className="h-2 rounded-full bg-gray-100"><div className={cn("h-2 rounded-full", sd < 0 ? "bg-red-400" : "bg-emerald-500")} style={{ width: `${Math.min(100, (Math.abs(sd) / max) * 100)}%` }} /></div></td>
@@ -306,6 +324,50 @@ export function FluxoCaixaFuturo() {
         </table>
       </div>
       <p className="text-xs text-gray-500">Só entram valores que já têm data: contas a receber e a pagar do Conta Azul e boletos das compras que ainda não estão lançados lá (os que já estão no Conta Azul não contam duas vezes). Vendas futuras ainda não faturadas não entram. O que está em atraso fica fora do cálculo até você marcar nos cartões acima. Quanto mais longe o período, mais o resultado depende de lançamentos que você ainda vai fazer.</p>
+      {diaPop && (() => {
+        const itens = eventos.filter((e) => e.dia === diaPop.dia && e.col === diaPop.col);
+        const rot = diaPop.col === "ent" ? "Entradas" : diaPop.col === "sai" ? "Saídas com data" : "Gastos mensais";
+        const efetivo = (e: { key: string; valor: number }) => (ign.has(e.key) ? 0 : alt[e.key] ?? e.valor);
+        const total = itens.reduce((t, e) => t + efetivo(e), 0);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setDiaPop(null)}>
+            <div className="flex max-h-[80vh] w-full max-w-xl flex-col rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
+                <div><h3 className="font-semibold text-gray-900">{rot} · {dmy(diaPop.dia)}</h3><p className="text-xs text-gray-500">Desmarque para desconsiderar ou digite outro valor. Vale só para este lançamento neste dia.</p></div>
+                <button onClick={() => setDiaPop(null)} className="text-xl leading-none text-gray-400 hover:text-gray-700">×</button>
+              </div>
+              <div className="overflow-y-auto px-3 py-2">
+                {itens.map((e) => {
+                  const off = ign.has(e.key), mudou = alt[e.key] !== undefined;
+                  return (
+                    <div key={e.key} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-gray-50">
+                      <input type="checkbox" checked={!off} onChange={() => setIgn((x) => { const n = new Set(x); if (n.has(e.key)) n.delete(e.key); else n.add(e.key); return n; })} />
+                      <span className="min-w-0 flex-1"><span className={cn("block truncate", off ? "text-gray-300 line-through" : "text-gray-800")}>{e.nome}</span><span className="block truncate text-[11px] text-gray-400">{e.detalhe}</span></span>
+                      <input
+                        key={`${e.key}-${mudou}`}
+                        defaultValue={(alt[e.key] ?? e.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        disabled={off}
+                        inputMode="decimal"
+                        onBlur={(ev) => {
+                          const v = Number(ev.target.value.replace(/\./g, "").replace(",", "."));
+                          if (!(v >= 0)) return;
+                          setAlt((a) => { const n = { ...a }; if (Math.abs(v - e.valor) < 0.005) delete n[e.key]; else n[e.key] = v; return n; });
+                        }}
+                        className={cn("w-28 rounded-lg border px-2 py-1 text-right text-sm tabular-nums", mudou ? "border-yellow-400 bg-yellow-50" : "border-gray-200", off && "opacity-40")}
+                      />
+                      {mudou && <button onClick={() => setAlt((a) => { const n = { ...a }; delete n[e.key]; return n; })} className="text-[11px] text-blue-600 underline" title={`Valor original ${brl(e.valor)}`}>original</button>}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3 text-sm">
+                <span className="text-gray-500">Total do dia no cálculo</span>
+                <strong className="tabular-nums">{brl(total)}</strong>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {popup && (() => {
         const lista = popup === "fixos" ? fixosL : popup === "dividas" ? dividasL : distL;
         const titulo = popup === "fixos" ? "Custos fixos" : popup === "dividas" ? "Dívidas (parcela mensal)" : "Pró-labore e adiantamento";
