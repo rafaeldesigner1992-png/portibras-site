@@ -1,5 +1,14 @@
 [
   {
+    "numero": 257,
+    "data": "2026-12-29",
+    "titulo": "Calendário: recebíveis voltam a aparecer nos dias",
+    "hash": "",
+    "itens": [
+      "Datas de vencimento com hora (ex.: 2027-01-05T00:00) não casavam com o dia do calendário; agora são normalizadas, então entradas aparecem nos dias e entram no saldo diário"
+    ]
+  },
+  {
     "numero": 256,
     "data": "2026-12-29",
     "titulo": "Calendário: combustível só nos dias de roteiro e pedágio no dia 25",

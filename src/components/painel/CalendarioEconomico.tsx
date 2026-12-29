@@ -61,7 +61,7 @@ export function CalendarioEconomico() {
       if (!c.vencimento || jaNoCA.has(String(c.id))) continue;
       ev.push({ id: `c${c.id}`, dia: c.vencimento, tipo: "saida", origem: "Compras", compraId: String(c.id), descricao: [c.descricao, c.fornecedor].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
     }
-    setBase(ev.filter((e) => e.valor > 0));
+    setBase(ev.filter((e) => e.valor > 0).map((e) => ({ ...e, dia: e.dia.slice(0, 10), atrasado: e.dia.slice(0, 10) < hoje })));
     const cfs = ((cf.data ?? []) as { nome: string; categoria: string | null; valor_mensal: number; ativo: boolean }[]).filter((c) => c.ativo);
     setCombustivel(cfs.filter((c) => /combust/i.test(c.nome)).reduce((t, c) => t + (Number(c.valor_mensal) || 0), 0));
     setPedagio(cfs.filter((c) => /ped[aá]gio/i.test(c.nome)).reduce((t, c) => t + (Number(c.valor_mensal) || 0), 0));
