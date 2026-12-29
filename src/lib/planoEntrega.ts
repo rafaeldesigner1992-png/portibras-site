@@ -2,8 +2,8 @@
 
 export type Extracao = {
   cliente?: string | null;
-  materiais: { descricao: string; quantidade: number; unidade?: string | null; custo_unitario?: number | null }[];
-  servicos: { tipo: string; descricao: string; quantidade: number }[];
+  materiais: { descricao: string; quantidade: number; unidade?: string | null; custo_unitario?: number | null; incluir?: boolean; estoque_id?: string | null; estoque_nome?: string | null; estoque_auto?: boolean }[];
+  servicos: { tipo: string; descricao: string; quantidade: number; incluir?: boolean }[];
   pagamento?: { total?: number | null; sinal_valor?: number | null; parcelas?: { valor: number; dias: number }[] } | null;
   observacoes?: string | null;
 };
@@ -18,6 +18,7 @@ export type Plano = {
   janelaInicio: string; janelaFim: string;
   minutosTotal: number; diasServico: number; prazoFinal: string;
   linhas: LinhaServico[]; semTempo: string[];
+  soMaterial: boolean; // pedido só de aquisição: a execução é outro pedido
 };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -60,7 +61,7 @@ export function calcularPlano(ext: Extracao, tempos: TempoServico[], dataSinal: 
   const janelaFim = somarDiasUteis(conferenciaAte, cfg.janelaDU);
   const padrao = tempos.find((t) => sa(t.servico).includes("outros")) ?? { servico: "Outros serviços", palavras: "", minutos_unidade: 60 };
   const semTempo: string[] = [];
-  const linhas: LinhaServico[] = ext.servicos.map((s) => {
+  const linhas: LinhaServico[] = ext.servicos.filter((s) => s.incluir === true).map((s) => {
     const texto = sa(`${s.tipo} ${s.descricao}`);
     // a regra mais específica (mais palavras casando / palavra mais longa) vence
     let melhor: TempoServico | null = null, forca = 0;
@@ -73,16 +74,17 @@ export function calcularPlano(ext: Extracao, tempos: TempoServico[], dataSinal: 
     return { descricao: s.descricao || s.tipo, quantidade: s.quantidade, minutosUnidade: t.minutos_unidade, minutos: Math.round(t.minutos_unidade * s.quantidade), tipoTempo: t.servico, estimado: !melhor };
   });
   const minutosTotal = linhas.reduce((a, l) => a + l.minutos, 0);
-  const diasServico = Math.max(1, Math.ceil(minutosTotal / 60 / cfg.horasDia));
-  const prazoFinal = somarDiasUteis(janelaInicio, diasServico - 1);
-  return { baseData, baseEstimada, materiaisChegamAte, conferenciaAte, janelaInicio, janelaFim, minutosTotal, diasServico, prazoFinal, linhas, semTempo };
+  const soMaterial = linhas.length === 0;
+  const diasServico = soMaterial ? 0 : Math.max(1, Math.ceil(minutosTotal / 60 / cfg.horasDia));
+  const prazoFinal = soMaterial ? conferenciaAte : somarDiasUteis(janelaInicio, diasServico - 1);
+  return { baseData, baseEstimada, materiaisChegamAte, conferenciaAte, janelaInicio, janelaFim, minutosTotal, diasServico, prazoFinal, linhas, semTempo, soMaterial };
 }
 
 export function textoCliente(p: Plano) {
   return {
     materiais: `Previsão de recebimento e conferência dos materiais: até ${fmtBR(p.conferenciaAte)}.`,
-    agendamento: `Previsão de agendamento do serviço: entre ${fmtBR(p.janelaInicio)} e ${fmtBR(p.janelaFim)}.`,
-    aviso: "Fique atento: em breve entraremos em contato para combinar o agendamento definitivo.",
+    agendamento: p.soMaterial ? "A execução do serviço será combinada em um pedido separado, depois da conferência dos materiais." : `Previsão de agendamento do serviço: entre ${fmtBR(p.janelaInicio)} e ${fmtBR(p.janelaFim)}.`,
+    aviso: p.soMaterial ? "Fique atento: avisaremos quando os materiais chegarem e forem conferidos." : "Fique atento: em breve entraremos em contato para combinar o agendamento definitivo.",
     estimada: p.baseEstimada,
   };
 }

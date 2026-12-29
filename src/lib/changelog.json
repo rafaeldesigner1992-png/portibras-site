@@ -1,5 +1,17 @@
 [
  {
+  "numero": 234,
+  "data": "2026-12-29",
+  "titulo": "Plano da Logística: separa compra de material e execução",
+  "hash": "",
+  "itens": [
+   "Cada material da venda pode ser marcado ou não para compra e ligado ao item exato da lista de materiais (com sugestão automática)",
+   "Serviços só entram no plano se você marcar; por padrão a execução é outro pedido",
+   "Pedido só de materiais: o mapa termina na conferência dos materiais e o texto do cliente avisa que a execução será combinada à parte",
+   "Ordem de compra mostra e permite trocar o material vinculado"
+  ]
+ },
+ {
   "numero": 233,
   "data": "2026-12-28",
   "titulo": "correção da sincronização automática do Google Ads",
