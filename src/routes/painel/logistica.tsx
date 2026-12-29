@@ -14,7 +14,7 @@ import {
   ExternalLink, Clock, Pencil, Trash2, AlertCircle,
   Wrench, CalendarDays as CalendarIcon, Ticket, ChevronRight, MapPin, User, HardHat, Check,
   ClipboardList, ShoppingBag, ChevronDown, ChevronUp, Loader2, BarChart2, FileCheck,
-  ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck,
+  ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck, Maximize2, Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
@@ -1019,6 +1019,7 @@ function LogisticaPage() {
     obs: "",
     aquisicao_id: "",
   });
+  const [telaCheia, setTelaCheia] = useState(true);
   const [custoEditando, setCustoEditando] = useState<PedidoCusto | null>(null);
   const [aquisicoes, setAquisicoes] = useState<ItemAquisicao[]>([]);
   const [carregandoAquis, setCarregandoAquis] = useState(false);
@@ -3657,7 +3658,7 @@ function LogisticaPage() {
             {/* Painel lateral do card */}
             {pedidoAberto && (
               <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/30" onClick={e => e.target === e.currentTarget && setPedidoAberto(null)}>
-                <div className="relative h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col transition-[border-color] duration-500" style={{ backgroundColor: "var(--pd-solid, #fff)", backgroundImage: corEntrega.fundo, borderColor: corEntrega.borda }}>
+                <div className={cn("relative h-full w-full bg-white shadow-2xl flex flex-col transition-[border-color] duration-500", telaCheia ? "max-w-none" : "max-w-2xl")} style={{ backgroundColor: "var(--pd-solid, #fff)", backgroundImage: corEntrega.fundo, borderColor: corEntrega.borda }}>
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 shrink-0">
                     <div>
@@ -3678,6 +3679,7 @@ function LogisticaPage() {
                           Excluir
                         </button>
                       )}
+                      <button onClick={() => setTelaCheia(v => !v)} className="text-gray-400 hover:text-gray-700" title={telaCheia ? "Reduzir para painel lateral" : "Abrir em tela cheia"}>{telaCheia ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
                       <button onClick={() => setPedidoAberto(null)} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
                     </div>
                   </div>
@@ -3911,21 +3913,37 @@ function LogisticaPage() {
                           );
                         })()}
 
-                        {/* Valores */}
-                        <div className="grid grid-cols-3 gap-3">
-                          <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
-                            <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Valor Venda</p>
-                            <p className="text-sm font-bold text-[#1a6b2f]">{fmt(pedidoAberto.valor_venda)}</p>
-                          </div>
-                          <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
-                            <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Custo Est.</p>
-                            <p className="text-sm font-bold text-gray-700">{fmt(pedidoAberto.custo_estimado)}</p>
-                          </div>
-                          <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
-                            <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Margem</p>
-                            <p className="text-sm font-bold text-emerald-600">{pedidoAberto.margem_pct != null ? `${pedidoAberto.margem_pct.toFixed(1)}%` : "—"}</p>
-                          </div>
-                        </div>
+                        {/* Valores: o custo soma as compras cadastradas (Aquisição) e os custos lançados na aba Custos */}
+                        {(() => {
+                          const fmtR = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+                          const custoDaCompra = (a: ItemAquisicao) => {
+                            const real = custosPedido.find(c => c.aquisicao_id === a.id); // custo lançado na aba Custos para este material vale mais que o do catálogo
+                            return real ? real.valor * real.quantidade : (a.custo_unitario ?? 0) * a.quantidade;
+                          };
+                          const compras = aquisicoes.reduce((t, a) => t + custoDaCompra(a), 0);
+                          const outros = custosPedido.filter(c => !c.aquisicao_id || !aquisicoes.some(a => a.id === c.aquisicao_id)).reduce((t, c) => t + c.valor * c.quantidade, 0);
+                          const custo = compras + outros;
+                          const temCusto = custo > 0;
+                          const venda = pedidoAberto.valor_venda;
+                          const margem = temCusto && venda ? ((venda - custo) / venda) * 100 : pedidoAberto.margem_pct;
+                          return (
+                            <div className="grid grid-cols-3 gap-3">
+                              <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Valor Venda</p>
+                                <p className="text-sm font-bold text-[#1a6b2f]">{fmt(pedidoAberto.valor_venda)}</p>
+                              </div>
+                              <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Custo do pedido</p>
+                                <p className="text-sm font-bold text-gray-700">{temCusto ? fmtR(custo) : fmt(pedidoAberto.custo_estimado)}</p>
+                                {temCusto && <p className="mt-0.5 text-[10px] text-gray-400">Compras {fmtR(compras)} · Outros {fmtR(outros)}</p>}
+                              </div>
+                              <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Margem</p>
+                                <p className={cn("text-sm font-bold", margem != null && margem < 0 ? "text-red-500" : "text-emerald-600")}>{margem != null ? `${margem.toFixed(1)}%` : "—"}</p>
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         {/* Escopo do pedido fechado */}
                         {(pedidoAberto.tipo_servico || pedidoAberto.portas != null || pedidoAberto.parcela_mensal != null) && (

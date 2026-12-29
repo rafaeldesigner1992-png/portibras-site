@@ -1,5 +1,15 @@
 [
  {
+  "numero": 238,
+  "data": "2026-12-29",
+  "titulo": "Card do pedido em tela cheia e custo do pedido na aba Informações",
+  "hash": "",
+  "itens": [
+   "Card do pedido da Logística abre em tela cheia (botão para voltar ao painel lateral)",
+   "Aba Informações mostra o custo do pedido: compras cadastradas em Aquisição + custos lançados na aba Custos, com a margem recalculada"
+  ]
+ },
+ {
   "numero": 237,
   "data": "2026-12-29",
   "titulo": "Custos do pedido: material vem dos materiais do próprio pedido",
