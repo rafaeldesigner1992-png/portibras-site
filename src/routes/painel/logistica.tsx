@@ -1560,6 +1560,12 @@ function LogisticaPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const FORNECEDORES = fornecedoresLista;
+  // alíquota padrão de impostos (a mesma do Financeiro → configuracoes.imposto_padrao_pct)
+  const [impostoPct, setImpostoPct] = useState(10);
+  useEffect(() => {
+    supabase.from("configuracoes").select("valor").eq("chave", "imposto_padrao_pct").maybeSingle()
+      .then(({ data }) => { const v = Number(data?.valor); if (Number.isFinite(v) && v >= 0 && data?.valor != null) setImpostoPct(v); });
+  }, []);
   const STATUS_COMPRA_COR: Record<string, string> = {
     "Não iniciada": "bg-gray-100 text-gray-600",
     "Em andamento": "bg-blue-100 text-blue-700",
@@ -3937,16 +3943,24 @@ function LogisticaPage() {
                             return real ? real.valor * real.quantidade : (a.custo_unitario ?? 0) * a.quantidade;
                           };
                           const compras = aquisicoes.reduce((t, a) => t + custoDaCompra(a), 0);
-                          const outros = custosPedido.filter(c => !c.aquisicao_id || !aquisicoes.some(a => a.id === c.aquisicao_id)).reduce((t, c) => t + c.valor * c.quantidade, 0);
+                          const ehImp = (c: PedidoCusto) => c.categoria === "imposto";
+                          const outros = custosPedido.filter(c => !ehImp(c) && (!c.aquisicao_id || !aquisicoes.some(a => a.id === c.aquisicao_id))).reduce((t, c) => t + c.valor * c.quantidade, 0);
                           const custo = compras + outros;
                           const temCusto = custo > 0;
                           const venda = pedidoAberto.valor_venda;
-                          const margem = temCusto && venda ? ((venda - custo) / venda) * 100 : pedidoAberto.margem_pct;
+                          const impLancado = custosPedido.filter(ehImp).reduce((t, c) => t + c.valor * c.quantidade, 0);
+                          const imposto = impLancado > 0 ? impLancado : venda ? venda * impostoPct / 100 : null;
+                          const margem = temCusto && venda ? ((venda - custo - (imposto ?? 0)) / venda) * 100 : pedidoAberto.margem_pct;
                           return (
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                               <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
                                 <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Valor Venda</p>
                                 <p className="text-sm font-bold text-[#1a6b2f]">{fmt(pedidoAberto.valor_venda)}</p>
+                              </div>
+                              <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Imposto</p>
+                                <p className="text-sm font-bold text-gray-700">{imposto != null ? fmtR(imposto) : "—"}</p>
+                                {imposto != null && <p className="mt-0.5 text-[10px] text-gray-400">{impLancado > 0 ? "Lançado em Custos" : `Estimado ${impostoPct.toLocaleString("pt-BR")}% da venda`}</p>}
                               </div>
                               <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
                                 <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Custo do pedido</p>
@@ -3954,7 +3968,7 @@ function LogisticaPage() {
                                 {temCusto && <p className="mt-0.5 text-[10px] text-gray-400">Compras {fmtR(compras)} · Outros {fmtR(outros)}</p>}
                               </div>
                               <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
-                                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Margem</p>
+                                <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Margem líquida</p>
                                 <p className={cn("text-sm font-bold", margem != null && margem < 0 ? "text-red-500" : "text-emerald-600")}>{margem != null ? `${margem.toFixed(1)}%` : "—"}</p>
                               </div>
                             </div>

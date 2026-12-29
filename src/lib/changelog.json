@@ -1,5 +1,15 @@
 [
   {
+    "numero": 242,
+    "data": "2026-12-29",
+    "titulo": "Imposto do pedido no card do cliente",
+    "hash": "",
+    "itens": [
+      "Informações: novo quadro Imposto (alíquota padrão do Financeiro sobre o valor de venda, ou o imposto lançado em Custos)",
+      "Margem agora é líquida: venda − custo − imposto"
+    ]
+  },
+  {
     "numero": 241,
     "data": "2026-12-29",
     "titulo": "Compras lançadas no card/Plano aparecem em Pedidos de Compra",
