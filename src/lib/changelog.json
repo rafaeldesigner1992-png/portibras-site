@@ -1,5 +1,15 @@
 [
   {
+    "numero": 259,
+    "data": "2026-12-29",
+    "titulo": "Compras: excluir lançamento duplicado mantendo o vínculo com o pedido",
+    "hash": "",
+    "itens": [
+      "Botão 'Excluir este lançamento' dentro da compra; se o cliente tem outra compra, o material e os itens passam para ela e continuam no card do pedido; se não tem, o material volta para pendente",
+      "A confirmação avisa o que acontece e quantos boletos saem da agenda de pagamentos"
+    ]
+  },
+  {
     "numero": 258,
     "data": "2026-12-29",
     "titulo": "Materiais de uso comum: preço por embalagem (caixa com 1000)",

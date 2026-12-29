@@ -1696,10 +1696,50 @@ function LogisticaPage() {
     carregarMatComprar();
   }
 
+  // Exclui o lançamento; se existir outra compra do mesmo cliente, o material continua ligado a ela (e ao card do pedido).
   async function excluirCompra(id: string) {
-    if (!confirm("Excluir esta compra?")) return;
+    const alvo = compras.find((c) => c.id === id);
+    const [{ data: ats }, { data: its }, { data: pg }] = await Promise.all([
+      supabase.from("logistica_compras_atendimentos").select("pedido_id").eq("compra_id", id),
+      supabase.from("logistica_compra_itens").select("aquisicao_id,pedido_id,nome,quantidade,unidade,valor_unitario,recebido_em").eq("compra_id", id),
+      supabase.from("financeiro_compras_pagar").select("id,status").eq("compra_id", id),
+    ]);
+    const pedidoIds = [...new Set([...(ats ?? []).map((a) => a.pedido_id as string), ...(its ?? []).map((i) => i.pedido_id as string | null).filter((x): x is string => !!x)])];
+    // outras compras que atendem os mesmos clientes
+    let sobreviventes: { compra_id: string; pedido_id: string }[] = [];
+    if (pedidoIds.length) {
+      const { data } = await supabase.from("logistica_compras_atendimentos").select("compra_id,pedido_id").in("pedido_id", pedidoIds).neq("compra_id", id);
+      sobreviventes = (data ?? []) as typeof sobreviventes;
+    }
+    const porPedido = new Map<string, string>();
+    sobreviventes.forEach((s) => { if (!porPedido.has(s.pedido_id)) porPedido.set(s.pedido_id, s.compra_id); });
+    const manter = pedidoIds.filter((p) => porPedido.has(p)).length, voltam = pedidoIds.length - manter;
+    const pagos = (pg ?? []).filter((x) => x.status === "pago").length;
+    const msg = `Excluir a compra "${alvo?.titulo ?? ""}"?\n\n` +
+      (manter ? `• ${manter} cliente(s) já têm outra compra: o material fica ligado a ela e ao card do pedido.\n` : "") +
+      (voltam ? `• ${voltam} cliente(s) não têm outra compra: o material volta para "pendente de compra".\n` : "") +
+      ((pg ?? []).length ? `• ${(pg ?? []).length} boleto(s) desta compra também saem da agenda de pagamentos${pagos ? ` (ATENÇÃO: ${pagos} já está(ão) marcado(s) como pago)` : ""}.\n` : "");
+    if (!confirm(msg)) return;
+    // aquisições ligadas a esta compra
+    const { data: aqs } = await supabase.from("logistica_aquisicoes").select("id,pedido_id,nome,quantidade,unidade,custo_unidade,status").eq("compra_id", id);
+    const idsAq = [...new Set([...(aqs ?? []).map((a) => a.id as string), ...(its ?? []).map((i) => i.aquisicao_id as string | null).filter((x): x is string => !!x)])];
+    const { data: todas } = idsAq.length ? await supabase.from("logistica_aquisicoes").select("id,pedido_id,status").in("id", idsAq) : { data: [] as { id: string; pedido_id: string; status: string }[] };
+    for (const a of (todas ?? []) as { id: string; pedido_id: string; status: string }[]) {
+      const outra = porPedido.get(a.pedido_id);
+      if (outra) {
+        await supabase.from("logistica_aquisicoes").update({ compra_id: outra }).eq("id", a.id);
+        const { data: ja } = await supabase.from("logistica_compra_itens").select("id").eq("compra_id", outra).eq("aquisicao_id", a.id).limit(1);
+        if (!ja?.length) {
+          const it = (its ?? []).find((i) => i.aquisicao_id === a.id);
+          if (it) await supabase.from("logistica_compra_itens").insert({ compra_id: outra, aquisicao_id: a.id, pedido_id: a.pedido_id, nome: it.nome, quantidade: it.quantidade, unidade: it.unidade, valor_unitario: it.valor_unitario, recebido_em: it.recebido_em });
+        }
+      } else {
+        await supabase.from("logistica_aquisicoes").update({ compra_id: null, status: "pendente" }).eq("id", a.id);
+      }
+    }
     await supabase.from("logistica_compras").delete().eq("id", id);
-    carregarCompras();
+    await carregarCompras();
+    if (pedidoAberto) carregarAquisicoes(pedidoAberto.id);
   }
 
   async function toggleFinalizadoCompra(id: string, atual: boolean) {
@@ -7121,6 +7161,7 @@ function LogisticaPage() {
                     {/* Detalhe expandido */}
                     {aberta && (
                       <div className="border-t border-gray-100 px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-gray-600">
+                        <div className="col-span-2 flex justify-end"><button onClick={() => void excluirCompra(c.id)} className="flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-3 w-3" /> Excluir este lançamento</button></div>
                         <PagamentoCompra compraId={c.id} titulo={c.titulo} fornecedor={c.fornecedor} total={c.custo ?? 0} onMudou={() => void carregarCompras()} />
                         <ItensCompra compraId={c.id} onMudou={() => { void carregarCompras(); if (pedidoAberto) carregarAquisicoes(pedidoAberto.id); }} />
                         {c.quem_recebeu && <div><span className="font-medium text-gray-500">Quem recebeu:</span> {c.quem_recebeu}</div>}
