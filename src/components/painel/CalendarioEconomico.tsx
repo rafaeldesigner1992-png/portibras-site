@@ -25,8 +25,8 @@ export function CalendarioEconomico() {
   const [usarDividas, setUsarDividas] = useState(false);
   const [usarDist, setUsarDist] = useState(false);
   const [dia, setDia] = useState<string | null>(hoje);
-  const [antigas, setAntigas] = useState(false);
-  const limiteAntigo = useMemo(() => ymd(new Date(Date.now() - 45 * 86400000)), []);
+  const [aberto, setAberto] = useState<"divida" | "receber" | null>(null);
+  const [sincronizando, setSincronizando] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -70,7 +70,7 @@ export function CalendarioEconomico() {
 
   // eventos de todos os meses desde hoje até o fim do mês exibido, para a projeção acumular certo
   const eventos = useMemo(() => {
-    const todos = base.filter((e) => antigas || e.dia >= limiteAntigo);
+    const todos = base.filter((e) => !e.atrasado);
     const meses: string[] = [];
     for (let m = hoje.slice(0, 7); m <= mes; ) { meses.push(m); const [y, mm] = m.split("-").map(Number); m = new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7); }
     const adicionar = (m: string, d: number, e: Omit<Evento, "dia" | "id">) => { const dia = `${m}-${String(d).padStart(2, "0")}`; if (dia >= hoje) todos.push({ ...e, dia, id: `${e.origem}${e.descricao}${dia}`, estimado: true }); };
@@ -80,11 +80,11 @@ export function CalendarioEconomico() {
       if (usarDist) for (const d of dist) adicionar(m, 5, { tipo: "saida", origem: "Pró-labore/adiantamento (dia 5 estimado)", descricao: d.nome, valor: d.valor });
     }
     return todos;
-  }, [base, antigas, limiteAntigo, fixos, dividas, dist, usarFixos, usarDividas, usarDist, mes, hoje]);
+  }, [base, fixos, dividas, dist, usarFixos, usarDividas, usarDist, mes, hoje]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, Evento[]>();
-    for (const e of eventos) { const k = e.dia < hoje ? hoje : e.dia; m.set(k, [...(m.get(k) ?? []), e]); } // vencidos caem hoje
+    for (const e of eventos) { const k = e.dia; m.set(k, [...(m.get(k) ?? []), e]); } // vencidos caem hoje
     return m;
   }, [eventos, hoje]);
 
@@ -107,7 +107,17 @@ export function CalendarioEconomico() {
   const mover = (k: number) => { const [y, m] = mes.split("-").map(Number); setMes(new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7)); };
   const titulo = primeiro.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
   const soma = (l: Evento[], t: Evento["tipo"]) => l.filter((e) => e.tipo === t).reduce((s, e) => s + e.valor, 0);
-  const ocultas = base.filter((e) => e.dia < limiteAntigo).length;
+  const vencidos = useMemo(() => base.filter((e) => e.atrasado).sort((a, b) => (a.dia < b.dia ? -1 : 1)), [base]);
+  const dividas_ = vencidos.filter((e) => e.tipo === "saida");
+  const areceber_ = vencidos.filter((e) => e.tipo === "entrada");
+  const idade = (d: string) => Math.max(0, Math.round((new Date(`${hoje}T12:00:00Z`).getTime() - new Date(`${d}T12:00:00Z`).getTime()) / 86400000));
+  async function sincronizar() {
+    setSincronizando(true);
+    const { error } = await supabase.functions.invoke("sync-conta-azul");
+    if (error) alert("O Conta Azul não respondeu: " + (error.message ?? "erro desconhecido"));
+    await carregar();
+    setSincronizando(false);
+  }
   async function pagarCompra(e: Evento) {
     if (!e.compraId || !confirm(`Marcar como pago?\n${e.descricao}\n${brl(e.valor)}`)) return;
     await supabase.from("financeiro_compras_pagar").update({ status: "pago", pago_em: hoje, valor_pago: e.valor, atualizado_em: new Date().toISOString() }).eq("id", e.compraId);
@@ -133,7 +143,47 @@ export function CalendarioEconomico() {
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarDist} onChange={(e) => setUsarDist(e.target.checked)} /> Pró-labore e adiantamento (dia 5)</label>
         </div>
       </div>
-      <p className="text-xs text-gray-500">O saldo projetado parte do saldo de hoje ({brl(saldo)}) e soma só o que tem data: contas a pagar e a receber do Conta Azul e compras. Marque as caixas só se esses itens ainda não estiverem lançados como contas a pagar, para não contar em dobro. Contas vencidas entram hoje.</p>
+      <p className="text-xs text-gray-500">O saldo projetado parte do saldo de hoje ({brl(saldo)}) e soma só o que tem data: contas a pagar e a receber do Conta Azul e compras. Marque as caixas só se esses itens ainda não estiverem lançados como contas a pagar, para não contar em dobro. Contas vencidas não entram no saldo projetado (ficam nos cartões de atraso).</p>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-gray-500">Contas a pagar e a receber vêm do Conta Azul (e os boletos das compras do sistema). O que venceu e não foi pago/recebido sai do calendário e vira dívida ou saldo a receber, abaixo.</p>
+        <button onClick={sincronizar} disabled={sincronizando} className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-60">{sincronizando ? "Sincronizando…" : "↻ Sincronizar com Conta Azul"}</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {([["divida", "Dívidas em atraso", "a pagar vencido", dividas_, "red"], ["receber", "A receber em atraso", "recebimento vencido", areceber_, "emerald"]] as const).map(([k, tit, sub, l, cor]) => (
+          <button key={k} onClick={() => setAberto(aberto === k ? null : k)} className={cn("rounded-xl border p-3 text-left transition", cor === "red" ? "border-red-300 bg-red-50/60 hover:bg-red-50" : "border-emerald-300 bg-emerald-50/60 hover:bg-emerald-50", aberto === k && "ring-1 ring-inset ring-gray-400")}>
+            <p className="flex items-center justify-between text-[11px] uppercase text-gray-500"><span>{tit}</span><span>{aberto === k ? "▲ fechar" : "▼ ver"}</span></p>
+            <p className={cn("text-xl font-bold tabular-nums", cor === "red" ? "text-red-600" : "text-emerald-700")}>{brl(l.reduce((t, e) => t + e.valor, 0))}</p>
+            <p className="text-[11px] text-gray-500">{l.length} conta(s) · {sub}</p>
+          </button>
+        ))}
+      </div>
+      {aberto && (() => {
+        const l = aberto === "divida" ? dividas_ : areceber_;
+        const faixas: [string, (d: number) => boolean][] = [["Até 30 dias", (d) => d <= 30], ["31 a 90 dias", (d) => d > 30 && d <= 90], ["Mais de 90 dias", (d) => d > 90]];
+        return (
+          <div className="rounded-2xl border border-gray-200 bg-white p-4">
+            <p className="mb-2 text-sm font-semibold text-gray-900">{aberto === "divida" ? "Dívidas em atraso (contas a pagar vencidas)" : "A receber em atraso (cobranças vencidas)"}</p>
+            {l.length === 0 ? <p className="text-sm text-gray-500">Nada em atraso.</p> : faixas.map(([nome, f]) => {
+              const g = l.filter((e) => f(idade(e.dia)));
+              if (!g.length) return null;
+              return (
+                <div key={nome} className="mb-3">
+                  <p className="mb-1 flex justify-between text-xs font-semibold text-gray-500"><span>{nome} · {g.length}</span><span className="tabular-nums">{brl(g.reduce((t, e) => t + e.valor, 0))}</span></p>
+                  <ul className="divide-y divide-gray-100 text-sm">{g.map((e) => (
+                    <li key={e.id} className="flex items-center gap-3 py-1.5">
+                      <span className="w-20 shrink-0 text-xs text-gray-500">{e.dia.slice(8, 10)}/{e.dia.slice(5, 7)}/{e.dia.slice(2, 4)}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate">{e.descricao || "Sem descrição"}</span><span className="text-[11px] text-gray-400">{e.origem} · {idade(e.dia)} dias de atraso</span></span>
+                      <b className={cn("tabular-nums", aberto === "divida" ? "text-red-600" : "text-emerald-700")}>{brl(e.valor)}</b>
+                      {e.compraId && <button onClick={() => pagarCompra(e)} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs text-white hover:bg-emerald-700">Marcar pago</button>}
+                    </li>))}</ul>
+                </div>
+              );
+            })}
+            <p className="text-[11px] text-gray-400">Se uma conta aqui já foi paga/recebida, dê a baixa no Conta Azul e clique em "Sincronizar com Conta Azul".</p>
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Saldo em caixa hoje</p><p className="font-bold tabular-nums text-gray-900">{brl(saldo)}</p></div>
@@ -161,7 +211,6 @@ export function CalendarioEconomico() {
         </div>
       </div>
 
-      <p className="text-xs text-gray-500">{ocultas > 0 && !antigas && <>{ocultas} conta(s) vencidas há mais de 45 dias estão ocultas (provavelmente já pagas sem baixa no Conta Azul). </>}<button onClick={() => setAntigas((v) => !v)} className="underline">{antigas ? "Ocultar vencidas antigas" : "Mostrar vencidas antigas"}</button></p>
 
       {dia && (
         <div className="rounded-2xl border border-gray-200 bg-white p-4">

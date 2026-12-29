@@ -1,5 +1,15 @@
 [
   {
+    "numero": 255,
+    "data": "2026-12-29",
+    "titulo": "Calendário: atrasos viram Dívidas e A receber em atraso",
+    "hash": "",
+    "itens": [
+      "Contas vencidas e não pagas/recebidas saem do calendário e aparecem em dois cartões acima dele (Dívidas em atraso / A receber em atraso), que expandem com a lista por faixa de atraso",
+      "Botão 'Sincronizar com Conta Azul' no próprio calendário"
+    ]
+  },
+  {
     "numero": 254,
     "data": "2026-12-29",
     "titulo": "Calendário financeiro unificado: pagar + receber + saldo diário",
