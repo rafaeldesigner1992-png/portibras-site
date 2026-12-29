@@ -1,5 +1,17 @@
 [
   {
+    "numero": 248,
+    "data": "2026-12-29",
+    "titulo": "Consumo automático de materiais de uso comum por serviço",
+    "hash": "",
+    "itens": [
+      "Materiais de Uso Comum → O que cada serviço leva: regras com palavras que identificam o serviço/material e os materiais consumidos por unidade",
+      "O custo é calculado sozinho a partir do Plano do pedido, aparece na aba Custos e soma no Custo do pedido (Informações), que alimenta a margem",
+      "Campo de teste para ver qual regra reconhece um texto",
+      "Requer rodar o SQL 20270126_consumo_regras.sql (depois do 20270125)"
+    ]
+  },
+  {
     "numero": 247,
     "data": "2026-12-29",
     "titulo": "Compras: aba Materiais de Uso Comum (parafusos, lubrificantes)",

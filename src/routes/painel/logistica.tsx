@@ -17,6 +17,8 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck, Maximize2, Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { carregarRegras, calcularConsumo, type LinhaConsumo } from "@/lib/consumoAuto";
+import type { Extracao } from "@/lib/planoEntrega";
 import { ConsumiveisCompras } from "@/components/painel/ConsumiveisCompras";
 import { CompraRateio, ItensCompra, PagamentoCompra, sincronizarComprasAvulsas } from "@/components/painel/CompraRateio";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
@@ -1011,6 +1013,7 @@ function LogisticaPage() {
 
   // ── Custos do pedido ────────────────────────────────────────────────────────
   const [custosPedido, setCustosPedido] = useState<PedidoCusto[]>([]);
+  const [consumoAuto, setConsumoAuto] = useState<{ total: number; linhas: LinhaConsumo[] }>({ total: 0, linhas: [] });
   const [carregandoCustos, setCarregandoCustos] = useState(false);
   const [salvandoCusto, setSalvandoCusto] = useState(false);
   const [formCusto, setFormCusto] = useState({
@@ -2150,6 +2153,16 @@ function LogisticaPage() {
     carregarTarefas(p.id);
     carregarChecks(p.id);
     carregarCustos(p.id);
+    void carregarConsumoAuto(p.id);
+  }
+
+  async function carregarConsumoAuto(pedidoId: string) {
+    setConsumoAuto({ total: 0, linhas: [] });
+    try {
+      const [rg, pl] = await Promise.all([carregarRegras(), supabase.from("logistica_planos").select("extracao").eq("pedido_id", pedidoId).maybeSingle()]);
+      if (!rg || !pl.data?.extracao) return;
+      setConsumoAuto(calcularConsumo(pl.data.extracao as Extracao, rg.regras, rg.consumiveis));
+    } catch { /* regras ainda não criadas */ }
   }
 
   async function moverEtapa(pedido: PedidoLogistico, novaEtapa: EtapaLogistica) {
@@ -3970,7 +3983,8 @@ function LogisticaPage() {
                           const compras = aquisicoes.reduce((t, a) => t + custoDaCompra(a), 0);
                           const ehImp = (c: PedidoCusto) => c.categoria === "imposto";
                           const outros = custosPedido.filter(c => !ehImp(c) && (!c.aquisicao_id || !aquisicoes.some(a => a.id === c.aquisicao_id))).reduce((t, c) => t + c.valor * c.quantidade, 0);
-                          const custo = compras + outros;
+                          const consumo = consumoAuto.total;
+                          const custo = compras + outros + consumo;
                           const temCusto = custo > 0;
                           const venda = pedidoAberto.valor_venda;
                           const impLancado = custosPedido.filter(ehImp).reduce((t, c) => t + c.valor * c.quantidade, 0);
@@ -3990,7 +4004,7 @@ function LogisticaPage() {
                               <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
                                 <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Custo do pedido</p>
                                 <p className="text-sm font-bold text-gray-700">{temCusto ? fmtR(custo) : fmt(pedidoAberto.custo_estimado)}</p>
-                                {temCusto && <p className="mt-0.5 text-[10px] text-gray-400">Compras {fmtR(compras)} · Outros {fmtR(outros)}</p>}
+                                {temCusto && <p className="mt-0.5 text-[10px] text-gray-400">Compras {fmtR(compras)} · Outros {fmtR(outros)}{consumo > 0 ? ` · Uso comum ${fmtR(consumo)}` : ""}</p>}
                               </div>
                               <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
                                 <p className="text-[9px] font-semibold uppercase tracking-widest text-gray-400 mb-1">Margem líquida</p>
@@ -4620,6 +4634,16 @@ function LogisticaPage() {
                                 <p className="text-xl font-bold text-amber-800">{fmtR(totalCustos)}</p>
                               </div>
                               <span className="text-2xl">💰</span>
+                            </div>
+                          )}
+
+                          {consumoAuto.linhas.length > 0 && (
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+                              <div className="mb-1 flex items-center justify-between"><p className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700">Materiais de uso comum (automático)</p><strong className="text-sm text-emerald-800">{fmtR(consumoAuto.total)}</strong></div>
+                              <ul className="space-y-0.5 text-xs text-gray-600">
+                                {consumoAuto.linhas.map((l, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{String(Math.round(l.quantidade * 100) / 100).replace(".", ",")} {l.unidade} {l.consumivel} <span className="text-gray-400">· {l.origem}</span></span><span className="tabular-nums">{fmtR(l.custo)}</span></li>)}
+                              </ul>
+                              <p className="mt-1 text-[10px] text-gray-400">Calculado pelas regras em Compras → Materiais de Uso Comum → "O que cada serviço leva", a partir do Plano do pedido. Já está somado no Custo do pedido (Informações).</p>
                             </div>
                           )}
 

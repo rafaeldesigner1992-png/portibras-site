@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Pencil, Trash2, ShoppingCart, MinusCircle, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { batePalavras } from "@/lib/consumoAuto";
 
 const brl = (v: number, casas = 2) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: casas, maximumFractionDigits: casas });
 const num = (t: string) => { const n = parseFloat(String(t).replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
@@ -13,7 +14,7 @@ type Form = { nome: string; categoria: string; unidade_compra: string; custo: st
 const VAZIO: Form = { nome: "", categoria: CATS[0], unidade_compra: "un", custo: "", modo: "usa", portas_media: "", portas_max: "", uso: "", estoque_minimo: "", observacoes: "" };
 
 // Materiais de uso comum (parafusos, lubrificantes...): custo, quanto cada porta consome, estoque e compras.
-export function ConsumiveisCompras({ fornecedores }: { fornecedores: string[] }) {
+function Materiais({ fornecedores }: { fornecedores: string[] }) {
   const [itens, setItens] = useState<Item[] | null>(null);
   const [falta, setFalta] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
@@ -191,6 +192,110 @@ export function ConsumiveisCompras({ fornecedores }: { fornecedores: string[] })
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+type Regra = { id: string; nome: string; palavras: string; aplica_em: "servico" | "material" | "ambos"; itens: { id: string; consumivel_id: string; quantidade: number }[] };
+type Cons = { id: string; nome: string; unidade_compra: string; custo_unidade: number };
+
+// O que cada serviço (ou material) do pedido leva de materiais de uso comum. O custo entra sozinho no pedido.
+function Regras() {
+  const [regras, setRegras] = useState<Regra[] | null>(null);
+  const [cons, setCons] = useState<Cons[]>([]);
+  const [falta, setFalta] = useState(false);
+  const [aberta, setAberta] = useState<string | null>(null);
+  const [teste, setTeste] = useState("");
+
+  async function carregar() {
+    const [r, i, c] = await Promise.all([
+      supabase.from("logistica_consumo_regras").select("*").eq("ativo", true).order("nome"),
+      supabase.from("logistica_consumo_regra_itens").select("*"),
+      supabase.from("logistica_consumiveis").select("id,nome,unidade_compra,custo_unidade").eq("ativo", true).order("nome"),
+    ]);
+    if (r.error || i.error) { setFalta(true); setRegras([]); return; }
+    setCons(((c.data ?? []) as Cons[]).map((x) => ({ ...x, custo_unidade: Number(x.custo_unidade) })));
+    const itens = (i.data ?? []) as { id: string; regra_id: string; consumivel_id: string; quantidade: number }[];
+    setRegras(((r.data ?? []) as Omit<Regra, "itens">[]).map((x) => ({ ...x, itens: itens.filter((y) => y.regra_id === x.id).map((y) => ({ id: y.id, consumivel_id: y.consumivel_id, quantidade: Number(y.quantidade) })) })));
+  }
+  useEffect(() => { void carregar(); }, []);
+
+  async function nova() {
+    const nome = prompt("Nome do serviço ou material (ex.: Troca de dobradiça):"); if (!nome?.trim()) return;
+    const palavras = prompt("Palavras que aparecem no orçamento/plano para identificar, separadas por vírgula (ex.: dobradiça, dobradica):", nome.trim().toLowerCase()); if (palavras == null) return;
+    const { data, error } = await supabase.from("logistica_consumo_regras").insert({ nome: nome.trim(), palavras: palavras.trim() }).select().single();
+    if (error) { alert(error.message); return; }
+    await carregar(); setAberta(data.id);
+  }
+  async function campoRegra(id: string, patch: Partial<Pick<Regra, "nome" | "palavras" | "aplica_em">>) {
+    await supabase.from("logistica_consumo_regras").update(patch).eq("id", id);
+    setRegras((l) => (l ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }
+  async function apagar(r: Regra) { if (!confirm(`Apagar a regra "${r.nome}"?`)) return; await supabase.from("logistica_consumo_regras").delete().eq("id", r.id); await carregar(); }
+  async function addItem(r: Regra, consumivel_id: string) {
+    if (!consumivel_id) return;
+    const { error } = await supabase.from("logistica_consumo_regra_itens").insert({ regra_id: r.id, consumivel_id, quantidade: 1 });
+    if (error) { alert(error.message); return; } await carregar();
+  }
+  async function qtdItem(id: string, v: string) { const q = num(v); if (q <= 0) return; await supabase.from("logistica_consumo_regra_itens").update({ quantidade: q }).eq("id", id); await carregar(); }
+  async function delItem(id: string) { await supabase.from("logistica_consumo_regra_itens").delete().eq("id", id); await carregar(); }
+
+  if (!regras) return <div className="flex items-center gap-2 text-gray-400"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
+  if (falta) return <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">Falta rodar o SQL 20270126_consumo_regras.sql no Supabase (depois do 20270125_consumiveis.sql).</p>;
+  const campo = "rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800";
+  const custoRegra = (r: Regra) => r.itens.reduce((t, it) => t + it.quantidade * (cons.find((c) => c.id === it.consumivel_id)?.custo_unidade ?? 0), 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-gray-500">Defina o que cada serviço ou material leva de materiais de uso comum. O sistema reconhece pelo texto do orçamento/plano e soma o custo em cada pedido.</p>
+        <button onClick={() => void nova()} className="flex shrink-0 items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#155824]"><Plus className="h-4 w-4" /> Nova regra</button>
+      </div>
+      <div className="flex items-center gap-2 text-xs text-gray-500">Testar um texto:<input value={teste} onChange={(e) => setTeste(e.target.value)} placeholder="Ex.: Troca de dobradiça com mola" className={cn(campo, "flex-1")} />
+        {teste.trim() && <span className="font-semibold text-emerald-700">{regras.filter((r) => batePalavras(teste, r.palavras)).map((r) => r.nome).join(", ") || "nenhuma regra reconhece"}</span>}</div>
+      {regras.length === 0 && <div className="rounded-xl border border-dashed border-gray-200 py-12 text-center text-sm text-gray-400">Nenhuma regra ainda. Ex.: "Troca de dobradiça" leva 6 parafusos por dobradiça; "Manutenção" leva lubrificante.</div>}
+      {regras.map((r) => {
+        const ab = aberta === r.id;
+        return (
+          <div key={r.id} className="rounded-xl border border-gray-100 bg-white">
+            <div className="flex cursor-pointer items-center gap-3 px-3 py-2.5" onClick={() => setAberta(ab ? null : r.id)}>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-gray-900">{r.nome}</p><p className="truncate text-xs text-gray-500">Reconhece: {r.palavras || "—"} · {r.itens.length} material(is)</p></div>
+              <div className="text-right"><p className="text-[10px] uppercase text-gray-400">Custo por unidade</p><p className="text-sm font-bold text-emerald-700">{brl(custoRegra(r), 3)}</p></div>
+              <button onClick={(e) => { e.stopPropagation(); void apagar(r); }} className="rounded p-1.5 text-gray-400 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+            </div>
+            {ab && (
+              <div className="space-y-3 border-t border-gray-100 px-3 py-3 text-xs text-gray-500">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label>Nome<input className={cn(campo, "mt-1 w-full")} defaultValue={r.nome} onBlur={(e) => e.target.value.trim() && e.target.value !== r.nome && void campoRegra(r.id, { nome: e.target.value.trim() })} /></label>
+                  <label className="sm:col-span-1">Palavras (vírgula)<input className={cn(campo, "mt-1 w-full")} defaultValue={r.palavras} onBlur={(e) => e.target.value !== r.palavras && void campoRegra(r.id, { palavras: e.target.value })} /></label>
+                  <label>Vale para<select className={cn(campo, "mt-1 w-full")} value={r.aplica_em} onChange={(e) => void campoRegra(r.id, { aplica_em: e.target.value as Regra["aplica_em"] })}><option value="servico">Serviço (mão de obra)</option><option value="material">Material fornecido</option><option value="ambos">Os dois</option></select></label>
+                </div>
+                <ul className="space-y-1.5">
+                  {r.itens.map((it) => { const c = cons.find((x) => x.id === it.consumivel_id); return (
+                    <li key={it.id} className="flex items-center gap-2"><span className="flex-1 truncate text-sm text-gray-800">{c?.nome ?? "(material removido)"}</span>
+                      <input key={it.quantidade} defaultValue={txt(it.quantidade)} inputMode="decimal" onBlur={(e) => void qtdItem(it.id, e.target.value)} className={cn(campo, "w-20 text-right")} /><span>{c?.unidade_compra} por unidade</span>
+                      <strong className="w-24 text-right tabular-nums text-gray-700">{brl(it.quantidade * (c?.custo_unidade ?? 0), 3)}</strong>
+                      <button onClick={() => void delItem(it.id)} className="text-gray-400 hover:text-red-500"><X className="h-3.5 w-3.5" /></button></li>); })}
+                </ul>
+                <select className={campo} value="" onChange={(e) => void addItem(r, e.target.value)}><option value="">+ Adicionar material de uso comum…</option>{cons.filter((c) => !r.itens.some((it) => it.consumivel_id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+                <p>"Por unidade" = por unidade do serviço no plano (ex.: 1 dobradiça trocada, 1 porta com manutenção). Para um lubrificante que rende 20 portas, use 0,05 (1 ÷ 20); o cadastro do material mostra esse número em "Usa … por porta".</p>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ConsumiveisCompras({ fornecedores }: { fornecedores: string[] }) {
+  const [vista, setVista] = useState<"materiais" | "regras">("materiais");
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        {([["materiais", "Materiais e estoque"], ["regras", "O que cada serviço leva"]] as const).map(([k, r]) => <button key={k} onClick={() => setVista(k)} className={cn("rounded-full border px-4 py-1.5 text-sm font-medium", vista === k ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 bg-white text-gray-600")}>{r}</button>)}
+      </div>
+      {vista === "materiais" ? <Materiais fornecedores={fornecedores} /> : <Regras />}
     </div>
   );
 }
