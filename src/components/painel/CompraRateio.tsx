@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Loader2, PackageCheck, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { casarContas } from "@/lib/conferenciaPagar";
-import { lerNota, type Nota } from "@/lib/notaFiscal";
+import { lerNota, ultimoTexto, type Nota } from "@/lib/notaFiscal";
 import { cn } from "@/lib/utils";
 
 const semAc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -96,7 +96,7 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
     setNfLendo(true); setErro(null);
     try {
       const nota = await lerNota(file);
-      if (!nota || !nota.itens.length) { setErro("Não consegui ler os itens desta nota. Se for PDF, tente o arquivo XML da nota."); setNfLendo(false); return; }
+      if (!nota || !nota.itens.length) { { const i = ultimoTexto.search(/DADOS DOS PRODUTOS/i); setErro("Não consegui ler os itens desta nota. Tente o arquivo XML da nota (o fornecedor costuma mandar junto com o PDF). Trecho lido do PDF: " + (i >= 0 ? ultimoTexto.slice(i, i + 380) : ultimoTexto.slice(0, 380))); } setNfLendo(false); return; }
       setNf(nota); setNfArq(file);
       // casa cada item da nota com um material pendente (nome parecido e mesma quantidade)
       const usados = new Set<string>(); const mapa: Record<number, string> = {};

@@ -1,5 +1,14 @@
 [
   {
+    "numero": 251,
+    "data": "2026-12-29",
+    "titulo": "Leitura de nota fiscal em PDF mais tolerante",
+    "hash": "",
+    "itens": [
+      "Leitor de DANFE agrupa melhor as linhas da tabela de produtos e tenta três formas de leitura; se ainda falhar, mostra o trecho lido para ajuste"
+    ]
+  },
+  {
     "numero": 250,
     "data": "2026-12-29",
     "titulo": "Anexar boleto já ao montar as parcelas",

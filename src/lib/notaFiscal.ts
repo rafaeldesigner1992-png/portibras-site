@@ -17,41 +17,58 @@ function lerXml(texto: string): Nota | null {
   return { numero: nNF ? nNF.replace(/^0+/, "") : null, emitente: emit ? tag(emit, "xNome") : null, total: Number(tag(doc, "vNF")) || itens.reduce((t, i) => t + i.total, 0), itens, duplicatas };
 }
 
+export let ultimoTexto = "";
+
 async function lerPdf(file: File): Promise<Nota | null> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
   const linhas: string[] = [];
+  const bruto: string[] = [];
   for (let p = 1; p <= Math.min(doc.numPages, 4); p++) {
     const c = await (await doc.getPage(p)).getTextContent();
-    const grupos: { y: number; x: number; s: string }[][] = [];
+    const todos: { y: number; x: number; s: string }[] = [];
     for (const it of c.items) {
       if (!("str" in it) || !it.str.trim()) continue;
-      const y = it.transform[5], x = it.transform[4];
-      const g = grupos.find((g) => Math.abs(g[0].y - y) < 2.5);
-      if (g) g.push({ y, x, s: it.str }); else grupos.push([{ y, x, s: it.str }]);
+      todos.push({ y: it.transform[5], x: it.transform[4], s: it.str.trim() });
+      bruto.push(it.str.trim());
     }
-    grupos.sort((a, b) => b[0].y - a[0].y).forEach((g) => linhas.push(g.sort((a, b) => a.x - b.x).map((i) => i.s.trim()).join(" ").replace(/\s+/g, " ")));
+    // agrupa por linha com tolerância maior (células da tabela têm fontes diferentes)
+    const grupos: { y: number; x: number; s: string }[][] = [];
+    for (const it of [...todos].sort((a, b) => b.y - a.y)) {
+      const g = grupos.find((g) => Math.abs(g[0].y - it.y) < 4);
+      if (g) g.push(it); else grupos.push([it]);
+    }
+    grupos.forEach((g) => linhas.push(g.sort((a, b) => a.x - b.x).map((i) => i.s).join(" ").replace(/\s+/g, " ")));
   }
-  const itens: NotaItem[] = [];
-  const re = /^(\S+)\s+(.+?)\s+(\d{8})\s+\d{3,4}\s+\d{4}\s+[A-Za-z]{1,4}\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})/;
-  for (const l of linhas) { const m = l.match(re); if (m) itens.push({ codigo: m[1], descricao: m[2].trim(), quantidade: n(m[4]), unitario: n(m[5]), total: n(m[7]) }); }
+  const textos = [linhas.join("\n"), linhas.join(" "), bruto.join(" ").replace(/\s+/g, " ")];
+  ultimoTexto = textos[1];
+  const re = /(\d{3,12})\s+(.{3,120}?)\s+(\d{8})\s+\d{3,4}\s+\d{4}\s+[A-Za-z]{1,4}\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})/g;
+  let itens: NotaItem[] = [];
+  for (const t of textos) {
+    itens = [...t.matchAll(re)].map((m) => ({ codigo: m[1], descricao: m[2].trim(), quantidade: n(m[4]), unitario: n(m[5]), total: n(m[7]) }));
+    if (itens.length) break;
+  }
   if (!itens.length) return null;
-  const todo = linhas.join("\n");
+  const todo = linhas.join("\n"), flat = linhas.join(" ");
   const duplicatas: { vencimento: string; valor: number }[] = [];
-  const iv = linhas.findIndex((l) => /^Vencimento\s+\d{2}\/\d{2}\/\d{4}/.test(l));
-  if (iv >= 0) {
-    const datas = [...linhas[iv].matchAll(/(\d{2}\/\d{2}\/\d{4})/g)].map((m) => m[1]);
-    const lv = linhas.slice(iv, iv + 3).find((l) => /^Valor\s+R\$/.test(l));
-    const valores = lv ? [...lv.matchAll(/R\$\s*([\d.]+,\d{2})/g)].map((m) => n(m[1])) : [];
-    if (datas.length && datas.length === valores.length) datas.forEach((d, i) => duplicatas.push({ vencimento: dataIso(d), valor: valores[i] }));
+  // "Vencimento 21/12/2026 Valor R$ 1.540,00" (repetido por parcela, em qualquer ordem de leitura)
+  const dupRe = [...flat.matchAll(/Vencimento\s+(\d{2}\/\d{2}\/\d{4})\s+Valor\s+R\$\s*([\d.]+,\d{2})/g)];
+  if (dupRe.length) dupRe.forEach((m) => duplicatas.push({ vencimento: dataIso(m[1]), valor: n(m[2]) }));
+  else {
+    const iv = linhas.findIndex((l) => /^Vencimento\s+\d{2}\/\d{2}\/\d{4}/.test(l));
+    if (iv >= 0) {
+      const datas = [...linhas[iv].matchAll(/(\d{2}\/\d{2}\/\d{4})/g)].map((m) => m[1]);
+      const lv = linhas.slice(iv, iv + 3).find((l) => /^Valor\s+R\$/.test(l));
+      const valores = lv ? [...lv.matchAll(/R\$\s*([\d.]+,\d{2})/g)].map((m) => n(m[1])) : [];
+      if (datas.length && datas.length === valores.length) datas.forEach((d, i) => duplicatas.push({ vencimento: dataIso(d), valor: valores[i] }));
+    }
   }
-  const num = todo.match(/N[º°o]\.?\s*(\d{3}\.\d{3}\.\d{3})/);
-  const il = linhas.findIndex((l) => /VALOR TOTAL DA NOTA/i.test(l));
-  let total: number | null = null;
-  if (il >= 0) { const v = [...(linhas[il] + " " + (linhas[il + 1] ?? "")).matchAll(/([\d.]+,\d{2})/g)].pop(); if (v) total = n(v[1]); }
+  const num = flat.match(/N[º°o]\.?\s*(\d{3}\.\d{3}\.\d{3})/);
+  const tot = flat.match(/VALOR TOTAL DA NOTA\s+(?:R\$\s*)?([\d.]+,\d{2})/i) ?? [...flat.matchAll(/VALOR TOTAL DA NOTA[^\d]{0,80}([\d.]+,\d{2})/gi)].pop();
   const emit = linhas.find((l) => /LTDA|S\.A\.|EIRELI|\bEPP\b|\bME\b/.test(l) && !/DESTINAT|REMETENTE|TRANSPORT/i.test(l));
-  return { numero: num ? num[1].replace(/\./g, "").replace(/^0+/, "") : null, emitente: emit ?? null, total: total ?? itens.reduce((t, i) => t + i.total, 0), itens, duplicatas };
+  void todo;
+  return { numero: num ? num[1].replace(/\./g, "").replace(/^0+/, "") : null, emitente: emit ?? null, total: tot ? n(tot[1]) : itens.reduce((t, i) => t + i.total, 0), itens, duplicatas };
 }
 
 export async function lerNota(file: File): Promise<Nota | null> {
