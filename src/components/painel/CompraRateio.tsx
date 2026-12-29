@@ -39,7 +39,7 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
 
   useEffect(() => {
     void (async () => {
-      let q = await supabase.from("logistica_aquisicoes").select("id,pedido_id,nome,quantidade,unidade,custo_unitario,compra_id").eq("status", "pendente").is("compra_id", null);
+      let q = await supabase.from("logistica_aquisicoes").select("id,pedido_id,nome,quantidade,unidade,custo_unitario,compra_id").eq("status", "pendente");
       if (q.error && /compra_id|column/i.test(q.error.message)) q = await supabase.from("logistica_aquisicoes").select("id,pedido_id,nome,quantidade,unidade,custo_unitario").eq("status", "pendente") as typeof q;
       const lista = ((q.data ?? []) as Aq[]);
       setAqs(lista);

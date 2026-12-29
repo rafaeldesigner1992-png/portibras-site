@@ -1,5 +1,14 @@
 [
   {
+    "numero": 252,
+    "data": "2026-12-29",
+    "titulo": "Registrar compra: clientes com material pendente sempre aparecem",
+    "hash": "",
+    "itens": [
+      "A lista de clientes passa a mostrar todo item com status Pendente, mesmo que tenha ficado preso a uma compra antiga"
+    ]
+  },
+  {
     "numero": 251,
     "data": "2026-12-29",
     "titulo": "Leitura de nota fiscal em PDF mais tolerante",
