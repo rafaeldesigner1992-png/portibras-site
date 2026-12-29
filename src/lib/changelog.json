@@ -1,5 +1,14 @@
 [
   {
+    "numero": 245,
+    "data": "2026-12-29",
+    "titulo": "SQL de pagamento de compras cria a tabela de contas a pagar se faltar",
+    "hash": "",
+    "itens": [
+      "O SQL 20270124 agora cria financeiro_compras_pagar caso ainda não exista no banco"
+    ]
+  },
+  {
     "numero": 244,
     "data": "2026-12-29",
     "titulo": "Compras: aba Aquisições Finalizadas e pagamento em boletos ligado ao Financeiro",
