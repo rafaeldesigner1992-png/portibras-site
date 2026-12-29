@@ -1,5 +1,16 @@
 [
   {
+    "numero": 254,
+    "data": "2026-12-29",
+    "titulo": "Calendário financeiro unificado: pagar + receber + saldo diário",
+    "hash": "",
+    "itens": [
+      "Um só calendário com contas a pagar e a receber e o saldo projetado em todos os dias; novo card 'Saldo em caixa hoje'",
+      "Boleto de compra pode ser baixado direto no dia ('Marcar pago'); vencidas há +45 dias e contas quitadas ficam ocultas (botão para mostrar)",
+      "Aba separada 'Contas a pagar' removida (agora tudo está em Calendário)"
+    ]
+  },
+  {
     "numero": 253,
     "data": "2026-12-29",
     "titulo": "Financeiro: aba Contas a pagar em formato de calendário",

@@ -9,7 +9,8 @@ const curto = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toLocaleString
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
-type Evento = { id: string; dia: string; tipo: "entrada" | "saida"; origem: string; descricao: string; valor: number; atrasado?: boolean; estimado?: boolean };
+type Evento = { id: string; dia: string; tipo: "entrada" | "saida"; origem: string; descricao: string; valor: number; atrasado?: boolean; estimado?: boolean; compraId?: string };
+const FECHADO = /cancel|pago|paid|quitad|liquid|acquit|settled|conclu/i;
 
 export function CalendarioEconomico() {
   const hoje = useMemo(() => ymd(new Date()), []);
@@ -24,6 +25,8 @@ export function CalendarioEconomico() {
   const [usarDividas, setUsarDividas] = useState(false);
   const [usarDist, setUsarDist] = useState(false);
   const [dia, setDia] = useState<string | null>(hoje);
+  const [antigas, setAntigas] = useState(false);
+  const limiteAntigo = useMemo(() => ymd(new Date(Date.now() - 45 * 86400000)), []);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -39,11 +42,11 @@ export function CalendarioEconomico() {
     setSaldo((sal.data ?? []).filter((s: { ativo: boolean }) => s.ativo !== false).reduce((t, s: { saldo: number }) => t + (Number(s.saldo) || 0), 0));
     const ev: Evento[] = [];
     for (const c of (pag.data ?? []) as { id: string; descricao: string; fornecedor_nome: string | null; valor: number; valor_pago: number | null; vencimento: string | null; status: string | null }[]) {
-      if (!c.vencimento || /cancel|pago|paid/i.test(c.status ?? "")) continue;
+      if (!c.vencimento || FECHADO.test(c.status ?? "")) continue;
       ev.push({ id: `p${c.id}`, dia: c.vencimento, tipo: "saida", origem: "Conta Azul", descricao: [c.descricao, c.fornecedor_nome].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
     }
     for (const c of (rec.data ?? []) as { id: string; descricao: string; cliente_nome: string | null; valor: number; valor_pago: number | null; vencimento: string | null; status: string | null }[]) {
-      if (!c.vencimento || /cancel|pago|paid|recebid/i.test(c.status ?? "")) continue;
+      if (!c.vencimento || /cancel|pago|paid|recebid|quitad|liquid|acquit|settled|conclu/i.test(c.status ?? "")) continue;
       ev.push({ id: `r${c.id}`, dia: c.vencimento, tipo: "entrada", origem: "Conta Azul", descricao: [c.descricao, c.cliente_nome].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
     }
     // boleto que já existe no Conta Azul não entra duas vezes
@@ -51,7 +54,7 @@ export function CalendarioEconomico() {
     const jaNoCA = casarContas(compLista.map((c) => ({ id: String(c.id), valor: Number(c.valor) || 0, vencimento: c.vencimento })), ((pag.data ?? []) as { id: string; valor: number; vencimento: string | null }[]).map((c) => ({ id: String(c.id), valor: Number(c.valor) || 0, vencimento: c.vencimento })));
     for (const c of compLista) {
       if (!c.vencimento || jaNoCA.has(String(c.id))) continue;
-      ev.push({ id: `c${c.id}`, dia: c.vencimento, tipo: "saida", origem: "Compras", descricao: [c.descricao, c.fornecedor].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
+      ev.push({ id: `c${c.id}`, dia: c.vencimento, tipo: "saida", origem: "Compras", compraId: String(c.id), descricao: [c.descricao, c.fornecedor].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
     }
     setBase(ev.filter((e) => e.valor > 0));
     const cfs = ((cf.data ?? []) as { nome: string; categoria: string | null; valor_mensal: number; ativo: boolean }[]).filter((c) => c.ativo);
@@ -67,7 +70,7 @@ export function CalendarioEconomico() {
 
   // eventos de todos os meses desde hoje até o fim do mês exibido, para a projeção acumular certo
   const eventos = useMemo(() => {
-    const todos = [...base];
+    const todos = base.filter((e) => antigas || e.dia >= limiteAntigo);
     const meses: string[] = [];
     for (let m = hoje.slice(0, 7); m <= mes; ) { meses.push(m); const [y, mm] = m.split("-").map(Number); m = new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7); }
     const adicionar = (m: string, d: number, e: Omit<Evento, "dia" | "id">) => { const dia = `${m}-${String(d).padStart(2, "0")}`; if (dia >= hoje) todos.push({ ...e, dia, id: `${e.origem}${e.descricao}${dia}`, estimado: true }); };
@@ -77,7 +80,7 @@ export function CalendarioEconomico() {
       if (usarDist) for (const d of dist) adicionar(m, 5, { tipo: "saida", origem: "Pró-labore/adiantamento (dia 5 estimado)", descricao: d.nome, valor: d.valor });
     }
     return todos;
-  }, [base, fixos, dividas, dist, usarFixos, usarDividas, usarDist, mes, hoje]);
+  }, [base, antigas, limiteAntigo, fixos, dividas, dist, usarFixos, usarDividas, usarDist, mes, hoje]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, Evento[]>();
@@ -104,6 +107,12 @@ export function CalendarioEconomico() {
   const mover = (k: number) => { const [y, m] = mes.split("-").map(Number); setMes(new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7)); };
   const titulo = primeiro.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
   const soma = (l: Evento[], t: Evento["tipo"]) => l.filter((e) => e.tipo === t).reduce((s, e) => s + e.valor, 0);
+  const ocultas = base.filter((e) => e.dia < limiteAntigo).length;
+  async function pagarCompra(e: Evento) {
+    if (!e.compraId || !confirm(`Marcar como pago?\n${e.descricao}\n${brl(e.valor)}`)) return;
+    await supabase.from("financeiro_compras_pagar").update({ status: "pago", pago_em: hoje, valor_pago: e.valor, atualizado_em: new Date().toISOString() }).eq("id", e.compraId);
+    setBase((l) => l.filter((x) => x.id !== e.id));
+  }
   const doDia = dia ? porDia.get(dia) ?? [] : [];
   const doMes = [...porDia.entries()].filter(([k]) => k.startsWith(mes)).flatMap(([, l]) => l);
   const menor = [...projetado.entries()].filter(([k]) => k.startsWith(mes)).reduce<[string, number] | null>((m, e) => (!m || e[1] < m[1] ? e : m), null);
@@ -126,7 +135,8 @@ export function CalendarioEconomico() {
       </div>
       <p className="text-xs text-gray-500">O saldo projetado parte do saldo de hoje ({brl(saldo)}) e soma só o que tem data: contas a pagar e a receber do Conta Azul e compras. Marque as caixas só se esses itens ainda não estiverem lançados como contas a pagar, para não contar em dobro. Contas vencidas entram hoje.</p>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Saldo em caixa hoje</p><p className="font-bold tabular-nums text-gray-900">{brl(saldo)}</p></div>
         <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Entra no mês</p><p className="font-bold tabular-nums text-emerald-700">{brl(soma(doMes, "entrada"))}</p></div>
         <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Sai no mês</p><p className="font-bold tabular-nums text-red-600">{brl(soma(doMes, "saida"))}</p></div>
         <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Pior saldo do mês</p><p className={cn("font-bold tabular-nums", menor && menor[1] < 0 ? "text-red-600" : "text-gray-900")}>{menor ? brl(menor[1]) : "—"}</p>{menor && <p className="text-[11px] text-gray-400">em {new Date(`${menor[0]}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" })}</p>}</div>
@@ -144,12 +154,14 @@ export function CalendarioEconomico() {
                 <span className={cn("text-xs font-semibold", k === hoje ? "rounded-full bg-[#1a6b2f] px-1.5 text-white" : "text-gray-700")}>{Number(k.slice(8))}</span>
                 {ent > 0 && <p className="mt-0.5 text-[11px] font-medium tabular-nums text-emerald-700">+{curto(ent)}</p>}
                 {sai > 0 && <p className="text-[11px] font-medium tabular-nums text-red-600">−{curto(sai)}</p>}
-                {proj !== undefined && (ent > 0 || sai > 0) && <p className={cn("mt-0.5 text-[10px] tabular-nums", proj < 0 ? "font-semibold text-red-600" : "text-gray-400")}>saldo {curto(proj)}</p>}
+                {proj !== undefined && <p className={cn("mt-0.5 text-[10px] tabular-nums", proj < 0 ? "font-semibold text-red-600" : (ent > 0 || sai > 0) ? "text-gray-500" : "text-gray-300")}>saldo {curto(proj)}</p>}
               </button>
             );
           })}
         </div>
       </div>
+
+      <p className="text-xs text-gray-500">{ocultas > 0 && !antigas && <>{ocultas} conta(s) vencidas há mais de 45 dias estão ocultas (provavelmente já pagas sem baixa no Conta Azul). </>}<button onClick={() => setAntigas((v) => !v)} className="underline">{antigas ? "Ocultar vencidas antigas" : "Mostrar vencidas antigas"}</button></p>
 
       {dia && (
         <div className="rounded-2xl border border-gray-200 bg-white p-4">
@@ -159,7 +171,7 @@ export function CalendarioEconomico() {
               {doDia.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0"><p className="truncate">{e.descricao || "Sem descrição"}</p><p className={cn("text-xs", e.atrasado ? "text-red-600" : "text-gray-400")}>{e.origem}{e.atrasado ? " · vencida" : ""}{e.estimado ? " · estimado" : ""}</p></div>
-                  <b className={cn("shrink-0 tabular-nums", e.tipo === "entrada" ? "text-emerald-700" : "text-red-600")}>{e.tipo === "entrada" ? "+" : "−"}{brl(e.valor)}</b>
+                  <div className="flex shrink-0 items-center gap-2"><b className={cn("tabular-nums", e.tipo === "entrada" ? "text-emerald-700" : "text-red-600")}>{e.tipo === "entrada" ? "+" : "−"}{brl(e.valor)}</b>{e.compraId && <button onClick={() => pagarCompra(e)} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs text-white hover:bg-emerald-700">Marcar pago</button>}</div>
                 </li>
               ))}
             </ul>
