@@ -1,0 +1,294 @@
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronDown, Loader2, PackageCheck, Search, X } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+
+const semAc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const num = (t: string) => { const n = parseFloat(String(t).replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+type Aq = { id: string; pedido_id: string; nome: string; quantidade: number; unidade: string | null; custo_unitario: number | null };
+
+// Registrar uma compra única para um ou vários clientes: traz os materiais pendentes de cada cliente,
+// você informa o valor unitário de cada material e o sistema divide o custo exato por cliente e grava tudo no card.
+export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo }: { pedidosIniciais: string[]; fornecedores: string[]; onFechar: () => void; onSalvo: () => void }) {
+  const [carregando, setCarregando] = useState(true);
+  const [aqs, setAqs] = useState<Aq[]>([]);
+  const [nomes, setNomes] = useState<Record<string, string>>({});
+  const [catalogo, setCatalogo] = useState<{ nome: string; custo_unitario: number | null }[]>([]);
+  const [sel, setSel] = useState<string[]>(pedidosIniciais);
+  const [busca, setBusca] = useState("");
+  const [titulo, setTitulo] = useState("");
+  const [fornecedor, setFornecedor] = useState("");
+  const [previsao, setPrevisao] = useState("");
+  const [obs, setObs] = useState("");
+  const [precos, setPrecos] = useState<Record<string, string>>({});
+  const [fora, setFora] = useState<Set<string>>(new Set());
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    void (async () => {
+      let q = await supabase.from("logistica_aquisicoes").select("id,pedido_id,nome,quantidade,unidade,custo_unitario,compra_id").eq("status", "pendente").is("compra_id", null);
+      if (q.error && /compra_id|column/i.test(q.error.message)) q = await supabase.from("logistica_aquisicoes").select("id,pedido_id,nome,quantidade,unidade,custo_unitario").eq("status", "pendente") as typeof q;
+      const lista = ((q.data ?? []) as Aq[]);
+      setAqs(lista);
+      const ids = [...new Set(lista.map((a) => a.pedido_id))];
+      if (ids.length) {
+        const { data } = await supabase.from("logistica_pedidos").select("id,cliente_empresa,cliente_nome").in("id", ids);
+        const m: Record<string, string> = {};
+        (data ?? []).forEach((p) => { m[p.id as string] = ((p.cliente_empresa as string) || (p.cliente_nome as string) || "Pedido"); });
+        setNomes(m);
+      }
+      const { data: sup } = await supabase.from("logistica_suprimentos").select("nome,custo_unitario");
+      setCatalogo((sup ?? []) as { nome: string; custo_unitario: number | null }[]);
+      setCarregando(false);
+    })();
+  }, []);
+
+  const clientes = useMemo(() => {
+    const ids = [...new Set(aqs.map((a) => a.pedido_id))];
+    return ids.map((id) => ({ id, nome: nomes[id] ?? "Pedido", n: aqs.filter((a) => a.pedido_id === id).length })).sort((a, b) => a.nome.localeCompare(b.nome));
+  }, [aqs, nomes]);
+
+  const linhas = useMemo(() => aqs.filter((a) => sel.includes(a.pedido_id)), [aqs, sel]);
+  const grupos = useMemo(() => {
+    const m = new Map<string, { key: string; nome: string; unidade: string; itens: Aq[] }>();
+    linhas.forEach((a) => { const k = semAc(a.nome); const g = m.get(k) ?? { key: k, nome: a.nome, unidade: a.unidade || "un", itens: [] }; g.itens.push(a); m.set(k, g); });
+    return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  }, [linhas]);
+
+  // sugere o valor unitário: o que já está no item do cliente ou o custo do catálogo de Suprimentos
+  useEffect(() => {
+    setPrecos((p) => {
+      let mudou = false; const n = { ...p };
+      grupos.forEach((g) => {
+        if (n[g.key] !== undefined) return;
+        const doItem = g.itens.find((i) => i.custo_unitario != null)?.custo_unitario;
+        const doCat = catalogo.find((c) => semAc(c.nome) === g.key)?.custo_unitario;
+        const v = doItem ?? doCat;
+        n[g.key] = v != null ? String(v).replace(".", ",") : ""; mudou = true;
+      });
+      return mudou ? n : p;
+    });
+  }, [grupos, catalogo]);
+
+  const incluidas = linhas.filter((a) => !fora.has(a.id));
+  const valorDe = (a: Aq) => a.quantidade * num(precos[semAc(a.nome)] ?? "");
+  const total = incluidas.reduce((t, a) => t + valorDe(a), 0);
+  const porCliente = sel.map((id) => ({ id, nome: nomes[id] ?? "Pedido", valor: incluidas.filter((a) => a.pedido_id === id).reduce((t, a) => t + valorDe(a), 0), n: incluidas.filter((a) => a.pedido_id === id).length })).filter((c) => c.n > 0);
+  const semPreco = incluidas.some((a) => !(num(precos[semAc(a.nome)] ?? "") > 0));
+
+  async function salvar() {
+    if (!incluidas.length) return;
+    setSalvando(true); setErro(null);
+    try {
+      const dia = hoje(); const mm = dia.slice(5, 7), dd = dia.slice(8, 10);
+      const tit = titulo.trim() || `Compra${fornecedor ? " " + fornecedor : ""} ${dd}/${mm}`;
+      const resumo = grupos.map((g) => ({ n: g.nome, q: g.itens.filter((i) => !fora.has(i.id)).reduce((t, i) => t + i.quantidade, 0) })).filter((g) => g.q > 0).map((g) => `${g.q} ${g.n}`).join(", ");
+      const { data: compra, error: e1 } = await supabase.from("logistica_compras").insert({
+        titulo: tit, fornecedor: fornecedor || null, materiais: resumo, custo: Math.round(total * 100) / 100, status_entrega: "Não iniciada", previsao_chegada: previsao || null, observacoes: obs || null,
+      }).select().single();
+      if (e1 || !compra) throw new Error(e1?.message ?? "Não consegui criar a compra.");
+      const { error: e2 } = await supabase.from("logistica_compra_itens").insert(incluidas.map((a) => ({
+        compra_id: compra.id, aquisicao_id: a.id, pedido_id: a.pedido_id, nome: a.nome, quantidade: a.quantidade, unidade: a.unidade || "un", valor_unitario: num(precos[semAc(a.nome)] ?? ""),
+      })));
+      if (e2) { await supabase.from("logistica_compras").delete().eq("id", compra.id); throw new Error(/relation|does not exist|logistica_compra_itens/i.test(e2.message) ? "Falta rodar o SQL 20270123_compra_itens.sql no Supabase." : e2.message); }
+      for (const a of incluidas) {
+        const campos = { status: "pedido", custo_unitario: num(precos[semAc(a.nome)] ?? ""), ...(fornecedor ? { fornecedor } : {}) };
+        let r = await supabase.from("logistica_aquisicoes").update({ ...campos, compra_id: compra.id }).eq("id", a.id);
+        if (r.error && /compra_id|column/i.test(r.error.message)) r = await supabase.from("logistica_aquisicoes").update(campos).eq("id", a.id);
+        if (r.error) throw new Error(r.error.message);
+      }
+      const pedidosCompra = [...new Set(incluidas.map((a) => a.pedido_id))];
+      await supabase.from("logistica_compras_atendimentos").insert(pedidosCompra.map((pid) => ({ compra_id: compra.id, pedido_id: pid })));
+      onSalvo(); onFechar();
+    } catch (e) { setErro((e as Error).message); }
+    setSalvando(false);
+  }
+
+  const filtrados = clientes.filter((c) => !sel.includes(c.id) && semAc(c.nome).includes(semAc(busca)));
+
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" onClick={(e) => e.target === e.currentTarget && onFechar()}>
+      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" style={{ backgroundColor: "var(--pd-solid, #fff)" }}>
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+          <div><p className="font-semibold text-gray-900">Registrar compra</p><p className="text-xs text-gray-500">Uma compra para um ou vários clientes: o valor é dividido por cliente e gravado no card de cada um.</p></div>
+          <button onClick={onFechar} className="text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          {carregando ? <p className="flex items-center gap-2 text-sm text-gray-400"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p> : (
+            <>
+              <section className="grid gap-3 sm:grid-cols-3">
+                <label className="text-xs text-gray-500 sm:col-span-1">Fornecedor
+                  <select value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800">
+                    <option value="">Selecione…</option>{fornecedores.map((f) => <option key={f}>{f}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-gray-500">Título da compra <span className="text-gray-400">(opcional)</span>
+                  <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Compra G Sardou 29/12" className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800" />
+                </label>
+                <label className="text-xs text-gray-500">Previsão de chegada
+                  <input type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800" />
+                </label>
+              </section>
+
+              <section>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-400">Clientes desta compra</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {sel.map((id) => <span key={id} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">{nomes[id] ?? "Pedido"}<button onClick={() => setSel((s) => s.filter((x) => x !== id))}><X className="h-3 w-3" /></button></span>)}
+                </div>
+                <div className="relative mt-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                  <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente com material a comprar…" className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-800" />
+                </div>
+                <div className="mt-2 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                  {filtrados.length === 0 ? <p className="text-xs text-gray-400">{clientes.length === 0 ? "Nenhum cliente com material pendente de compra." : "Nenhum outro cliente encontrado."}</p> : filtrados.map((c) => (
+                    <button key={c.id} onClick={() => { setSel((s) => [...s, c.id]); setBusca(""); }} className="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-700 hover:border-emerald-400 hover:bg-emerald-50">+ {c.nome} <span className="text-gray-400">({c.n})</span></button>
+                  ))}
+                </div>
+              </section>
+
+              {grupos.length > 0 && (
+                <section>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-400">Materiais e valor unitário</p>
+                  <div className="space-y-2">
+                    {grupos.map((g) => {
+                      const qtd = g.itens.filter((i) => !fora.has(i.id)).reduce((t, i) => t + i.quantidade, 0);
+                      const abre = aberto.has(g.key);
+                      return (
+                        <div key={g.key} className="rounded-xl border border-gray-100 p-3">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <button onClick={() => setAberto((s) => { const n = new Set(s); n.has(g.key) ? n.delete(g.key) : n.add(g.key); return n; })} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-gray-800">
+                              <ChevronDown className={cn("h-4 w-4 shrink-0 text-gray-400 transition", abre && "rotate-180")} />
+                              <span className="truncate">{g.nome}</span><span className="shrink-0 text-gray-400">× {qtd} {g.unidade !== "un" ? g.unidade : ""}</span>
+                            </button>
+                            <label className="flex items-center gap-1.5 text-xs text-gray-500">Valor unitário R$
+                              <input inputMode="decimal" value={precos[g.key] ?? ""} onChange={(e) => setPrecos((p) => ({ ...p, [g.key]: e.target.value }))} placeholder="0,00" className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-right text-sm text-gray-800" />
+                            </label>
+                            <strong className="w-28 text-right text-sm tabular-nums text-gray-800">{brl(qtd * num(precos[g.key] ?? ""))}</strong>
+                          </div>
+                          {abre && (
+                            <ul className="mt-2 space-y-1 border-t border-gray-100 pt-2 pl-6 text-sm">
+                              {g.itens.map((a) => (
+                                <li key={a.id} className={cn("flex items-center gap-2", fora.has(a.id) && "opacity-40")}>
+                                  <input type="checkbox" checked={!fora.has(a.id)} onChange={(e) => setFora((s) => { const n = new Set(s); e.target.checked ? n.delete(a.id) : n.add(a.id); return n; })} />
+                                  <span className="flex-1 truncate text-gray-700">{nomes[a.pedido_id] ?? "Pedido"}</span>
+                                  <span className="tabular-nums text-gray-500">{a.quantidade} un</span>
+                                  <strong className="w-24 text-right tabular-nums text-gray-800">{brl(valorDe(a))}</strong>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {porCliente.length > 0 && (
+                <section className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                  <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-emerald-900"><PackageCheck className="h-4 w-4" /> Custo exato por cliente</p>
+                  <ul className="space-y-1 text-sm">
+                    {porCliente.map((c) => <li key={c.id} className="flex justify-between gap-3"><span className="truncate text-gray-700">{c.nome} <span className="text-gray-400">({c.n} {c.n === 1 ? "item" : "itens"})</span></span><strong className="tabular-nums text-gray-900">{brl(c.valor)}</strong></li>)}
+                  </ul>
+                  <p className="mt-2 flex justify-between border-t border-emerald-200 pt-2 text-sm font-bold text-emerald-900"><span>Total da compra</span><span className="tabular-nums">{brl(total)}</span></p>
+                </section>
+              )}
+              <label className="block text-xs text-gray-500">Observações <span className="text-gray-400">(opcional)</span>
+                <input value={obs} onChange={(e) => setObs(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800" />
+              </label>
+              {erro && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+            </>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+          <p className="text-xs text-gray-500">{semPreco && incluidas.length > 0 ? "Informe o valor unitário de todos os materiais para salvar." : `${incluidas.length} ite${incluidas.length === 1 ? "m" : "ns"} · ${porCliente.length} cliente${porCliente.length === 1 ? "" : "s"}`}</p>
+          <div className="flex gap-2">
+            <button onClick={onFechar} className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Cancelar</button>
+            <button onClick={() => void salvar()} disabled={salvando || !incluidas.length || semPreco} className="inline-flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2 text-sm font-semibold text-white hover:bg-[#155a27] disabled:opacity-40">
+              {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Registrar compra
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Item = { id: string; aquisicao_id: string | null; pedido_id: string | null; nome: string; quantidade: number; valor_unitario: number; recebido_em: string | null };
+
+// Dentro da compra: o que veio para cada cliente, valor exato e registro de recebimento (sincroniza com o card do cliente).
+export function ItensCompra({ compraId, onMudou }: { compraId: string; onMudou: () => void }) {
+  const [itens, setItens] = useState<Item[] | null>(null);
+  const [nomes, setNomes] = useState<Record<string, string>>({});
+  const [ocupado, setOcupado] = useState(false);
+
+  async function carregar() {
+    const { data, error } = await supabase.from("logistica_compra_itens").select("*").eq("compra_id", compraId).order("criado_em");
+    if (error) { setItens([]); return; }
+    const lista = (data ?? []) as Item[]; setItens(lista);
+    const ids = [...new Set(lista.map((i) => i.pedido_id).filter(Boolean))] as string[];
+    if (ids.length) {
+      const { data: p } = await supabase.from("logistica_pedidos").select("id,cliente_empresa,cliente_nome").in("id", ids);
+      const m: Record<string, string> = {}; (p ?? []).forEach((x) => { m[x.id as string] = ((x.cliente_empresa as string) || (x.cliente_nome as string) || "Pedido"); }); setNomes(m);
+    }
+  }
+  useEffect(() => { void carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [compraId]);
+
+  async function receber(alvo: Item[], recebido: boolean) {
+    setOcupado(true);
+    const dia = recebido ? hoje() : null;
+    for (const it of alvo) {
+      await supabase.from("logistica_compra_itens").update({ recebido_em: dia }).eq("id", it.id);
+      if (it.aquisicao_id) await supabase.from("logistica_aquisicoes").update({ status: recebido ? "recebido" : "pedido" }).eq("id", it.aquisicao_id);
+    }
+    const novos = (itens ?? []).map((i) => (alvo.some((a) => a.id === i.id) ? { ...i, recebido_em: dia } : i));
+    setItens(novos);
+    const todos = novos.length > 0 && novos.every((i) => i.recebido_em);
+    const algum = novos.some((i) => i.recebido_em);
+    await supabase.from("logistica_compras").update({ status_entrega: todos ? "Concluído" : algum ? "Em andamento" : "Não iniciada", data_recebido: todos ? hoje() : null }).eq("id", compraId);
+    setOcupado(false); onMudou();
+  }
+
+  if (!itens || itens.length === 0) return null;
+  const porPedido = new Map<string, Item[]>();
+  itens.forEach((i) => { const k = i.pedido_id ?? "sem"; porPedido.set(k, [...(porPedido.get(k) ?? []), i]); });
+  const totalGeral = itens.reduce((t, i) => t + i.quantidade * i.valor_unitario, 0);
+
+  return (
+    <div className="col-span-2 mt-1 space-y-3">
+      <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Itens por cliente · recebimento</p>
+      {[...porPedido.entries()].map(([pid, its]) => {
+        const sub = its.reduce((t, i) => t + i.quantidade * i.valor_unitario, 0);
+        const todos = its.every((i) => i.recebido_em);
+        return (
+          <div key={pid} className="rounded-lg border border-gray-100 p-2.5">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-gray-800">{nomes[pid] ?? "Pedido"}</span>
+              <span className="flex items-center gap-3">
+                <strong className="text-sm tabular-nums text-gray-800">{brl(sub)}</strong>
+                <button disabled={ocupado} onClick={() => void receber(its, !todos)} className="rounded-md border border-emerald-300 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">{todos ? "Desfazer recebimento" : "Receber tudo"}</button>
+              </span>
+            </div>
+            <ul className="space-y-1 text-sm">
+              {its.map((i) => (
+                <li key={i.id} className="flex items-center gap-2.5">
+                  <input type="checkbox" disabled={ocupado} checked={!!i.recebido_em} onChange={(e) => void receber([i], e.target.checked)} title="Registrar recebimento" />
+                  <span className={cn("flex-1 truncate", i.recebido_em ? "text-gray-400 line-through" : "text-gray-700")}>{i.nome} <span className="text-gray-400">× {i.quantidade}</span></span>
+                  <span className="tabular-nums text-gray-400">{brl(i.valor_unitario)}/un</span>
+                  <strong className="w-24 text-right tabular-nums text-gray-800">{brl(i.quantidade * i.valor_unitario)}</strong>
+                  {i.recebido_em && <span className="text-[10px] text-emerald-600">{i.recebido_em.slice(8, 10)}/{i.recebido_em.slice(5, 7)}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      <p className="flex justify-between text-sm font-bold text-gray-800"><span>Total da compra</span><span className="tabular-nums">{brl(totalGeral)}</span></p>
+    </div>
+  );
+}

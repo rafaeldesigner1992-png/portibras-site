@@ -1,377 +1,390 @@
 [
- {
-  "numero": 239,
-  "data": "2026-12-29",
-  "titulo": "Tarefas: \"Adquirir materiais\" mostra o que já foi adquirido",
-  "hash": "",
-  "itens": [
-   "A tarefa Adquirir materiais lista cada material com a situação (a comprar, comprado, recebido) e marca sozinha quando todos foram adquiridos",
-   "Material não adquirido fica desmarcado e a tarefa volta a ficar aberta"
-  ]
- },
- {
-  "numero": 238,
-  "data": "2026-12-29",
-  "titulo": "Card do pedido em tela cheia e custo do pedido na aba Informações",
-  "hash": "",
-  "itens": [
-   "Card do pedido da Logística abre em tela cheia (botão para voltar ao painel lateral)",
-   "Aba Informações mostra o custo do pedido: compras cadastradas em Aquisição + custos lançados na aba Custos, com a margem recalculada"
-  ]
- },
- {
-  "numero": 237,
-  "data": "2026-12-29",
-  "titulo": "Custos do pedido: material vem dos materiais do próprio pedido",
-  "hash": "",
-  "itens": [
-   "Na aba Custos, categoria Material passa a escolher entre os materiais do pedido (descrição, quantidade e valor vêm preenchidos)",
-   "Custo unitário do catálogo de Suprimentos preenche a compra automaticamente ao vincular",
-   "Avisa quando o custo de um material já foi lançado"
-  ]
- },
- {
-  "numero": 236,
-  "data": "2026-12-29",
-  "titulo": "Plano da Logística: vínculo passa a usar a lista de materiais (Suprimentos)",
-  "hash": "",
-  "itens": [
-   "O vínculo do material agora usa a lista de Suprimentos, e não o Estoque",
-   "Sugestão automática não confunde mais com chave/sem chave, esquerda/direita, simples/dupla"
-  ]
- },
- {
-  "numero": 235,
-  "data": "2026-12-29",
-  "titulo": "Plano da Logística: cada item com Fornecimento (peças) e/ou Serviço",
-  "hash": "",
-  "itens": [
-   "Lista única de itens da venda, cada um com as caixas Fornecimento (apenas peças) e Serviço; dá para marcar as duas",
-   "Fornecimento vira compra e pode ser ligado ao material do Estoque; Serviço entra nas tarefas e no prazo"
-  ]
- },
- {
-  "numero": 234,
-  "data": "2026-12-29",
-  "titulo": "Plano da Logística: separa compra de material e execução",
-  "hash": "",
-  "itens": [
-   "Cada material da venda pode ser marcado ou não para compra e ligado ao item exato da lista de materiais (com sugestão automática)",
-   "Serviços só entram no plano se você marcar; por padrão a execução é outro pedido",
-   "Pedido só de materiais: o mapa termina na conferência dos materiais e o texto do cliente avisa que a execução será combinada à parte",
-   "Ordem de compra mostra e permite trocar o material vinculado"
-  ]
- },
- {
-  "numero": 233,
-  "data": "2026-12-28",
-  "titulo": "correção da sincronização automática do Google Ads",
-  "hash": "",
-  "itens": [
-   "Função sync-google-ads passa a usar o endereço correto da API do Windsor (antes retornava erro 404)"
-  ]
- },
- {
-  "numero": 232,
-  "data": "2026-12-28",
-  "titulo": "origem do lead automática (site e WhatsApp)",
-  "hash": "",
-  "itens": [
-   "Site comercial: guarda a origem da visita (Google Ads, Instagram ou site) por 30 dias e anexa um código discreto \"ref:\" à mensagem do WhatsApp",
-   "CRM: campo \"Colar a 1ª mensagem do WhatsApp\" no lead — lê o código e preenche origem e campanha sozinho"
-  ]
- },
- {
-  "numero": 231,
-  "data": "2026-12-28",
-  "titulo": "marketing automático, fase 1: origem do lead e funil por canal",
-  "hash": "",
-  "itens": [
-   "Campo \"Origem do lead\" (e campanha) no CRM, com etiqueta colorida no card",
-   "Hunter e cards vindos da base de clientes já nascem com origem",
-   "Painel \"Funil de entrada por origem\" na página Marketing, com custo por lead e por fechamento do Google Ads",
-   "Histórico do Google Ads (set–dez/2026) pronto para carregar no painel"
-  ]
- },
- {
-  "numero": 230,
-  "data": "2026-12-28",
-  "titulo": "página Versões e melhorias (administrador)",
-  "hash": "",
-  "itens": [
-   "Histórico de versões do sistema",
-   "Lista editável de próximas melhorias, com marketing automático"
-  ]
- },
- {
-  "numero": 229,
-  "data": "2026-12-28",
-  "titulo": "medidor semicircular da meta, remove BPO do CRM, faixa de metas com borda e fundo",
-  "hash": "c1b5f2b",
-  "itens": [
-   "Medidor semicircular da meta do mês no CRM (realizado, meta total, falta)",
-   "Botão BPO removido do CRM",
-   "Faixa de metas por setor com borda, cantos arredondados e brilho"
-  ]
- },
- {
-  "numero": 228,
-  "data": "2026-12-28",
-  "titulo": "Mapa do cliente (blocos, quadro de portas, trocas, problemas) + fabricante nas aquisições",
-  "hash": "b148aac",
-  "itens": [
-   "Aba Mapa no card do cliente: blocos, quadro de portas, onde foram as trocas, problemas e reincidência",
-   "Ficha da construção: fabricante das portas, nº de blocos, medida padrão",
-   "Fabricante e tipo da peça nas aquisições do pedido"
-  ]
- },
- {
-  "numero": 227,
-  "data": "2026-12-28",
-  "titulo": "menu em sanfona (setores abrem para baixo), marcador de agendamento nos cartões da logística, exclusão de agendamento sem aviso (só admin)",
-  "hash": "5a51c85",
-  "itens": [
-   "Menu em sanfona: cada setor abre para baixo",
-   "Marcador de agendamento nos cartões da Logística",
-   "Admin exclui agendamento sem avisar o cliente"
-  ]
- },
- {
-  "numero": 226,
-  "data": "2026-12-28",
-  "titulo": "indicadores de clientes em rosca (pizza), mais limpo",
-  "hash": "8cc8131",
-  "itens": [
-   "Indicadores de clientes em rosca (pizza) no dashboard"
-  ]
- },
- {
-  "numero": 225,
-  "data": "2026-12-27",
-  "titulo": "seletor de aparência no menu do celular",
-  "hash": "c8fcc7f",
-  "itens": [
-   "Seletor de aparência no menu do celular"
-  ]
- },
- {
-  "numero": 224,
-  "data": "2026-12-27",
-  "titulo": "20 esquemas de cor (paletas enviadas + variações), seletor no menu e no Perfil",
-  "hash": "730d9e5",
-  "itens": [
-   "20 esquemas de cor, com as paletas escolhidas e variações",
-   "Seletor no menu e no Perfil"
-  ]
- },
- {
-  "numero": 223,
-  "data": "2026-12-27",
-  "titulo": "CREA-RJ ao lado da bandeira do Brasil",
-  "hash": "1411942"
- },
- {
-  "numero": 222,
-  "data": "2026-12-27",
-  "titulo": "logo CREA-RJ na página de credenciais",
-  "hash": "b51c191"
- },
- {
-  "numero": 221,
-  "data": "2026-12-27",
-  "titulo": "Mocelin 38 anos (confirmado)",
-  "hash": "42f1e27"
- },
- {
-  "numero": 220,
-  "data": "2026-12-27",
-  "titulo": "Mocelin 35 anos",
-  "hash": "dc9f70e"
- },
- {
-  "numero": 219,
-  "data": "2026-12-27",
-  "titulo": "selos Mocelin, emblemas de proteção de dados, abrangência nacional",
-  "hash": "a6e91ef"
- },
- {
-  "numero": 218,
-  "data": "2026-12-27",
-  "titulo": "só a bandeira do Brasil na página de credenciais",
-  "hash": "08c771b"
- },
- {
-  "numero": 217,
-  "data": "2026-12-27",
-  "titulo": "Mocelin 38 anos de mercado",
-  "hash": "718c465"
- },
- {
-  "numero": 216,
-  "data": "2026-12-27",
-  "titulo": "selo 29+ anos de mercado Mocelin na página de credenciais",
-  "hash": "fbc37f9"
- },
- {
-  "numero": 215,
-  "data": "2026-12-27",
-  "titulo": "página de credenciais (Mocelin, normas, selos, bandeiras) no relatório técnico",
-  "hash": "65fbcf6"
- },
- {
-  "numero": 214,
-  "data": "2026-12-27",
-  "titulo": "porta só de manutenção não exige foto do defeito",
-  "hash": "344402e"
- },
- {
-  "numero": 213,
-  "data": "2026-12-27",
-  "titulo": "painel amplia a escala em telas grandes",
-  "hash": "ac2c596"
- },
- {
-  "numero": 212,
-  "data": "2026-12-27",
-  "titulo": "item Manutenção preventiva na vistoria (inclusive porta conforme)",
-  "hash": "924f97e"
- },
- {
-  "numero": 211,
-  "data": "2026-12-27",
-  "titulo": "indicadores em cartões com matriz de pontos no panorama",
-  "hash": "f667e66"
- },
- {
-  "numero": 210,
-  "data": "2026-12-27",
-  "titulo": "norma NBR 11.742/26 nos relatórios de campo",
-  "hash": "434e008"
- },
- {
-  "numero": 209,
-  "data": "2026-12-27",
-  "titulo": "CNPJ por nome quando sem vínculo; TIPO da porta usa Interno/Externo; linha Folhas",
-  "hash": "ac2ea76"
- },
- {
-  "numero": 208,
-  "data": "2026-12-27",
-  "titulo": "remove Resumo de condenações redundante do relatório técnico",
-  "hash": "e7688ad"
- },
- {
-  "numero": 207,
-  "data": "2026-12-27",
-  "titulo": "% de peças sobre base da norma, horários, resumo de trocas ao final",
-  "hash": "79ab11f"
- },
- {
-  "numero": 206,
-  "data": "2026-12-27",
-  "titulo": "relatório técnico — cabeçalho com nº único, gráficos, riscos, quadro geral, sigilo",
-  "hash": "4fa42f3"
- },
- {
-  "numero": 205,
-  "data": "2026-12-27",
-  "titulo": "DTS capa moderna, logo maior, norma abaixo da logo, 4a coluna de itens obrigatorios, fotos 3 por linha",
-  "hash": "3556b84"
- },
- {
-  "numero": 204,
-  "data": "2026-12-27",
-  "titulo": "relatório técnico (DTS) com cartões arredondados, identificação mesclada, nova paleta",
-  "hash": "b29dab8"
- },
- {
-  "numero": 203,
-  "data": "2026-12-27",
-  "titulo": "corrige fotos que nunca eram marcadas como enviadas (comparação de Blob)",
-  "hash": "15a9821"
- },
- {
-  "numero": 202,
-  "data": "2026-12-27",
-  "titulo": "campo lista o que falta enviar e nomeia o serviço no erro de sincronização",
-  "hash": "7f907a3"
- },
- {
-  "numero": 201,
-  "data": "2026-12-27",
-  "titulo": "campo mostra fotos já enviadas em outro aparelho e avisa se não conseguir salvar foto",
-  "hash": "eccec08"
- },
- {
-  "numero": 200,
-  "data": "2026-12-27",
-  "titulo": "campo sincroniza também portas/fotos pendentes de serviços já marcados em dia",
-  "hash": "9e4f61b"
- },
- {
-  "numero": 199,
-  "data": "2026-12-27",
-  "titulo": "Campo: Tipo da porta, itens da NBR e fotos extras não se perdem quando o banco está sem as colunas; aviso na tela",
-  "hash": "c12aa0c"
- },
- {
-  "numero": 198,
-  "data": "2026-12-27",
-  "titulo": "Banco de Clientes: botão Exportar CSV",
-  "hash": "d386f5e"
- },
- {
-  "numero": 197,
-  "data": "2026-12-27",
-  "titulo": "Selo laranja Vinculado/Não vinculado ao Drive no Banco de Clientes, card do cliente e card do CRM",
-  "hash": "ddd536b"
- },
- {
-  "numero": 196,
-  "data": "2026-12-27",
-  "titulo": "Card do cliente: informativo do backup no Drive; pasta do cliente localizada/criada ao salvar com CNPJ",
-  "hash": "c3145c4"
- },
- {
-  "numero": 195,
-  "data": "2026-12-27",
-  "titulo": "Página /privacidade (política de privacidade) para o app OAuth do Google",
-  "hash": "2610376"
- },
- {
-  "numero": 194,
-  "data": "2026-12-27",
-  "titulo": "Relatórios no padrão DTE e Relatório técnico; arquivamento imutável com SHA-256, anexo no card do cliente e backup no Drive",
-  "hash": "dd1a001"
- },
- {
-  "numero": 193,
-  "data": "2026-12-27",
-  "titulo": "Campo: resumo de condenações simplificado (qtd – material – [bloco, andar, tipo])",
-  "hash": "ebcffb4"
- },
- {
-  "numero": 192,
-  "data": "2026-12-27",
-  "titulo": "Vistoria: foto da porta deixa de ser obrigatória; só a foto do defeito",
-  "hash": "c158393"
- },
- {
-  "numero": 191,
-  "data": "2026-12-27",
-  "titulo": "Campo: medidas da porta escolhidas em lista com faixas editáveis em Configurações",
-  "hash": "d65baaf"
- },
- {
-  "numero": 190,
-  "data": "2026-12-27",
-  "titulo": "Campo: resumo de condenações por material abaixo das observações gerais (tela e PDF)",
-  "hash": "cf819ad"
- },
- {
-  "numero": 189,
-  "data": "2026-12-27",
-  "titulo": "Número da versão no topo do painel (v189)",
-  "hash": "978b092"
- }
+  {
+    "numero": 240,
+    "data": "2026-12-29",
+    "titulo": "Compras unificadas: compra única rateada por cliente",
+    "hash": "",
+    "itens": [
+      "Compras → Nova Compra: escolha vários clientes, o sistema traz os materiais pendentes de cada um, você informa o valor unitário e ele mostra o total e o custo exato por cliente",
+      "Os valores e o status 'pedido' são gravados no card de cada cliente (aba Aquisição, Informações → Custo do pedido e tarefa Adquirir materiais)",
+      "Pedidos de Compra: dentro de cada compra, itens por cliente com registro de recebimento (individual ou 'Receber tudo'), sincronizado com o card",
+      "Card do cliente → Aquisição: botão 'Registrar compra dos pendentes' abre o mesmo fluxo e a compra aparece em Compras",
+      "Requer rodar o SQL 20270123_compra_itens.sql no Supabase"
+    ]
+  },
+  {
+    "numero": 239,
+    "data": "2026-12-29",
+    "titulo": "Tarefas: \"Adquirir materiais\" mostra o que já foi adquirido",
+    "hash": "",
+    "itens": [
+      "A tarefa Adquirir materiais lista cada material com a situação (a comprar, comprado, recebido) e marca sozinha quando todos foram adquiridos",
+      "Material não adquirido fica desmarcado e a tarefa volta a ficar aberta"
+    ]
+  },
+  {
+    "numero": 238,
+    "data": "2026-12-29",
+    "titulo": "Card do pedido em tela cheia e custo do pedido na aba Informações",
+    "hash": "",
+    "itens": [
+      "Card do pedido da Logística abre em tela cheia (botão para voltar ao painel lateral)",
+      "Aba Informações mostra o custo do pedido: compras cadastradas em Aquisição + custos lançados na aba Custos, com a margem recalculada"
+    ]
+  },
+  {
+    "numero": 237,
+    "data": "2026-12-29",
+    "titulo": "Custos do pedido: material vem dos materiais do próprio pedido",
+    "hash": "",
+    "itens": [
+      "Na aba Custos, categoria Material passa a escolher entre os materiais do pedido (descrição, quantidade e valor vêm preenchidos)",
+      "Custo unitário do catálogo de Suprimentos preenche a compra automaticamente ao vincular",
+      "Avisa quando o custo de um material já foi lançado"
+    ]
+  },
+  {
+    "numero": 236,
+    "data": "2026-12-29",
+    "titulo": "Plano da Logística: vínculo passa a usar a lista de materiais (Suprimentos)",
+    "hash": "",
+    "itens": [
+      "O vínculo do material agora usa a lista de Suprimentos, e não o Estoque",
+      "Sugestão automática não confunde mais com chave/sem chave, esquerda/direita, simples/dupla"
+    ]
+  },
+  {
+    "numero": 235,
+    "data": "2026-12-29",
+    "titulo": "Plano da Logística: cada item com Fornecimento (peças) e/ou Serviço",
+    "hash": "",
+    "itens": [
+      "Lista única de itens da venda, cada um com as caixas Fornecimento (apenas peças) e Serviço; dá para marcar as duas",
+      "Fornecimento vira compra e pode ser ligado ao material do Estoque; Serviço entra nas tarefas e no prazo"
+    ]
+  },
+  {
+    "numero": 234,
+    "data": "2026-12-29",
+    "titulo": "Plano da Logística: separa compra de material e execução",
+    "hash": "",
+    "itens": [
+      "Cada material da venda pode ser marcado ou não para compra e ligado ao item exato da lista de materiais (com sugestão automática)",
+      "Serviços só entram no plano se você marcar; por padrão a execução é outro pedido",
+      "Pedido só de materiais: o mapa termina na conferência dos materiais e o texto do cliente avisa que a execução será combinada à parte",
+      "Ordem de compra mostra e permite trocar o material vinculado"
+    ]
+  },
+  {
+    "numero": 233,
+    "data": "2026-12-28",
+    "titulo": "correção da sincronização automática do Google Ads",
+    "hash": "",
+    "itens": [
+      "Função sync-google-ads passa a usar o endereço correto da API do Windsor (antes retornava erro 404)"
+    ]
+  },
+  {
+    "numero": 232,
+    "data": "2026-12-28",
+    "titulo": "origem do lead automática (site e WhatsApp)",
+    "hash": "",
+    "itens": [
+      "Site comercial: guarda a origem da visita (Google Ads, Instagram ou site) por 30 dias e anexa um código discreto \"ref:\" à mensagem do WhatsApp",
+      "CRM: campo \"Colar a 1ª mensagem do WhatsApp\" no lead — lê o código e preenche origem e campanha sozinho"
+    ]
+  },
+  {
+    "numero": 231,
+    "data": "2026-12-28",
+    "titulo": "marketing automático, fase 1: origem do lead e funil por canal",
+    "hash": "",
+    "itens": [
+      "Campo \"Origem do lead\" (e campanha) no CRM, com etiqueta colorida no card",
+      "Hunter e cards vindos da base de clientes já nascem com origem",
+      "Painel \"Funil de entrada por origem\" na página Marketing, com custo por lead e por fechamento do Google Ads",
+      "Histórico do Google Ads (set–dez/2026) pronto para carregar no painel"
+    ]
+  },
+  {
+    "numero": 230,
+    "data": "2026-12-28",
+    "titulo": "página Versões e melhorias (administrador)",
+    "hash": "",
+    "itens": [
+      "Histórico de versões do sistema",
+      "Lista editável de próximas melhorias, com marketing automático"
+    ]
+  },
+  {
+    "numero": 229,
+    "data": "2026-12-28",
+    "titulo": "medidor semicircular da meta, remove BPO do CRM, faixa de metas com borda e fundo",
+    "hash": "c1b5f2b",
+    "itens": [
+      "Medidor semicircular da meta do mês no CRM (realizado, meta total, falta)",
+      "Botão BPO removido do CRM",
+      "Faixa de metas por setor com borda, cantos arredondados e brilho"
+    ]
+  },
+  {
+    "numero": 228,
+    "data": "2026-12-28",
+    "titulo": "Mapa do cliente (blocos, quadro de portas, trocas, problemas) + fabricante nas aquisições",
+    "hash": "b148aac",
+    "itens": [
+      "Aba Mapa no card do cliente: blocos, quadro de portas, onde foram as trocas, problemas e reincidência",
+      "Ficha da construção: fabricante das portas, nº de blocos, medida padrão",
+      "Fabricante e tipo da peça nas aquisições do pedido"
+    ]
+  },
+  {
+    "numero": 227,
+    "data": "2026-12-28",
+    "titulo": "menu em sanfona (setores abrem para baixo), marcador de agendamento nos cartões da logística, exclusão de agendamento sem aviso (só admin)",
+    "hash": "5a51c85",
+    "itens": [
+      "Menu em sanfona: cada setor abre para baixo",
+      "Marcador de agendamento nos cartões da Logística",
+      "Admin exclui agendamento sem avisar o cliente"
+    ]
+  },
+  {
+    "numero": 226,
+    "data": "2026-12-28",
+    "titulo": "indicadores de clientes em rosca (pizza), mais limpo",
+    "hash": "8cc8131",
+    "itens": [
+      "Indicadores de clientes em rosca (pizza) no dashboard"
+    ]
+  },
+  {
+    "numero": 225,
+    "data": "2026-12-27",
+    "titulo": "seletor de aparência no menu do celular",
+    "hash": "c8fcc7f",
+    "itens": [
+      "Seletor de aparência no menu do celular"
+    ]
+  },
+  {
+    "numero": 224,
+    "data": "2026-12-27",
+    "titulo": "20 esquemas de cor (paletas enviadas + variações), seletor no menu e no Perfil",
+    "hash": "730d9e5",
+    "itens": [
+      "20 esquemas de cor, com as paletas escolhidas e variações",
+      "Seletor no menu e no Perfil"
+    ]
+  },
+  {
+    "numero": 223,
+    "data": "2026-12-27",
+    "titulo": "CREA-RJ ao lado da bandeira do Brasil",
+    "hash": "1411942"
+  },
+  {
+    "numero": 222,
+    "data": "2026-12-27",
+    "titulo": "logo CREA-RJ na página de credenciais",
+    "hash": "b51c191"
+  },
+  {
+    "numero": 221,
+    "data": "2026-12-27",
+    "titulo": "Mocelin 38 anos (confirmado)",
+    "hash": "42f1e27"
+  },
+  {
+    "numero": 220,
+    "data": "2026-12-27",
+    "titulo": "Mocelin 35 anos",
+    "hash": "dc9f70e"
+  },
+  {
+    "numero": 219,
+    "data": "2026-12-27",
+    "titulo": "selos Mocelin, emblemas de proteção de dados, abrangência nacional",
+    "hash": "a6e91ef"
+  },
+  {
+    "numero": 218,
+    "data": "2026-12-27",
+    "titulo": "só a bandeira do Brasil na página de credenciais",
+    "hash": "08c771b"
+  },
+  {
+    "numero": 217,
+    "data": "2026-12-27",
+    "titulo": "Mocelin 38 anos de mercado",
+    "hash": "718c465"
+  },
+  {
+    "numero": 216,
+    "data": "2026-12-27",
+    "titulo": "selo 29+ anos de mercado Mocelin na página de credenciais",
+    "hash": "fbc37f9"
+  },
+  {
+    "numero": 215,
+    "data": "2026-12-27",
+    "titulo": "página de credenciais (Mocelin, normas, selos, bandeiras) no relatório técnico",
+    "hash": "65fbcf6"
+  },
+  {
+    "numero": 214,
+    "data": "2026-12-27",
+    "titulo": "porta só de manutenção não exige foto do defeito",
+    "hash": "344402e"
+  },
+  {
+    "numero": 213,
+    "data": "2026-12-27",
+    "titulo": "painel amplia a escala em telas grandes",
+    "hash": "ac2c596"
+  },
+  {
+    "numero": 212,
+    "data": "2026-12-27",
+    "titulo": "item Manutenção preventiva na vistoria (inclusive porta conforme)",
+    "hash": "924f97e"
+  },
+  {
+    "numero": 211,
+    "data": "2026-12-27",
+    "titulo": "indicadores em cartões com matriz de pontos no panorama",
+    "hash": "f667e66"
+  },
+  {
+    "numero": 210,
+    "data": "2026-12-27",
+    "titulo": "norma NBR 11.742/26 nos relatórios de campo",
+    "hash": "434e008"
+  },
+  {
+    "numero": 209,
+    "data": "2026-12-27",
+    "titulo": "CNPJ por nome quando sem vínculo; TIPO da porta usa Interno/Externo; linha Folhas",
+    "hash": "ac2ea76"
+  },
+  {
+    "numero": 208,
+    "data": "2026-12-27",
+    "titulo": "remove Resumo de condenações redundante do relatório técnico",
+    "hash": "e7688ad"
+  },
+  {
+    "numero": 207,
+    "data": "2026-12-27",
+    "titulo": "% de peças sobre base da norma, horários, resumo de trocas ao final",
+    "hash": "79ab11f"
+  },
+  {
+    "numero": 206,
+    "data": "2026-12-27",
+    "titulo": "relatório técnico — cabeçalho com nº único, gráficos, riscos, quadro geral, sigilo",
+    "hash": "4fa42f3"
+  },
+  {
+    "numero": 205,
+    "data": "2026-12-27",
+    "titulo": "DTS capa moderna, logo maior, norma abaixo da logo, 4a coluna de itens obrigatorios, fotos 3 por linha",
+    "hash": "3556b84"
+  },
+  {
+    "numero": 204,
+    "data": "2026-12-27",
+    "titulo": "relatório técnico (DTS) com cartões arredondados, identificação mesclada, nova paleta",
+    "hash": "b29dab8"
+  },
+  {
+    "numero": 203,
+    "data": "2026-12-27",
+    "titulo": "corrige fotos que nunca eram marcadas como enviadas (comparação de Blob)",
+    "hash": "15a9821"
+  },
+  {
+    "numero": 202,
+    "data": "2026-12-27",
+    "titulo": "campo lista o que falta enviar e nomeia o serviço no erro de sincronização",
+    "hash": "7f907a3"
+  },
+  {
+    "numero": 201,
+    "data": "2026-12-27",
+    "titulo": "campo mostra fotos já enviadas em outro aparelho e avisa se não conseguir salvar foto",
+    "hash": "eccec08"
+  },
+  {
+    "numero": 200,
+    "data": "2026-12-27",
+    "titulo": "campo sincroniza também portas/fotos pendentes de serviços já marcados em dia",
+    "hash": "9e4f61b"
+  },
+  {
+    "numero": 199,
+    "data": "2026-12-27",
+    "titulo": "Campo: Tipo da porta, itens da NBR e fotos extras não se perdem quando o banco está sem as colunas; aviso na tela",
+    "hash": "c12aa0c"
+  },
+  {
+    "numero": 198,
+    "data": "2026-12-27",
+    "titulo": "Banco de Clientes: botão Exportar CSV",
+    "hash": "d386f5e"
+  },
+  {
+    "numero": 197,
+    "data": "2026-12-27",
+    "titulo": "Selo laranja Vinculado/Não vinculado ao Drive no Banco de Clientes, card do cliente e card do CRM",
+    "hash": "ddd536b"
+  },
+  {
+    "numero": 196,
+    "data": "2026-12-27",
+    "titulo": "Card do cliente: informativo do backup no Drive; pasta do cliente localizada/criada ao salvar com CNPJ",
+    "hash": "c3145c4"
+  },
+  {
+    "numero": 195,
+    "data": "2026-12-27",
+    "titulo": "Página /privacidade (política de privacidade) para o app OAuth do Google",
+    "hash": "2610376"
+  },
+  {
+    "numero": 194,
+    "data": "2026-12-27",
+    "titulo": "Relatórios no padrão DTE e Relatório técnico; arquivamento imutável com SHA-256, anexo no card do cliente e backup no Drive",
+    "hash": "dd1a001"
+  },
+  {
+    "numero": 193,
+    "data": "2026-12-27",
+    "titulo": "Campo: resumo de condenações simplificado (qtd – material – [bloco, andar, tipo])",
+    "hash": "ebcffb4"
+  },
+  {
+    "numero": 192,
+    "data": "2026-12-27",
+    "titulo": "Vistoria: foto da porta deixa de ser obrigatória; só a foto do defeito",
+    "hash": "c158393"
+  },
+  {
+    "numero": 191,
+    "data": "2026-12-27",
+    "titulo": "Campo: medidas da porta escolhidas em lista com faixas editáveis em Configurações",
+    "hash": "d65baaf"
+  },
+  {
+    "numero": 190,
+    "data": "2026-12-27",
+    "titulo": "Campo: resumo de condenações por material abaixo das observações gerais (tela e PDF)",
+    "hash": "cf819ad"
+  },
+  {
+    "numero": 189,
+    "data": "2026-12-27",
+    "titulo": "Número da versão no topo do painel (v189)",
+    "hash": "978b092"
+  }
 ]

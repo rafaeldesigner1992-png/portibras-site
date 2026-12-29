@@ -17,6 +17,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck, Maximize2, Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CompraRateio, ItensCompra } from "@/components/painel/CompraRateio";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
@@ -1581,6 +1582,7 @@ function LogisticaPage() {
   const [buscaClienteCompra, setBuscaClienteCompra] = useState("");
   const [dropdownClienteCompra, setDropdownClienteCompra] = useState(false);
   const [compraAberta, setCompraAberta] = useState<string | null>(null);
+  const [rateioAberto, setRateioAberto] = useState<string[] | null>(null);
 
   async function carregarCompras(atendimentosParam?: Atendimento[]) {
     setCarregandoCompras(true);
@@ -4165,6 +4167,16 @@ function LogisticaPage() {
                     {abaPedido === "aquisicao" && (
                       <>
                         <p className="text-xs text-gray-400">Peças e materiais que precisam ser comprados para este pedido.</p>
+                        {aquisicoes.some(a => a.status === "pendente") && (
+                          <button onClick={() => setRateioAberto([pedidoAberto.id])} className="inline-flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-3 py-2 text-xs font-semibold text-white hover:bg-[#155824]">
+                            <Plus className="h-3.5 w-3.5" /> Registrar compra dos pendentes
+                          </button>
+                        )}
+                        {rateioAberto && (
+                          <CompraRateio pedidosIniciais={rateioAberto} fornecedores={fornecedoresLista}
+                            onFechar={() => setRateioAberto(null)}
+                            onSalvo={() => { void carregarCompras(); carregarAquisicoes(pedidoAberto.id); }} />
+                        )}
 
                         {/* Lista de itens */}
                         {carregandoAquis ? (
@@ -6944,7 +6956,7 @@ function LogisticaPage() {
           {/* Cabeçalho */}
           <div className="mb-4 flex items-center justify-between">
             <p className="text-sm text-gray-500">{compras.length} compra{compras.length !== 1 ? "s" : ""} registrada{compras.length !== 1 ? "s" : ""}</p>
-            <button onClick={abrirNovaCompra}
+            <button onClick={() => setRateioAberto([])}
               className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]">
               <Plus className="h-4 w-4" /> {ehCelular ? "Compra" : "Nova Compra"}
             </button>
@@ -7019,6 +7031,7 @@ function LogisticaPage() {
                     {/* Detalhe expandido */}
                     {aberta && (
                       <div className="border-t border-gray-100 px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-gray-600">
+                        <ItensCompra compraId={c.id} onMudou={() => { void carregarCompras(); if (pedidoAberto) carregarAquisicoes(pedidoAberto.id); }} />
                         {c.quem_recebeu && <div><span className="font-medium text-gray-500">Quem recebeu:</span> {c.quem_recebeu}</div>}
                         {c.observacoes && <div className="col-span-2"><span className="font-medium text-gray-500">Obs:</span> {c.observacoes}</div>}
                         <div><span className="font-medium text-gray-500">Status:</span>
@@ -7619,6 +7632,12 @@ function LogisticaPage() {
               })()}
             </>
           )} {/* fim subAbaCompras === "materiais" */}
+
+          {rateioAberto && (
+            <CompraRateio pedidosIniciais={rateioAberto} fornecedores={fornecedoresLista}
+              onFechar={() => setRateioAberto(null)}
+              onSalvo={() => { void carregarCompras(); void carregarMatComprar(); if (pedidoAberto) carregarAquisicoes(pedidoAberto.id); setSubAbaCompras("pedidos"); }} />
+          )}
 
           {/* Modal Nova/Editar Compra */}
           {modalCompra && (
