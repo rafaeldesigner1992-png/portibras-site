@@ -1,5 +1,16 @@
 [
   {
+    "numero": 247,
+    "data": "2026-12-29",
+    "titulo": "Compras: aba Materiais de Uso Comum (parafusos, lubrificantes)",
+    "hash": "",
+    "itens": [
+      "Nova aba em Compras para materiais usados em vários serviços, com custo, consumo por porta (usa N por porta, ou 1 unidade rende X portas, média e máximo), estoque e compras",
+      "Mostra o custo por porta de cada material; registrar compra atualiza o custo e soma ao estoque; dar baixa pelo uso desconta do estoque",
+      "Requer rodar o SQL 20270125_consumiveis.sql no Supabase"
+    ]
+  },
+  {
     "numero": 246,
     "data": "2026-12-29",
     "titulo": "Anexos de NF/boleto, conferência com Conta Azul e fluxo de caixa futuro",

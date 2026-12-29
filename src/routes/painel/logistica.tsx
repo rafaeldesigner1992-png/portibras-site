@@ -17,6 +17,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck, Maximize2, Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ConsumiveisCompras } from "@/components/painel/ConsumiveisCompras";
 import { CompraRateio, ItensCompra, PagamentoCompra, sincronizarComprasAvulsas } from "@/components/painel/CompraRateio";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
@@ -1355,7 +1356,7 @@ function LogisticaPage() {
   const [matCEditando, setMatCEditando] = useState<string | null>(null);
   const [formMatC, setFormMatC] = useState({ ...EMPTY_MATC });
   const [salvandoMatC, setSalvandoMatC] = useState(false);
-  const [subAbaCompras, setSubAbaCompras] = useState<"pedidos" | "materiais" | "finalizadas">("pedidos");
+  const [subAbaCompras, setSubAbaCompras] = useState<"pedidos" | "materiais" | "finalizadas" | "consumiveis">("pedidos");
   const [filtroMaterial, setFiltroMaterial] = useState("");
 
   async function carregarMatComprar() {
@@ -6997,7 +6998,19 @@ function LogisticaPage() {
               <Check className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
               {ehCelular ? "Finalizadas" : "Aquisições Finalizadas"}
             </button>
+            <button
+              onClick={() => setSubAbaCompras("consumiveis")}
+              className={cn("flex-1 whitespace-nowrap px-2 py-2.5 text-center text-sm font-medium border-b-2 transition-colors -mb-px sm:flex-none sm:px-4",
+                subAbaCompras === "consumiveis"
+                  ? "border-[#1a6b2f] text-[#1a6b2f]"
+                  : "border-transparent text-gray-500 hover:text-gray-700"
+              )}>
+              <Package className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
+              {ehCelular ? "Uso comum" : "Materiais de Uso Comum"}
+            </button>
           </div>
+
+          {subAbaCompras === "consumiveis" && <ConsumiveisCompras fornecedores={fornecedoresLista} />}
 
           {/* ── Sub-aba: Pedidos de Compra / Aquisições Finalizadas ── */}
           {(subAbaCompras === "pedidos" || subAbaCompras === "finalizadas") && (() => {
