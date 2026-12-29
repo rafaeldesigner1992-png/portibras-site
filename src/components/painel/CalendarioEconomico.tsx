@@ -20,6 +20,9 @@ export function CalendarioEconomico() {
   const [base, setBase] = useState<Evento[]>([]);
   const [fixos, setFixos] = useState<{ nome: string; valor: number }[]>([]);
   const [dividas, setDividas] = useState<{ credor: string; valor: number; dia: number }[]>([]);
+  const [combustivel, setCombustivel] = useState(0);
+  const [pedagio, setPedagio] = useState(0);
+  const [roteiro, setRoteiro] = useState<string[]>([]);
   const [dist, setDist] = useState<{ nome: string; valor: number }[]>([]);
   const [usarFixos, setUsarFixos] = useState(false);
   const [usarDividas, setUsarDividas] = useState(false);
@@ -31,14 +34,16 @@ export function CalendarioEconomico() {
   const carregar = useCallback(async () => {
     setCarregando(true);
     const limite = ymd(new Date(Date.now() + 200 * 86400000));
-    const [sal, pag, rec, comp, cf, dv] = await Promise.all([
+    const [sal, pag, rec, comp, cf, dv, at] = await Promise.all([
       supabase.from("ca_saldos").select("saldo, ativo").limit(100),
       supabase.from("ca_contas_pagar").select("id, descricao, fornecedor_nome, valor, valor_pago, vencimento, pago_em, status").is("pago_em", null).lte("vencimento", limite).limit(3000),
       supabase.from("ca_cobrancas").select("id, descricao, cliente_nome, valor, valor_pago, vencimento, pago_em, status").is("pago_em", null).lte("vencimento", limite).limit(3000),
       supabase.from("financeiro_compras_pagar").select("id, descricao, fornecedor, valor, valor_pago, vencimento, status").eq("status", "pendente").lte("vencimento", limite).limit(3000),
       supabase.from("financeiro_custos_fixos").select("nome, categoria, valor_mensal, ativo").limit(500),
       supabase.from("financeiro_dividas").select("credor, parcela_mensal, vencimento_dia, valor_total, valor_pago, ativo").limit(500),
+      supabase.from("atendimentos").select("data_agendada, classificacao, status").gte("data_agendada", hoje).in("status", ["Programado", "Em andamento"]).in("classificacao", ["Serviço", "Vistoria", "Retorno"]).limit(3000),
     ]);
+    setRoteiro([...new Set(((at.data ?? []) as { data_agendada: string | null }[]).map((a) => a.data_agendada).filter((d): d is string => !!d))].sort());
     setSaldo((sal.data ?? []).filter((s: { ativo: boolean }) => s.ativo !== false).reduce((t, s: { saldo: number }) => t + (Number(s.saldo) || 0), 0));
     const ev: Evento[] = [];
     for (const c of (pag.data ?? []) as { id: string; descricao: string; fornecedor_nome: string | null; valor: number; valor_pago: number | null; vencimento: string | null; status: string | null }[]) {
@@ -58,8 +63,11 @@ export function CalendarioEconomico() {
     }
     setBase(ev.filter((e) => e.valor > 0));
     const cfs = ((cf.data ?? []) as { nome: string; categoria: string | null; valor_mensal: number; ativo: boolean }[]).filter((c) => c.ativo);
+    setCombustivel(cfs.filter((c) => /combust/i.test(c.nome)).reduce((t, c) => t + (Number(c.valor_mensal) || 0), 0));
+    setPedagio(cfs.filter((c) => /ped[aá]gio/i.test(c.nome)).reduce((t, c) => t + (Number(c.valor_mensal) || 0), 0));
+    const ehEsp = (c: { nome: string }) => /combust|ped[aá]gio/i.test(c.nome);
     const ehDist = (c: { nome: string; categoria: string | null }) => /pessoal/i.test(c.categoria ?? "") || /pr[oó][- ]?labore|adiantamento|distribui/i.test(c.nome);
-    setFixos(cfs.filter((c) => !ehDist(c)).map((c) => ({ nome: c.nome, valor: Number(c.valor_mensal) || 0 })));
+    setFixos(cfs.filter((c) => !ehDist(c) && !ehEsp(c)).map((c) => ({ nome: c.nome, valor: Number(c.valor_mensal) || 0 })));
     setDist(cfs.filter(ehDist).map((c) => ({ nome: c.nome, valor: Number(c.valor_mensal) || 0 })));
     setDividas(((dv.data ?? []) as { credor: string; parcela_mensal: number; vencimento_dia: number | null; valor_total: number; valor_pago: number; ativo: boolean }[])
       .filter((d) => d.ativo && Number(d.valor_pago) < Number(d.valor_total)).map((d) => ({ credor: d.credor, valor: Number(d.parcela_mensal) || 0, dia: Math.min(Math.max(Number(d.vencimento_dia) || 10, 1), 28) })));
@@ -76,11 +84,13 @@ export function CalendarioEconomico() {
     const adicionar = (m: string, d: number, e: Omit<Evento, "dia" | "id">) => { const dia = `${m}-${String(d).padStart(2, "0")}`; if (dia >= hoje) todos.push({ ...e, dia, id: `${e.origem}${e.descricao}${dia}`, estimado: true }); };
     for (const m of meses) {
       if (usarFixos) for (const f of fixos) adicionar(m, 10, { tipo: "saida", origem: "Custo fixo (dia 10 estimado)", descricao: f.nome, valor: f.valor });
+      if (usarFixos && pedagio > 0) adicionar(m, 25, { tipo: "saida", origem: "Custo fixo (dia 25)", descricao: "Pedágios", valor: pedagio });
+      if (usarFixos && combustivel > 0) for (const d of roteiro) if (d.startsWith(m)) adicionar(m, Number(d.slice(8)), { tipo: "saida", origem: "Combustível (dia de roteiro)", descricao: "Combustível do roteiro", valor: Math.round((combustivel / 20) * 100) / 100 });
       if (usarDividas) for (const d of dividas) adicionar(m, d.dia, { tipo: "saida", origem: "Dívida", descricao: d.credor, valor: d.valor });
       if (usarDist) for (const d of dist) adicionar(m, 5, { tipo: "saida", origem: "Pró-labore/adiantamento (dia 5 estimado)", descricao: d.nome, valor: d.valor });
     }
     return todos;
-  }, [base, fixos, dividas, dist, usarFixos, usarDividas, usarDist, mes, hoje]);
+  }, [base, fixos, combustivel, pedagio, roteiro, dividas, dist, usarFixos, usarDividas, usarDist, mes, hoje]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, Evento[]>();
@@ -139,7 +149,7 @@ export function CalendarioEconomico() {
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-gray-600">
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarDividas} onChange={(e) => setUsarDividas(e.target.checked)} /> Parcelas das dívidas</label>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarFixos} onChange={(e) => setUsarFixos(e.target.checked)} /> Custos fixos (dia 10)</label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarFixos} onChange={(e) => setUsarFixos(e.target.checked)} /> Custos fixos (dia 10 · pedágio dia 25 · combustível nos dias de roteiro)</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarDist} onChange={(e) => setUsarDist(e.target.checked)} /> Pró-labore e adiantamento (dia 5)</label>
         </div>
       </div>

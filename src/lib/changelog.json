@@ -1,5 +1,15 @@
 [
   {
+    "numero": 256,
+    "data": "2026-12-29",
+    "titulo": "Calendário: combustível só nos dias de roteiro e pedágio no dia 25",
+    "hash": "",
+    "itens": [
+      "Combustível (custo fixo) vira 1/20 do mensal por dia com atendimento de campo (Serviço/Vistoria/Retorno) agendado na Logística",
+      "Pedágios entram todo dia 25 em vez do dia 10"
+    ]
+  },
+  {
     "numero": 255,
     "data": "2026-12-29",
     "titulo": "Calendário: atrasos viram Dívidas e A receber em atraso",
