@@ -2047,6 +2047,19 @@ function LogisticaPage() {
     if (pedidoAberto) atualizarProgressoCard(pedidoAberto.id, novas);
   }
 
+  // A tarefa "Adquirir materiais" acompanha as compras: marcada só quando TODOS os materiais já foram comprados ou recebidos
+  useEffect(() => {
+    if (!pedidoAberto || carregandoAquis || carregandoTarefas) return;
+    const t = tarefas.find(x => x.descricao === "Adquirir materiais");
+    if (!t || aquisicoes.length === 0) return;
+    const todos = aquisicoes.every(a => a.status !== "pendente");
+    if (todos === t.concluida) return;
+    const em = todos ? new Date().toISOString() : null;
+    void supabase.from("logistica_tarefas").update({ concluida: todos, concluida_em: em }).eq("id", t.id);
+    setTarefas(ts => ts.map(x => x.id === t.id ? { ...x, concluida: todos, concluida_em: em } : x));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aquisicoes, tarefas, carregandoAquis, carregandoTarefas, pedidoAberto?.id]);
+
   async function excluirTarefa(id: string) {
     await supabase.from("logistica_tarefas").delete().eq("id", id);
     setTarefas(ts => ts.filter(t => t.id !== id));
@@ -4382,7 +4395,32 @@ function LogisticaPage() {
                             </div>
                           ) : tarefas.length > 0 && (
                             <div className="space-y-1.5">
-                              {tarefas.map(t => (
+                              {tarefas.map(t => t.descricao === "Adquirir materiais" && aquisicoes.length > 0 ? (
+                                <div key={t.id} className={cn("rounded-xl border px-3 py-2.5 transition-colors", t.concluida ? "border-emerald-100 bg-emerald-50/60" : "border-gray-100 bg-white")}>
+                                  <div className="flex items-center gap-3">
+                                    <span title="Marca sozinha quando todos os materiais forem comprados" className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", t.concluida ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300")}>{t.concluida && <Check className="h-3 w-3" />}</span>
+                                    <span className={cn("flex-1 text-sm", t.concluida ? "text-gray-400 line-through" : "text-gray-800")}>{t.descricao}</span>
+                                    <span className="shrink-0 text-[10px] font-semibold text-gray-500">{aquisicoes.filter(a => a.status !== "pendente").length} de {aquisicoes.length} adquiridos</span>
+                                    <button onClick={() => excluirTarefa(t.id)} className="shrink-0 rounded-lg p-1 text-gray-300 hover:bg-red-50 hover:text-red-400 transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
+                                  </div>
+                                  <ul className="mt-2 space-y-1 border-t border-gray-100 pt-2 pl-8">
+                                    {aquisicoes.map(a => {
+                                      const adq = a.status !== "pendente";
+                                      return (
+                                        <li key={a.id} className="flex items-center gap-2.5 text-sm">
+                                          <button
+                                            onClick={() => void atualizarStatusAquis(a.id, a.status === "pendente" ? "pedido" : a.status === "pedido" ? "recebido" : "pendente")}
+                                            title="Clique para alternar: a comprar → comprado → recebido"
+                                            className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors", adq ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 hover:border-emerald-400")}
+                                          >{adq && <Check className="h-2.5 w-2.5" />}</button>
+                                          <span className={cn("flex-1 truncate", adq ? "text-gray-400 line-through" : "text-gray-800")}>{a.nome} <span className="text-gray-400 no-underline">× {a.quantidade}</span></span>
+                                          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium", a.status === "recebido" ? "bg-emerald-100 text-emerald-700" : a.status === "pedido" ? "bg-blue-100 text-blue-700" : "bg-orange-100 text-orange-700")}>{a.status === "pendente" ? "A comprar" : a.status === "pedido" ? "Comprado" : "Recebido"}</span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                </div>
+                              ) : (
                                 <div
                                   key={t.id}
                                   className={cn(

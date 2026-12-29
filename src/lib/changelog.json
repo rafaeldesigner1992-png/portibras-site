@@ -1,5 +1,15 @@
 [
  {
+  "numero": 239,
+  "data": "2026-12-29",
+  "titulo": "Tarefas: \"Adquirir materiais\" mostra o que já foi adquirido",
+  "hash": "",
+  "itens": [
+   "A tarefa Adquirir materiais lista cada material com a situação (a comprar, comprado, recebido) e marca sozinha quando todos foram adquiridos",
+   "Material não adquirido fica desmarcado e a tarefa volta a ficar aberta"
+  ]
+ },
+ {
   "numero": 238,
   "data": "2026-12-29",
   "titulo": "Card do pedido em tela cheia e custo do pedido na aba Informações",
