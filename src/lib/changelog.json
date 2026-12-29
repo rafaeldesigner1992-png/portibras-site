@@ -1,5 +1,16 @@
 [
   {
+    "numero": 249,
+    "data": "2026-12-29",
+    "titulo": "Nova Compra: puxar produtos e boletos da nota fiscal",
+    "hash": "",
+    "itens": [
+      "Nova Compra: botão para ler a nota fiscal (PDF ou XML), ligar cada produto ao material do cliente e preencher o valor unitário",
+      "Cada cliente pode ter valor unitário próprio na mesma compra (ex.: duas portas do mesmo tipo com preços diferentes)",
+      "A nota é anexada à compra e os boletos (duplicatas) da nota podem ser lançados direto no contas a pagar"
+    ]
+  },
+  {
     "numero": 248,
     "data": "2026-12-29",
     "titulo": "Consumo automático de materiais de uso comum por serviço",

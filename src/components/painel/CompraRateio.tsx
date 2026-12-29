@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Loader2, PackageCheck, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { casarContas } from "@/lib/conferenciaPagar";
+import { lerNota, type Nota } from "@/lib/notaFiscal";
 import { cn } from "@/lib/utils";
 
 const semAc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -26,6 +27,12 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
   const [obs, setObs] = useState("");
   const [precos, setPrecos] = useState<Record<string, string>>({});
   const [fora, setFora] = useState<Set<string>>(new Set());
+  const [precoItem, setPrecoItem] = useState<Record<string, string>>({});
+  const [nf, setNf] = useState<Nota | null>(null);
+  const [nfArq, setNfArq] = useState<File | null>(null);
+  const [nfMapa, setNfMapa] = useState<Record<number, string>>({});
+  const [nfLendo, setNfLendo] = useState(false);
+  const [nfBoletos, setNfBoletos] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState<Set<string>>(new Set());
@@ -77,10 +84,46 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
   }, [grupos, catalogo]);
 
   const incluidas = linhas.filter((a) => !fora.has(a.id));
-  const valorDe = (a: Aq) => a.quantidade * num(precos[semAc(a.nome)] ?? "");
+  const unitDe = (a: Aq) => num(precoItem[a.id] ?? precos[semAc(a.nome)] ?? "");
+  const valorDe = (a: Aq) => a.quantidade * unitDe(a);
   const total = incluidas.reduce((t, a) => t + valorDe(a), 0);
   const porCliente = sel.map((id) => ({ id, nome: nomes[id] ?? "Pedido", valor: incluidas.filter((a) => a.pedido_id === id).reduce((t, a) => t + valorDe(a), 0), n: incluidas.filter((a) => a.pedido_id === id).length })).filter((c) => c.n > 0);
-  const semPreco = incluidas.some((a) => !(num(precos[semAc(a.nome)] ?? "") > 0));
+  const semPreco = incluidas.some((a) => !(unitDe(a) > 0));
+
+  const tokens = (t: string) => semAc(t).replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(de|da|do|com|sem|para|x|un|und|pc)$/.test(w));
+  async function importarNota(file: File | null) {
+    if (!file) return;
+    setNfLendo(true); setErro(null);
+    try {
+      const nota = await lerNota(file);
+      if (!nota || !nota.itens.length) { setErro("Não consegui ler os itens desta nota. Se for PDF, tente o arquivo XML da nota."); setNfLendo(false); return; }
+      setNf(nota); setNfArq(file);
+      // casa cada item da nota com um material pendente (nome parecido e mesma quantidade)
+      const usados = new Set<string>(); const mapa: Record<number, string> = {};
+      const pontos = nota.itens.flatMap((it, idx) => aqs.map((a) => {
+        const ta = new Set(tokens(a.nome)), tn = tokens(it.descricao);
+        const comuns = tn.filter((w) => ta.has(w)).length;
+        const cobre = ta.size ? comuns / ta.size : 0;
+        return { idx, id: a.id, pts: cobre * 10 + (Number(a.quantidade) === it.quantidade ? 4 : 0) + (comuns >= 2 ? 1 : 0), cobre };
+      })).filter((x) => x.cobre >= 0.5).sort((a, b) => b.pts - a.pts);
+      for (const c of pontos) { if (mapa[c.idx] !== undefined || usados.has(c.id)) continue; mapa[c.idx] = c.id; usados.add(c.id); }
+      aplicarMapa(nota, mapa);
+      if (nota.emitente) { const f = fornecedores.find((x) => semAc(nota.emitente!).includes(semAc(x).replace(/\s+/g, " "))) ?? fornecedores.find((x) => semAc(nota.emitente!).replace(/\s/g, "").includes(semAc(x).replace(/\s/g, ""))); if (f && !fornecedor) setFornecedor(f); }
+      if (!titulo && nota.numero) setTitulo(`NF ${nota.numero}${nota.emitente ? " " + nota.emitente.split(/\s+/).slice(0, 2).join(" ") : ""}`);
+    } catch (e) { setErro("Erro ao ler a nota: " + (e as Error).message); }
+    setNfLendo(false);
+  }
+  function aplicarMapa(nota: Nota, mapa: Record<number, string>) {
+    setNfMapa(mapa);
+    const casados = Object.entries(mapa).filter(([, id]) => id);
+    const idsCasados = new Set(casados.map(([, id]) => id));
+    const pedidos = [...new Set(aqs.filter((a) => idsCasados.has(a.id)).map((a) => a.pedido_id))];
+    setSel(pedidos);
+    setFora(new Set(aqs.filter((a) => pedidos.includes(a.pedido_id) && !idsCasados.has(a.id)).map((a) => a.id)));
+    const novos: Record<string, string> = {};
+    casados.forEach(([idx, id]) => { novos[id] = String(nota.itens[Number(idx)].unitario).replace(".", ","); });
+    setPrecoItem(novos);
+  }
 
   async function salvar() {
     if (!incluidas.length) return;
@@ -94,14 +137,25 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
       }).select().single();
       if (e1 || !compra) throw new Error(e1?.message ?? "Não consegui criar a compra.");
       const { error: e2 } = await supabase.from("logistica_compra_itens").insert(incluidas.map((a) => ({
-        compra_id: compra.id, aquisicao_id: a.id, pedido_id: a.pedido_id, nome: a.nome, quantidade: a.quantidade, unidade: a.unidade || "un", valor_unitario: num(precos[semAc(a.nome)] ?? ""),
+        compra_id: compra.id, aquisicao_id: a.id, pedido_id: a.pedido_id, nome: a.nome, quantidade: a.quantidade, unidade: a.unidade || "un", valor_unitario: unitDe(a),
       })));
       if (e2) { await supabase.from("logistica_compras").delete().eq("id", compra.id); throw new Error(/relation|does not exist|logistica_compra_itens/i.test(e2.message) ? "Falta rodar o SQL 20270123_compra_itens.sql no Supabase." : e2.message); }
       for (const a of incluidas) {
-        const campos = { status: "pedido", custo_unitario: num(precos[semAc(a.nome)] ?? ""), ...(fornecedor ? { fornecedor } : {}) };
+        const campos = { status: "pedido", custo_unitario: unitDe(a), ...(fornecedor ? { fornecedor } : {}) };
         let r = await supabase.from("logistica_aquisicoes").update({ ...campos, compra_id: compra.id }).eq("id", a.id);
         if (r.error && /compra_id|column/i.test(r.error.message)) r = await supabase.from("logistica_aquisicoes").update(campos).eq("id", a.id);
         if (r.error) throw new Error(r.error.message);
+      }
+      if (nf && nfArq) {
+        const limpo = nfArq.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80);
+        await supabase.storage.from("dts-documentos").upload(`compras/${compra.id}/nf__compra__${Date.now()}__${limpo}`, nfArq, { contentType: nfArq.type || undefined });
+        if (nfBoletos && nf.duplicatas.length) {
+          const q = nf.duplicatas.length;
+          const { error: e4 } = await supabase.from("financeiro_compras_pagar").insert(nf.duplicatas.map((d, i) => ({
+            compra_id: compra.id, descricao: `${tit}${q > 1 ? ` — boleto ${i + 1}/${q}` : ""}`, fornecedor: fornecedor || null, valor: d.valor, vencimento: d.vencimento, status: "pendente", forma_pagamento: "boleto", parcela_num: i + 1, parcela_total: q,
+          })));
+          if (e4) setErro("Compra salva, mas não consegui lançar os boletos da nota: " + e4.message);
+        }
       }
       const pedidosCompra = [...new Set(incluidas.map((a) => a.pedido_id))];
       await supabase.from("logistica_compras_atendimentos").insert(pedidosCompra.map((pid) => ({ compra_id: compra.id, pedido_id: pid })));
@@ -134,6 +188,39 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
                 <label className="text-xs text-gray-500">Previsão de chegada
                   <input type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800" />
                 </label>
+              </section>
+
+              <section className="rounded-xl border border-dashed border-emerald-300 bg-emerald-50/40 p-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="cursor-pointer rounded-lg bg-[#1a6b2f] px-3 py-2 text-xs font-semibold text-white hover:bg-[#155a27]">
+                    {nfLendo ? "Lendo nota…" : nf ? "Trocar nota fiscal" : "📄 Puxar da nota fiscal (PDF ou XML)"}
+                    <input type="file" accept=".pdf,.xml,application/pdf,text/xml" className="hidden" onChange={(e) => { void importarNota(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                  </label>
+                  <p className="flex-1 text-xs text-gray-500">Lê os produtos da nota, liga cada um ao material do cliente, preenche o valor unitário e anexa a nota à compra{nf?.duplicatas.length ? ", com os boletos (duplicatas)" : ""}.</p>
+                </div>
+                {nf && (
+                  <div className="mt-3 space-y-2 text-xs">
+                    <p className="font-semibold text-gray-700">Nota {nf.numero ?? ""}{nf.emitente ? ` · ${nf.emitente}` : ""} · total {nf.total != null ? brl(nf.total) : "—"}</p>
+                    <ul className="space-y-1.5">
+                      {nf.itens.map((it, idx) => {
+                        const aq = aqs.find((a) => a.id === nfMapa[idx]);
+                        const difQtd = aq && Number(aq.quantidade) !== it.quantidade;
+                        return (
+                          <li key={idx} className="rounded-lg bg-white/70 p-2">
+                            <div className="flex flex-wrap items-center gap-2"><span className="flex-1 font-medium text-gray-800">{it.descricao}</span><span className="tabular-nums text-gray-500">{it.quantidade} × {brl(it.unitario)} = {brl(it.total)}</span></div>
+                            <select value={nfMapa[idx] ?? ""} onChange={(e) => { const m = { ...nfMapa, [idx]: e.target.value }; if (!e.target.value) delete m[idx]; aplicarMapa(nf, m); }} className="mt-1 w-full rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-800">
+                              <option value="">— não é de nenhum pedido (ignorar) —</option>
+                              {aqs.map((a) => <option key={a.id} value={a.id} disabled={Object.entries(nfMapa).some(([i, id]) => id === a.id && Number(i) !== idx)}>{nomes[a.pedido_id] ?? "Pedido"} · {a.nome} × {a.quantidade}</option>)}
+                            </select>
+                            {difQtd && <p className="mt-1 text-amber-600">A nota tem {it.quantidade} un e o pedido pede {aq!.quantidade}. Confira.</p>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {nf.duplicatas.length > 0 && <label className="flex items-center gap-2 text-gray-700"><input type="checkbox" checked={nfBoletos} onChange={(e) => setNfBoletos(e.target.checked)} /> Lançar os {nf.duplicatas.length} boleto(s) da nota no contas a pagar: {nf.duplicatas.map((d) => `${d.vencimento.slice(8, 10)}/${d.vencimento.slice(5, 7)} ${brl(d.valor)}`).join(" · ")}</label>}
+                    {nf.total != null && Math.abs(nf.total - total) > 0.01 && <p className="text-amber-600">O total dos itens ligados ({brl(total)}) é diferente do total da nota ({brl(nf.total)}). Itens da nota sem pedido ficam de fora; os boletos seguem o valor da nota.</p>}
+                  </div>
+                )}
               </section>
 
               <section>
@@ -169,7 +256,7 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
                             <label className="flex items-center gap-1.5 text-xs text-gray-500">Valor unitário R$
                               <input inputMode="decimal" value={precos[g.key] ?? ""} onChange={(e) => setPrecos((p) => ({ ...p, [g.key]: e.target.value }))} placeholder="0,00" className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-right text-sm text-gray-800" />
                             </label>
-                            <strong className="w-28 text-right text-sm tabular-nums text-gray-800">{brl(qtd * num(precos[g.key] ?? ""))}</strong>
+                            <strong className="w-28 text-right text-sm tabular-nums text-gray-800">{brl(g.itens.filter((i) => !fora.has(i.id)).reduce((t, i) => t + valorDe(i), 0))}</strong>
                           </div>
                           {abre && (
                             <ul className="mt-2 space-y-1 border-t border-gray-100 pt-2 pl-6 text-sm">
@@ -178,6 +265,7 @@ export function CompraRateio({ pedidosIniciais, fornecedores, onFechar, onSalvo 
                                   <input type="checkbox" checked={!fora.has(a.id)} onChange={(e) => setFora((s) => { const n = new Set(s); e.target.checked ? n.delete(a.id) : n.add(a.id); return n; })} />
                                   <span className="flex-1 truncate text-gray-700">{nomes[a.pedido_id] ?? "Pedido"}</span>
                                   <span className="tabular-nums text-gray-500">{a.quantidade} un</span>
+                                  <span className="flex items-center gap-1 text-xs text-gray-400">R$<input inputMode="decimal" value={precoItem[a.id] ?? precos[g.key] ?? ""} onChange={(e) => setPrecoItem((p) => ({ ...p, [a.id]: e.target.value }))} title="Valor unitário deste cliente (se diferente dos outros)" className="w-20 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-right text-xs text-gray-700" />/un</span>
                                   <strong className="w-24 text-right tabular-nums text-gray-800">{brl(valorDe(a))}</strong>
                                 </li>
                               ))}
