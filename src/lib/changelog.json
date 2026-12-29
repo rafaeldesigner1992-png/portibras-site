@@ -1,5 +1,16 @@
 [
   {
+    "numero": 264,
+    "data": "2026-12-29",
+    "titulo": "Fluxo de caixa por dia + simulador",
+    "hash": "",
+    "itens": [
+      "Tabela do fluxo de caixa agora é por dia, com visão por mês, trimestre e ano (navegação com setas)",
+      "Simulador acima dos cartões: lance entradas/retiradas hipotéticas (com repetição mensal) e veja o saldo de qualquer data",
+      "Dias sem movimento ficam ocultos (dá para mostrar)"
+    ]
+  },
+  {
     "numero": 263,
     "data": "2026-12-29",
     "titulo": "Fluxo de caixa: atrasados ficam fora do cálculo",

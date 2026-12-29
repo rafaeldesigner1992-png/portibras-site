@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -7,8 +7,11 @@ import { casarContas } from "@/lib/conferenciaPagar";
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 type Ev = { id: string; dia: string; tipo: "entrada" | "saida"; origem: string; descricao: string; valor: number };
-type Horizonte = "30d" | "90d" | "12m" | "36m";
-const HORIZ: Record<Horizonte, { rotulo: string; dias: number }> = { "30d": { rotulo: "Próximos 30 dias", dias: 30 }, "90d": { rotulo: "Próximos 90 dias", dias: 90 }, "12m": { rotulo: "Próximos 12 meses", dias: 365 }, "36m": { rotulo: "Próximos 3 anos", dias: 1095 } };
+type Visao = "mes" | "trimestre" | "ano";
+type Sim = { id: string; tipo: "entrada" | "saida"; valor: number; dia: string; descricao: string; repete: boolean };
+const addDias = (d: string, n: number) => ymd(new Date(new Date(`${d}T12:00:00Z`).getTime() + n * 86400000));
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const dmy = (d: string) => d.split("-").reverse().join("/");
 
 // Fluxo de caixa futuro: parte do saldo de hoje e soma o que tem data (Conta Azul a receber e a pagar, boletos das compras)
 // e, se marcado, os gastos que se repetem todo mês (custos fixos, dívidas, pró-labore).
@@ -22,7 +25,17 @@ export function FluxoCaixaFuturo() {
   const [usarFixos, setUsarFixos] = useState(true);
   const [usarDividas, setUsarDividas] = useState(true);
   const [usarDist, setUsarDist] = useState(true);
-  const [horiz, setHoriz] = useState<Horizonte>("90d");
+  const [visao, setVisao] = useState<Visao>("mes");
+  const [off, setOff] = useState(0);
+  const [todosDias, setTodosDias] = useState(false);
+  // Simulador: lançamentos hipotéticos (não são gravados)
+  const [sims, setSims] = useState<Sim[]>([]);
+  const [fTipo, setFTipo] = useState<"entrada" | "saida">("entrada");
+  const [fValor, setFValor] = useState("");
+  const [fDia, setFDia] = useState("");
+  const [fDesc, setFDesc] = useState("");
+  const [fRepete, setFRepete] = useState(false);
+  const [verEm, setVerEm] = useState("");
   const hoje = useMemo(() => ymd(new Date()), []);
   // Em atraso fica FORA do fluxo; só entra o que for marcado aqui (e conta no dia de hoje)
   const [incluidos, setIncluidos] = useState<Set<string>>(new Set());
@@ -60,43 +73,143 @@ export function FluxoCaixaFuturo() {
     })();
   }, []);
 
-  const periodos = useMemo(() => {
-    const dias = HORIZ[horiz].dias;
-    const fim = ymd(new Date(Date.now() + dias * 86400000));
-    const porMes = dias > 120;
-    const chave = (d: string) => (porMes ? d.slice(0, 7) : `${d.slice(0, 7)}-S${Math.min(Math.floor((Number(d.slice(8)) - 1) / 7) + 1, 4)}`);
-    const mapa = new Map<string, { ent: number; sai: number; fixos: number }>();
-    const get = (k: string) => { if (!mapa.has(k)) mapa.set(k, { ent: 0, sai: 0, fixos: 0 }); return mapa.get(k)!; };
-    // períodos vazios também aparecem
-    for (let t = new Date(`${hoje}T12:00:00Z`); ymd(t) <= fim; t.setUTCDate(t.getUTCDate() + (porMes ? 28 : 7))) get(chave(ymd(t)));
-    for (const e of base) { if (e.dia < hoje && !incluidos.has(e.id)) continue; const d = e.dia < hoje ? hoje : e.dia; if (d > fim) continue; const p = get(chave(d)); if (e.tipo === "entrada") p.ent += e.valor; else p.sai += e.valor; }
-    // gastos recorrentes: uma vez por mês
+  // Série diária de hoje até 3 anos à frente: saldo real e saldo com a simulação
+  const serie = useMemo(() => {
+    const fim = addDias(hoje, 1095);
+    const mapa = new Map<string, { ent: number; sai: number; fixos: number; sim: number }>();
+    const get = (d: string) => { if (!mapa.has(d)) mapa.set(d, { ent: 0, sai: 0, fixos: 0, sim: 0 }); return mapa.get(d)!; };
+    for (const e of base) {
+      if (e.dia < hoje && !incluidos.has(e.id)) continue;
+      const d = e.dia < hoje ? hoje : e.dia; if (d > fim) continue;
+      const p = get(d); if (e.tipo === "entrada") p.ent += e.valor; else p.sai += e.valor;
+    }
     const recorrente = (usarFixos ? fixos : 0) + (usarDividas ? dividas : 0) + (usarDist ? dist : 0);
     if (recorrente > 0) {
-      for (let m = hoje.slice(0, 7); `${m}-28` <= fim || m === fim.slice(0, 7); ) {
+      let m = hoje.slice(0, 7);
+      while (m <= fim.slice(0, 7)) {
         const dia = m === hoje.slice(0, 7) ? (hoje > `${m}-10` ? hoje : `${m}-10`) : `${m}-10`;
-        if (dia <= fim) get(chave(dia)).fixos += recorrente;
+        if (dia <= fim) get(dia).fixos += recorrente;
         const [y, mm] = m.split("-").map(Number); m = new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7);
-        if (m > fim.slice(0, 7)) break;
       }
     }
-    let acc = saldo;
-    return [...mapa.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => { acc += v.ent - v.sai - v.fixos; return { k, ...v, saldo: acc }; });
-  }, [base, saldo, fixos, dividas, dist, usarFixos, usarDividas, usarDist, horiz, hoje, incluidos]);
+    for (const sm of sims) {
+      const alvo = sm.dia < hoje ? hoje : sm.dia;
+      const sinal = sm.tipo === "entrada" ? 1 : -1;
+      if (!sm.repete) { if (alvo <= fim) get(alvo).sim += sinal * sm.valor; continue; }
+      const dd = Number(alvo.slice(8));
+      let [y, mm] = alvo.slice(0, 7).split("-").map(Number);
+      for (let i = 0; i < 40; i++) {
+        const ult = new Date(Date.UTC(y, mm, 0)).getUTCDate();
+        const dia = `${y}-${String(mm).padStart(2, "0")}-${String(Math.min(dd, ult)).padStart(2, "0")}`;
+        if (dia > fim) break;
+        if (dia >= hoje) get(dia).sim += sinal * sm.valor;
+        mm += 1; if (mm > 12) { mm = 1; y += 1; }
+      }
+    }
+    let acc = saldo, accSim = saldo;
+    const out: { dia: string; ent: number; sai: number; fixos: number; sim: number; saldo: number; saldoSim: number }[] = [];
+    for (let d = hoje; d <= fim; d = addDias(d, 1)) {
+      const v = mapa.get(d) ?? { ent: 0, sai: 0, fixos: 0, sim: 0 };
+      acc += v.ent - v.sai - v.fixos; accSim += v.ent - v.sai - v.fixos + v.sim;
+      out.push({ dia: d, ...v, saldo: acc, saldoSim: accSim });
+    }
+    return out;
+  }, [base, saldo, fixos, dividas, dist, usarFixos, usarDividas, usarDist, hoje, incluidos, sims]);
 
-  const rotulo = (k: string) => {
-    const [y, m, s] = k.split("-"); const nome = new Date(Date.UTC(Number(y), Number(m) - 1, 1)).toLocaleDateString("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" });
-    return s ? `${nome} · sem. ${s.slice(1)}` : nome;
-  };
-  const totEnt = periodos.reduce((t, p) => t + p.ent, 0), totSai = periodos.reduce((t, p) => t + p.sai + p.fixos, 0);
-  const pior = periodos.reduce<{ k: string; saldo: number } | null>((m, p) => (!m || p.saldo < m.saldo ? { k: p.k, saldo: p.saldo } : m), null);
-  const max = Math.max(1, ...periodos.map((p) => Math.abs(p.saldo)));
+  // Janela exibida: mês, trimestre ou ano (calendário), navegando para frente a partir do atual
+  const janela = useMemo(() => {
+    const [y0, m0] = [Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 1];
+    let ini: string, fimJ: string, rot: string;
+    if (visao === "mes") {
+      const idx = y0 * 12 + m0 + off, y = Math.floor(idx / 12), m = idx % 12;
+      ini = `${y}-${String(m + 1).padStart(2, "0")}-01`; fimJ = ymd(new Date(Date.UTC(y, m + 1, 0))); rot = `${MESES[m]} de ${y}`;
+    } else if (visao === "trimestre") {
+      const idx = y0 * 4 + Math.floor(m0 / 3) + off, y = Math.floor(idx / 4), q = idx % 4;
+      ini = `${y}-${String(q * 3 + 1).padStart(2, "0")}-01`; fimJ = ymd(new Date(Date.UTC(y, q * 3 + 3, 0))); rot = `${q + 1}º trimestre de ${y} (${MESES[q * 3].slice(0, 3)} a ${MESES[q * 3 + 2].slice(0, 3)})`;
+    } else {
+      const y = y0 + off; ini = `${y}-01-01`; fimJ = `${y}-12-31`; rot = String(y);
+    }
+    return { ini: ini < hoje ? hoje : ini, fim: fimJ, rot };
+  }, [visao, off, hoje]);
+
+  const linhasJanela = useMemo(() => serie.filter((r) => r.dia >= janela.ini && r.dia <= janela.fim), [serie, janela]);
+  const comSim = sims.length > 0;
+  const linhas = todosDias ? linhasJanela : linhasJanela.filter((r) => r.ent || r.sai || r.fixos || r.sim);
+  const meses = useMemo(() => {
+    const g: { mes: string; rows: typeof linhas; ent: number; sai: number; fixos: number; sim: number; saldo: number; saldoSim: number }[] = [];
+    for (const r of linhas) {
+      const mes = r.dia.slice(0, 7);
+      let m = g[g.length - 1];
+      if (!m || m.mes !== mes) { m = { mes, rows: [], ent: 0, sai: 0, fixos: 0, sim: 0, saldo: 0, saldoSim: 0 }; g.push(m); }
+      m.rows.push(r); m.ent += r.ent; m.sai += r.sai; m.fixos += r.fixos; m.sim += r.sim;
+    }
+    for (const m of g) { const ult = [...linhasJanela].reverse().find((r) => r.dia.slice(0, 7) === m.mes); m.saldo = ult?.saldo ?? 0; m.saldoSim = ult?.saldoSim ?? 0; }
+    return g;
+  }, [linhas, linhasJanela]);
+
+  const totEnt = linhasJanela.reduce((t, r) => t + r.ent, 0), totSai = linhasJanela.reduce((t, r) => t + r.sai + r.fixos, 0), totSim = linhasJanela.reduce((t, r) => t + r.sim, 0);
+  const pior = linhasJanela.reduce<{ dia: string; saldo: number } | null>((m, r) => { const v = comSim ? r.saldoSim : r.saldo; return !m || v < m.saldo ? { dia: r.dia, saldo: v } : m; }, null);
+  const max = Math.max(1, ...linhasJanela.map((r) => Math.abs(comSim ? r.saldoSim : r.saldo)));
+  const nomeMes = (k: string) => `${MESES[Number(k.slice(5)) - 1]} de ${k.slice(0, 4)}`;
+  const ultimoDia = serie[serie.length - 1]?.dia ?? hoje;
+  const pontoVerEm = verEm && verEm >= hoje && verEm <= ultimoDia ? serie.find((r) => r.dia === verEm) : undefined;
+
+  function adicionarSim() {
+    const v = Number(fValor.replace(/\./g, "").replace(",", "."));
+    if (!(v > 0) || !fDia) return alert("Informe um valor maior que zero e a data.");
+    setSims((l) => [...l, { id: `${Date.now()}${l.length}`, tipo: fTipo, valor: v, dia: fDia, descricao: fDesc.trim(), repete: fRepete }]);
+    setFValor(""); setFDesc(""); setFRepete(false);
+  }
 
   if (carregando) return <div className="flex items-center gap-2 p-6 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Montando o fluxo de caixa…</div>;
+  const lb = (v: number, cls = "") => <span className={cn("tabular-nums", v < 0 ? "text-red-600" : cls || "text-gray-900")}>{brl(v)}</span>;
   return (
     <div className="space-y-4">
+      {/* Simulador: antes de tudo */}
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
+        <p className="text-sm font-semibold text-blue-900">Simulador — como ficaria o caixa se…</p>
+        <p className="mb-3 text-xs text-blue-800">Lance qualquer entrada ou retirada para ver o efeito em cada dia. Nada é gravado: some ao sair da tela.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <select value={fTipo} onChange={(e) => setFTipo(e.target.value as "entrada" | "saida")} className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm">
+            <option value="entrada">Entrada</option><option value="saida">Retirada</option>
+          </select>
+          <input value={fValor} onChange={(e) => setFValor(e.target.value)} inputMode="decimal" placeholder="Valor (ex.: 5.000,00)" className="w-40 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input type="date" value={fDia} min={hoje} onChange={(e) => setFDia(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <input value={fDesc} onChange={(e) => setFDesc(e.target.value)} placeholder="Descrição (opcional)" className="min-w-[160px] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm" />
+          <label className="flex items-center gap-1.5 text-xs text-gray-700"><input type="checkbox" checked={fRepete} onChange={(e) => setFRepete(e.target.checked)} /> Repetir todo mês</label>
+          <button onClick={adicionarSim} className="rounded-lg bg-blue-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-800">Adicionar</button>
+        </div>
+        {sims.length > 0 && (
+          <div className="mt-3 space-y-1">
+            {sims.map((sm) => (
+              <div key={sm.id} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1 text-xs">
+                <span className={cn("w-16 font-semibold", sm.tipo === "entrada" ? "text-emerald-700" : "text-red-600")}>{sm.tipo === "entrada" ? "Entrada" : "Retirada"}</span>
+                <span className="tabular-nums font-semibold">{brl(sm.valor)}</span>
+                <span className="text-gray-500">{dmy(sm.dia)}{sm.repete ? " e todo mês" : ""}</span>
+                <span className="min-w-0 flex-1 truncate text-gray-600">{sm.descricao}</span>
+                <button onClick={() => setSims((l) => l.filter((x) => x.id !== sm.id))} className="text-gray-400 hover:text-red-600">remover</button>
+              </div>
+            ))}
+            <button onClick={() => setSims([])} className="text-xs text-blue-700 underline">Limpar simulação</button>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-blue-100 pt-3 text-sm">
+          <span className="text-gray-700">Ver o saldo em</span>
+          <input type="date" value={verEm} min={hoje} max={ultimoDia} onChange={(e) => setVerEm(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm" />
+          {pontoVerEm ? (
+            <span className="text-gray-700">Real: <strong>{lb(pontoVerEm.saldo)}</strong>{comSim && <> · Com a simulação: <strong>{lb(pontoVerEm.saldoSim)}</strong> ({brl(pontoVerEm.saldoSim - pontoVerEm.saldo)})</>}</span>
+          ) : <span className="text-xs text-gray-500">Escolha uma data de hoje até {dmy(ultimoDia)}.</span>}
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">{(Object.keys(HORIZ) as Horizonte[]).map((h) => <button key={h} onClick={() => setHoriz(h)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", horiz === h ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 bg-white text-gray-600")}>{HORIZ[h].rotulo}</button>)}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(["mes", "trimestre", "ano"] as Visao[]).map((v) => <button key={v} onClick={() => { setVisao(v); setOff(0); }} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", visao === v ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 bg-white text-gray-600")}>{v === "mes" ? "Mês" : v === "trimestre" ? "Trimestre" : "Ano"}</button>)}
+          <button disabled={off <= 0} onClick={() => setOff((o) => o - 1)} className="rounded-full border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 disabled:opacity-30">‹</button>
+          <span className="text-sm font-semibold capitalize text-gray-800">{janela.rot}</span>
+          <button disabled={janela.fim >= ultimoDia} onClick={() => setOff((o) => o + 1)} className="rounded-full border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 disabled:opacity-30">›</button>
+          <label className="ml-2 flex items-center gap-1.5 text-xs text-gray-600"><input type="checkbox" checked={todosDias} onChange={(e) => setTodosDias(e.target.checked)} /> Mostrar dias sem movimento</label>
+        </div>
         <div className="flex flex-wrap gap-3 text-xs text-gray-600">
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarFixos} onChange={(e) => setUsarFixos(e.target.checked)} /> Custos fixos ({brl(fixos)}/mês)</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarDividas} onChange={(e) => setUsarDividas(e.target.checked)} /> Dívidas ({brl(dividas)}/mês)</label>
@@ -105,9 +218,9 @@ export function FluxoCaixaFuturo() {
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Saldo hoje</p><p className="font-bold tabular-nums text-gray-900">{brl(saldo)}</p></div>
-        <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Entra no período</p><p className="font-bold tabular-nums text-emerald-700">{brl(totEnt)}</p></div>
+        <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Entra no período</p><p className="font-bold tabular-nums text-emerald-700">{brl(totEnt)}</p>{totSim > 0 && <p className="text-[10px] text-blue-600">+ simulação</p>}</div>
         <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Sai no período</p><p className="font-bold tabular-nums text-red-600">{brl(totSai)}</p></div>
-        <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Pior saldo</p><p className={cn("font-bold tabular-nums", pior && pior.saldo < 0 ? "text-red-600" : "text-gray-900")}>{pior ? brl(pior.saldo) : "—"}</p>{pior && <p className="text-[10px] text-gray-400">{rotulo(pior.k)}</p>}</div>
+        <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[11px] uppercase text-gray-400">Pior saldo{comSim ? " (simulado)" : ""}</p><p className={cn("font-bold tabular-nums", pior && pior.saldo < 0 ? "text-red-600" : "text-gray-900")}>{pior ? brl(pior.saldo) : "—"}</p>{pior && <p className="text-[10px] text-gray-400">em {dmy(pior.dia)}</p>}</div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(["saida", "entrada"] as const).map((tp) => {
@@ -144,17 +257,38 @@ export function FluxoCaixaFuturo() {
       </div>
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-gray-100 bg-gray-50 text-left text-[11px] uppercase text-gray-400"><th className="px-3 py-2">Período</th><th className="px-3 py-2 text-right">Entra</th><th className="px-3 py-2 text-right">Sai (com data)</th><th className="px-3 py-2 text-right">Gastos mensais</th><th className="px-3 py-2 text-right">Saldo projetado</th><th className="w-32 px-3 py-2" /></tr></thead>
+          <thead><tr className="border-b border-gray-100 bg-gray-50 text-left text-[11px] uppercase text-gray-400"><th className="px-3 py-2">Dia</th><th className="px-3 py-2 text-right">Entra</th><th className="px-3 py-2 text-right">Sai (com data)</th><th className="px-3 py-2 text-right">Gastos mensais</th>{comSim && <th className="px-3 py-2 text-right text-blue-600">Simulação</th>}<th className="px-3 py-2 text-right">Saldo{comSim ? " simulado" : " projetado"}</th><th className="w-40 px-3 py-2" /></tr></thead>
           <tbody>
-            {periodos.map((p) => (
-              <tr key={p.k} className="border-b border-gray-50">
-                <td className="px-3 py-2 font-medium capitalize text-gray-800">{rotulo(p.k)}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-emerald-700">{p.ent ? brl(p.ent) : "—"}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-red-600">{p.sai ? brl(p.sai) : "—"}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-orange-600">{p.fixos ? brl(p.fixos) : "—"}</td>
-                <td className={cn("px-3 py-2 text-right font-semibold tabular-nums", p.saldo < 0 ? "text-red-600" : "text-gray-900")}>{brl(p.saldo)}</td>
-                <td className="px-3 py-2"><div className="h-2 rounded-full bg-gray-100"><div className={cn("h-2 rounded-full", p.saldo < 0 ? "bg-red-400" : "bg-emerald-500")} style={{ width: `${Math.min(100, (Math.abs(p.saldo) / max) * 100)}%` }} /></div></td>
-              </tr>
+            {meses.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-400">Sem movimentos neste período.</td></tr>}
+            {meses.map((m) => (
+              <Fragment key={m.mes}>
+                {visao !== "mes" && (
+                  <tr key={`h${m.mes}`} className="border-b border-gray-100 bg-gray-50/80">
+                    <td className="px-3 py-2 text-xs font-bold capitalize text-gray-800">{nomeMes(m.mes)}</td>
+                    <td className="px-3 py-2 text-right text-xs font-semibold tabular-nums text-emerald-700">{m.ent ? brl(m.ent) : "—"}</td>
+                    <td className="px-3 py-2 text-right text-xs font-semibold tabular-nums text-red-600">{m.sai ? brl(m.sai) : "—"}</td>
+                    <td className="px-3 py-2 text-right text-xs font-semibold tabular-nums text-orange-600">{m.fixos ? brl(m.fixos) : "—"}</td>
+                    {comSim && <td className="px-3 py-2 text-right text-xs font-semibold tabular-nums text-blue-600">{m.sim ? brl(m.sim) : "—"}</td>}
+                    <td className="px-3 py-2 text-right text-xs font-bold">{lb(comSim ? m.saldoSim : m.saldo)}</td>
+                    <td className="px-3 py-2 text-[10px] text-gray-400">saldo no fim do mês</td>
+                  </tr>
+                )}
+                {m.rows.map((r) => {
+                  const sd = comSim ? r.saldoSim : r.saldo;
+                  const dt = new Date(`${r.dia}T12:00:00Z`);
+                  return (
+                    <tr key={r.dia} className="border-b border-gray-50">
+                      <td className="px-3 py-1.5 font-medium text-gray-800">{r.dia.slice(8)}/{r.dia.slice(5, 7)} <span className="text-[11px] font-normal text-gray-400">{dt.toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" })}</span></td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-emerald-700">{r.ent ? brl(r.ent) : "—"}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-red-600">{r.sai ? brl(r.sai) : "—"}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-orange-600">{r.fixos ? brl(r.fixos) : "—"}</td>
+                      {comSim && <td className={cn("px-3 py-1.5 text-right tabular-nums", r.sim < 0 ? "text-red-600" : "text-blue-600")}>{r.sim ? brl(r.sim) : "—"}</td>}
+                      <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", sd < 0 ? "text-red-600" : "text-gray-900")}>{brl(sd)}</td>
+                      <td className="px-3 py-1.5"><div className="h-2 rounded-full bg-gray-100"><div className={cn("h-2 rounded-full", sd < 0 ? "bg-red-400" : "bg-emerald-500")} style={{ width: `${Math.min(100, (Math.abs(sd) / max) * 100)}%` }} /></div></td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
             ))}
           </tbody>
         </table>
