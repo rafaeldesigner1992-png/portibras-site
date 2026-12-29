@@ -205,6 +205,36 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
 
   const plano = useMemo(() => (ext ? calcularPlano(ext, tempos, sinal || null, hojeISO()) : null), [ext, tempos, sinal]);
 
+  // uma linha por item da venda, com as duas escolhas: fornecimento (peças) e serviço (execução). Pode marcar as duas.
+  type MatE = Extracao["materiais"][number]; type ServE = Extracao["servicos"][number];
+  type LinhaItem = { key: string; nome: string; quantidade: number; unidade: string | null; mat?: MatE; srv?: ServE; forn: boolean; serv: boolean; lin?: { minutos: number; estimado: boolean } };
+  const itensVenda = useMemo<LinhaItem[]>(() => {
+    if (!ext || !plano) return [];
+    const m = new Map<string, LinhaItem>();
+    ext.materiais.forEach((x) => { const k = semAc(x.descricao.trim()); m.set(k, { key: k, nome: x.descricao, quantidade: x.quantidade, unidade: x.unidade ?? null, mat: x, forn: x.incluir !== false, serv: false }); });
+    ext.servicos.forEach((x) => {
+      const k = semAc((x.tipo || x.descricao).trim()); const r = m.get(k);
+      const lin = x.incluir === true ? plano.linhas.find((l) => l.descricao === (x.descricao || x.tipo)) : undefined;
+      if (r) { r.srv = x; r.serv = x.incluir === true; r.lin = lin; }
+      else m.set(k, { key: k, nome: x.tipo || x.descricao, quantidade: x.quantidade, unidade: null, srv: x, forn: false, serv: x.incluir === true, lin });
+    });
+    return [...m.values()];
+  }, [ext, plano]);
+  async function alternar(r: LinhaItem, campo: "forn" | "serv", marcado: boolean) {
+    if (!ext) return;
+    if (campo === "forn") {
+      const materiais = r.mat
+        ? ext.materiais.map((x) => (x === r.mat ? { ...x, incluir: marcado } : x))
+        : [...ext.materiais, { descricao: r.nome, quantidade: r.quantidade, unidade: r.unidade ?? "un", custo_unitario: null, incluir: marcado } as MatE];
+      await mudarExt({ ...ext, materiais });
+    } else {
+      const servicos = r.srv
+        ? ext.servicos.map((x) => (x === r.srv ? { ...x, incluir: marcado } : x))
+        : [...ext.servicos, { tipo: r.nome, descricao: r.nome, quantidade: r.quantidade, incluir: marcado } as ServE];
+      await mudarExt({ ...ext, servicos });
+    }
+  }
+
   async function lerPdf(file: File) {
     setMsg(null); setLendo(true);
     try {
@@ -405,42 +435,35 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
           </section>
 
           {/* 3. Compras e serviços lidos */}
-          <section className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-gray-200 bg-white p-4">
-              <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-900"><PackageCheck className="h-4 w-4 text-[#1a6b2f]" /> Para comprar ({ext.materiais.filter((m) => m.incluir !== false).length} de {ext.materiais.length})</p>
-              <p className="mb-2 text-[11px] text-gray-500">Marque o que entra na compra e ligue cada item ao material exato da lista de materiais (Estoque).</p>
-              <ul className="space-y-2 text-sm text-gray-700">{ext.materiais.map((m, i) => (
-                <li key={i} className={cn("rounded-lg border border-gray-100 p-2", m.incluir === false && "opacity-50")}>
-                  <label className="flex items-start justify-between gap-2">
-                    <span className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={m.incluir !== false} onChange={(e) => void mudarExt({ ...ext, materiais: ext.materiais.map((x, j) => (j === i ? { ...x, incluir: e.target.checked } : x)) })} />{m.descricao}</span>
-                    <strong className="whitespace-nowrap tabular-nums">{m.quantidade} {m.unidade || "un"}</strong>
-                  </label>
-                  <div className="mt-1.5 flex items-center gap-2 pl-6">
-                    <select value={m.estoque_id ?? ""} onChange={(e) => { const it = estoque.find((x) => x.id === e.target.value); void mudarExt({ ...ext, materiais: ext.materiais.map((x, j) => (j === i ? { ...x, estoque_id: it?.id ?? null, estoque_nome: it?.nome ?? null, estoque_auto: false } : x)) }); }}
+          <section className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-gray-900">
+              <span className="flex items-center gap-2"><PackageCheck className="h-4 w-4 text-[#1a6b2f]" /> Itens da venda ({itensVenda.length})</span>
+              <span className="text-xs font-normal text-gray-500">Fornecimento: {itensVenda.filter((r) => r.forn).length} · Serviço: {itensVenda.filter((r) => r.serv).length}</span>
+            </p>
+            <p className="mb-3 text-[11px] text-gray-500">Para cada item marque <strong>Fornecimento</strong> (só as peças: vira compra) e/ou <strong>Serviço</strong> (execução: entra nas tarefas e no prazo). Pode marcar os dois. Em fornecimento, ligue o item ao material exato da lista de materiais (Estoque).</p>
+            <ul className="space-y-2 text-sm text-gray-700">{itensVenda.map((r) => (
+              <li key={r.key} className="rounded-lg border border-gray-100 p-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+                  <span className="min-w-0 font-medium text-gray-800">{r.nome} <span className="font-normal text-gray-400">× {r.quantidade}{r.unidade && r.unidade !== "un" ? ` ${r.unidade}` : ""}</span></span>
+                  <span className="flex shrink-0 items-center gap-4 text-xs">
+                    <label className="flex cursor-pointer items-center gap-1.5 font-semibold text-gray-700"><input type="checkbox" checked={r.forn} onChange={(e) => void alternar(r, "forn", e.target.checked)} /> Fornecimento <span className="font-normal text-gray-400">(peças)</span></label>
+                    <label className="flex cursor-pointer items-center gap-1.5 font-semibold text-gray-700"><input type="checkbox" checked={r.serv} onChange={(e) => void alternar(r, "serv", e.target.checked)} /> Serviço</label>
+                  </span>
+                </div>
+                {r.forn && r.mat && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <select value={r.mat.estoque_id ?? ""} onChange={(e) => { const it = estoque.find((x) => x.id === e.target.value); void mudarExt({ ...ext, materiais: ext.materiais.map((x) => (x === r.mat ? { ...x, estoque_id: it?.id ?? null, estoque_nome: it?.nome ?? null, estoque_auto: false } : x)) }); }}
                       className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs">
                       <option value="">Sem vínculo com a lista de materiais</option>
                       {estoque.map((it) => <option key={it.id} value={it.id}>{it.nome}{it.codigo ? ` (${it.codigo})` : ""}</option>)}
                     </select>
-                    {m.estoque_id && m.estoque_auto && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">sugerido: confirme</span>}
-                    {m.estoque_id && m.estoque_auto === false && <span className="shrink-0 text-[10px] font-semibold text-emerald-700">vinculado</span>}
+                    {r.mat.estoque_id && r.mat.estoque_auto && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">sugerido: confirme</span>}
+                    {r.mat.estoque_id && r.mat.estoque_auto === false && <span className="shrink-0 text-[10px] font-semibold text-emerald-700">vinculado</span>}
                   </div>
-                </li>
-              ))}</ul>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-4">
-              <p className="mb-1 text-sm font-semibold text-gray-900">Serviços da venda ({plano.linhas.length} de {ext.servicos.length} neste pedido)</p>
-              <p className="mb-2 text-[11px] text-gray-500">Por padrão a execução é outro pedido. Marque só o que será feito neste pedido; sem nada marcado, o plano considera apenas a entrega dos materiais.</p>
-              {ext.servicos.length === 0 && <p className="text-xs text-gray-400">Esta venda não tem serviços.</p>}
-              <ul className="space-y-1.5 text-sm text-gray-700">{ext.servicos.map((sv, i) => {
-                const lin = sv.incluir === true ? plano.linhas.find((l) => l.descricao === (sv.descricao || sv.tipo)) : null;
-                return (
-                  <li key={i} className="flex items-start justify-between gap-2">
-                    <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={sv.incluir === true} onChange={(e) => void mudarExt({ ...ext, servicos: ext.servicos.map((x, j) => (j === i ? { ...x, incluir: e.target.checked } : x)) })} /><span>{sv.descricao || sv.tipo} <span className="text-gray-400">× {sv.quantidade}</span>{lin?.estimado && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800">tempo genérico</span>}</span></label>
-                    {lin && <strong className="tabular-nums">{horasFmt(lin.minutos)}</strong>}
-                  </li>
-                );
-              })}</ul>
-            </div>
+                )}
+                {r.serv && r.lin && <p className="mt-1.5 text-xs text-gray-500">Execução estimada: <strong className="tabular-nums text-gray-700">{horasFmt(r.lin.minutos)}</strong>{r.lin.estimado && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800">tempo genérico</span>}</p>}
+              </li>
+            ))}</ul>
           </section>
 
           {/* 4. Aprovação */}
