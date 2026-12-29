@@ -1,3 +1,4 @@
+import { LancarServicoNoPedido } from "@/components/painel/ServicosCatalogo";
 import { diasUteisEntre, hojeISO } from "@/lib/planoEntrega";
 import { GanttEntregas } from "@/components/painel/GanttEntregas";
 import { MateriaisServico } from "@/components/painel/MateriaisServico";
@@ -537,6 +538,7 @@ interface PedidoCusto {
   data_referencia: string | null;
   obs: string | null;
   aquisicao_id?: string | null;
+  servico_lote?: string | null;
   criado_em: string;
 }
 
@@ -4741,6 +4743,8 @@ function LogisticaPage() {
                               Nenhum custo registrado ainda
                             </div>
                           )}
+
+                          <LancarServicoNoPedido pedidoId={pedidoAberto.id} custos={custosPedido} onMudou={() => carregarCustos(pedidoAberto.id)} />
 
                           {/* Formulário adicionar/editar */}
                           <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-3">

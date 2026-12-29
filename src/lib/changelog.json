@@ -1,5 +1,16 @@
 [
   {
+    "numero": 260,
+    "data": "2026-12-29",
+    "titulo": "Catálogo com Serviços (mão de obra + materiais) e lançamento no card do pedido",
+    "hash": "",
+    "itens": [
+      "Configurações → Logística → Produtos e Serviços: abas 'Produtos / materiais' e 'Serviços'; serviço tem mão de obra, tempo e lista de materiais do catálogo com custo calculado",
+      "Aba Custos do card: bloco 'Lançar serviço do catálogo' puxa mão de obra e materiais de uma vez (com remoção do serviço inteiro)",
+      "SQL 20270127_servicos_catalogo.sql"
+    ]
+  },
+  {
     "numero": 259,
     "data": "2026-12-29",
     "titulo": "Compras: excluir lançamento duplicado mantendo o vínculo com o pedido",

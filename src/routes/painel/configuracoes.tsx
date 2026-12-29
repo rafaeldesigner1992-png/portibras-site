@@ -1,3 +1,4 @@
+import { ServicosCatalogo } from "@/components/painel/ServicosCatalogo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -42,6 +43,7 @@ type Suprimento = {
   profissionais_ids: string[] | null;
   link_compra: string | null;
   atualizado_em: string | null;
+  tipo?: string | null;
 };
 
 const DIAS_ALERTA_SUP = 90;
@@ -246,7 +248,7 @@ function SecaoSuprimentos() {
       .from("logistica_suprimentos")
       .select("*")
       .order("nome");
-    setSuprimentos((data as Suprimento[]) ?? []);
+    setSuprimentos(((data as Suprimento[]) ?? []).filter((x) => x.tipo !== "servico"));
     setCarregando(false);
   }
 
@@ -320,7 +322,7 @@ function SecaoSuprimentos() {
         </div>
         <button onClick={abrirNovo}
           className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]">
-          <Plus className="h-4 w-4" /> Novo Produto/Serviço
+          <Plus className="h-4 w-4" /> Novo Produto
         </button>
       </div>
 
@@ -570,6 +572,7 @@ function SecaoSuprimentos() {
 // ─── Conteúdo por seção ──────────────────────────────────────────────────────
 
 function SecaoLogistica() {
+  const [abaCat, setAbaCat] = useState<"produtos" | "servicos">("produtos");
   return (
     <div className="space-y-8">
       {/* Fornecedores */}
@@ -594,7 +597,12 @@ function SecaoLogistica() {
             Itens cadastrados no catálogo de suprimentos — usados em orçamentos e Materiais a Comprar.
           </p>
         </div>
-        <SecaoSuprimentos />
+        <div className="mb-4 flex gap-2">
+          {([["produtos", "📦 Produtos / materiais"], ["servicos", "🛠 Serviços (mão de obra + materiais)"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setAbaCat(k)} className={cn("rounded-lg border px-3.5 py-2 text-sm font-semibold transition", abaCat === k ? "border-[#1a6b2f] bg-[#1a6b2f] text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50")}>{l}</button>
+          ))}
+        </div>
+        {abaCat === "produtos" ? <SecaoSuprimentos /> : <ServicosCatalogo />}
       </div>
     </div>
   );
