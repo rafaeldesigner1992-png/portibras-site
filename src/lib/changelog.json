@@ -1,5 +1,15 @@
 [
   {
+    "numero": 263,
+    "data": "2026-12-29",
+    "titulo": "Fluxo de caixa: atrasados ficam fora do cálculo",
+    "hash": "",
+    "itens": [
+      "Contas a pagar e a receber vencidas deixam de entrar no fluxo de caixa",
+      "Dois cartões mostram o total em atraso; ao abrir, você marca só os lançamentos que quer incluir no cálculo (contam como hoje)"
+    ]
+  },
+  {
     "numero": 262,
     "data": "2026-12-29",
     "titulo": "Segurança: acesso por cargo, proteção das funções e cabeçalhos",
