@@ -1,5 +1,15 @@
 [
   {
+    "numero": 265,
+    "data": "2026-12-29",
+    "titulo": "Fluxo de caixa: gastos mensais com detalhe e seleção",
+    "hash": "",
+    "itens": [
+      "Custos fixos, dívidas e pró-labore: clicar no nome abre um pop-up com tudo que está incluído",
+      "No pop-up dá para desmarcar itens individuais; o total do fluxo recalcula na hora"
+    ]
+  },
+  {
     "numero": 264,
     "data": "2026-12-29",
     "titulo": "Fluxo de caixa por dia + simulador",

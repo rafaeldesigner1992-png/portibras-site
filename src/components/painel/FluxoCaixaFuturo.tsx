@@ -19,9 +19,17 @@ export function FluxoCaixaFuturo() {
   const [carregando, setCarregando] = useState(true);
   const [saldo, setSaldo] = useState(0);
   const [base, setBase] = useState<Ev[]>([]);
-  const [fixos, setFixos] = useState(0);
-  const [dividas, setDividas] = useState(0);
-  const [dist, setDist] = useState(0);
+  type Item = { key: string; nome: string; detalhe: string; valor: number };
+  const [fixosL, setFixosL] = useState<Item[]>([]);
+  const [dividasL, setDividasL] = useState<Item[]>([]);
+  const [distL, setDistL] = useState<Item[]>([]);
+  // itens desmarcados dentro de cada grupo (ficam fora do cálculo)
+  const [excl, setExcl] = useState<Set<string>>(new Set());
+  const [popup, setPopup] = useState<"fixos" | "dividas" | "dist" | null>(null);
+  const somar = (l: Item[]) => l.filter((i) => !excl.has(i.key)).reduce((t, i) => t + i.valor, 0);
+  const fixos = useMemo(() => somar(fixosL), [fixosL, excl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dividas = useMemo(() => somar(dividasL), [dividasL, excl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dist = useMemo(() => somar(distL), [distL, excl]); // eslint-disable-line react-hooks/exhaustive-deps
   const [usarFixos, setUsarFixos] = useState(true);
   const [usarDividas, setUsarDividas] = useState(true);
   const [usarDist, setUsarDist] = useState(true);
@@ -52,7 +60,7 @@ export function FluxoCaixaFuturo() {
         supabase.from("ca_cobrancas").select("id, descricao, cliente_nome, valor, valor_pago, vencimento, pago_em, status").is("pago_em", null).lte("vencimento", limite).limit(5000),
         supabase.from("financeiro_compras_pagar").select("id, descricao, fornecedor, valor, valor_pago, vencimento, status").eq("status", "pendente").lte("vencimento", limite).limit(5000),
         supabase.from("financeiro_custos_fixos").select("nome, categoria, valor_mensal, ativo").limit(500),
-        supabase.from("financeiro_dividas").select("parcela_mensal, valor_total, valor_pago, ativo").limit(500),
+        supabase.from("financeiro_dividas").select("credor, parcela_mensal, valor_total, valor_pago, ativo").limit(500),
       ]);
       setSaldo((sal.data ?? []).filter((s: { ativo: boolean }) => s.ativo !== false).reduce((t, s: { saldo: number }) => t + (Number(s.saldo) || 0), 0));
       const ev: Ev[] = [];
@@ -66,9 +74,10 @@ export function FluxoCaixaFuturo() {
       setBase(ev.filter((e) => e.valor > 0));
       const cfs = ((cf.data ?? []) as { nome: string; categoria: string | null; valor_mensal: number; ativo: boolean }[]).filter((c) => c.ativo);
       const ehDist = (c: { nome: string; categoria: string | null }) => /pessoal/i.test(c.categoria ?? "") || /pr[oó][- ]?labore|adiantamento|distribui/i.test(c.nome);
-      setFixos(cfs.filter((c) => !ehDist(c)).reduce((t, c) => t + (Number(c.valor_mensal) || 0), 0));
-      setDist(cfs.filter(ehDist).reduce((t, c) => t + (Number(c.valor_mensal) || 0), 0));
-      setDividas(((dv.data ?? []) as { parcela_mensal: number; valor_total: number; valor_pago: number; ativo: boolean }[]).filter((d) => d.ativo && Number(d.valor_pago) < Number(d.valor_total)).reduce((t, d) => t + (Number(d.parcela_mensal) || 0), 0));
+      const toItem = (c: { nome: string; categoria: string | null; valor_mensal: number }, i: number): Item => ({ key: `f${i}${c.nome}`, nome: c.nome, detalhe: c.categoria ?? "", valor: Number(c.valor_mensal) || 0 });
+      setFixosL(cfs.filter((c) => !ehDist(c)).map(toItem));
+      setDistL(cfs.filter(ehDist).map(toItem).map((i) => ({ ...i, key: `d${i.key}` })));
+      setDividasL(((dv.data ?? []) as { credor?: string | null; parcela_mensal: number; valor_total: number; valor_pago: number; ativo: boolean }[]).filter((d) => d.ativo && Number(d.valor_pago) < Number(d.valor_total)).map((d, i) => ({ key: `v${i}${d.credor ?? ""}`, nome: d.credor ?? "Dívida", detalhe: `falta ${brl(Math.max(Number(d.valor_total) - Number(d.valor_pago), 0))}`, valor: Number(d.parcela_mensal) || 0 })));
       setCarregando(false);
     })();
   }, []);
@@ -211,9 +220,12 @@ export function FluxoCaixaFuturo() {
           <label className="ml-2 flex items-center gap-1.5 text-xs text-gray-600"><input type="checkbox" checked={todosDias} onChange={(e) => setTodosDias(e.target.checked)} /> Mostrar dias sem movimento</label>
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-gray-600">
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarFixos} onChange={(e) => setUsarFixos(e.target.checked)} /> Custos fixos ({brl(fixos)}/mês)</label>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarDividas} onChange={(e) => setUsarDividas(e.target.checked)} /> Dívidas ({brl(dividas)}/mês)</label>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={usarDist} onChange={(e) => setUsarDist(e.target.checked)} /> Pró-labore e adiantamento ({brl(dist)}/mês)</label>
+          {([["fixos", "Custos fixos", usarFixos, setUsarFixos, fixos, fixosL], ["dividas", "Dívidas", usarDividas, setUsarDividas, dividas, dividasL], ["dist", "Pró-labore e adiantamento", usarDist, setUsarDist, dist, distL]] as const).map(([k, nome, on, setOn, val, lista]) => (
+            <span key={k} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+              <button onClick={() => setPopup(k)} className="underline decoration-dotted underline-offset-2 hover:text-gray-900" title="Ver o que está incluído">{nome} ({brl(val)}/mês · {lista.filter((i) => !excl.has(i.key)).length}/{lista.length})</button>
+            </span>
+          ))}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -294,6 +306,33 @@ export function FluxoCaixaFuturo() {
         </table>
       </div>
       <p className="text-xs text-gray-500">Só entram valores que já têm data: contas a receber e a pagar do Conta Azul e boletos das compras que ainda não estão lançados lá (os que já estão no Conta Azul não contam duas vezes). Vendas futuras ainda não faturadas não entram. O que está em atraso fica fora do cálculo até você marcar nos cartões acima. Quanto mais longe o período, mais o resultado depende de lançamentos que você ainda vai fazer.</p>
+      {popup && (() => {
+        const lista = popup === "fixos" ? fixosL : popup === "dividas" ? dividasL : distL;
+        const titulo = popup === "fixos" ? "Custos fixos" : popup === "dividas" ? "Dívidas (parcela mensal)" : "Pró-labore e adiantamento";
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPopup(null)}>
+            <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
+                <div><h3 className="font-semibold text-gray-900">{titulo}</h3><p className="text-xs text-gray-500">Desmarque o que não deve entrar no cálculo. Cada valor cai uma vez por mês.</p></div>
+                <button onClick={() => setPopup(null)} className="text-xl leading-none text-gray-400 hover:text-gray-700">×</button>
+              </div>
+              <div className="overflow-y-auto px-3 py-2">
+                {lista.length === 0 ? <p className="p-4 text-sm text-gray-400">Nenhum item cadastrado.</p> : lista.map((i) => (
+                  <label key={i.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-gray-50">
+                    <input type="checkbox" checked={!excl.has(i.key)} onChange={() => setExcl((x) => { const n = new Set(x); if (n.has(i.key)) n.delete(i.key); else n.add(i.key); return n; })} />
+                    <span className="min-w-0 flex-1"><span className="block truncate text-gray-800">{i.nome}</span>{i.detalhe && <span className="block truncate text-[11px] text-gray-400">{i.detalhe}</span>}</span>
+                    <span className={cn("shrink-0 font-semibold tabular-nums", excl.has(i.key) ? "text-gray-300 line-through" : "text-gray-900")}>{brl(i.valor)}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3 text-sm">
+                <span className="text-gray-500">Total no cálculo</span>
+                <strong className="tabular-nums">{brl(somar(lista))}/mês</strong>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
