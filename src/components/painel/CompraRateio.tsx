@@ -342,3 +342,108 @@ export async function sincronizarComprasAvulsas(): Promise<number> {
   }
   return criadas;
 }
+
+type Parcela = { id: string; descricao: string; valor: number; vencimento: string | null; status: string; pago_em: string | null; parcela_num: number | null; parcela_total: number | null };
+const dmy = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
+const somaDias = (iso: string, dias: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + dias); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+// Pagamento da compra: à vista ou parcelado em boletos. Cada parcela vira uma conta a pagar no Financeiro (e entra na agenda de pagamentos).
+export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }: { compraId: string; titulo: string; fornecedor: string | null; total: number; onMudou: () => void }) {
+  const [parcelas, setParcelas] = useState<Parcela[] | null>(null);
+  const [falta, setFalta] = useState(false);
+  const [modo, setModo] = useState<"avista" | "parcelado">("parcelado");
+  const [n, setN] = useState("3");
+  const [primeiro, setPrimeiro] = useState("");
+  const [intervalo, setIntervalo] = useState("30");
+  const [edit, setEdit] = useState<{ valor: string; venc: string }[]>([]);
+  const [ocupado, setOcupado] = useState(false);
+
+  async function carregar() {
+    const { data, error } = await supabase.from("financeiro_compras_pagar").select("id,descricao,valor,vencimento,status,pago_em,parcela_num,parcela_total").eq("compra_id", compraId).neq("status", "cancelado").order("vencimento");
+    if (error) { setFalta(true); setParcelas([]); return; }
+    setParcelas((data ?? []) as Parcela[]);
+  }
+  useEffect(() => { void carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [compraId]);
+
+  function gerar() {
+    const q = Math.max(1, Math.min(48, parseInt(n) || 1));
+    const base = primeiro || hoje();
+    const cent = Math.round(total * 100); const parte = Math.floor(cent / q);
+    setEdit(Array.from({ length: q }, (_, i) => ({ valor: (((i === q - 1 ? cent - parte * (q - 1) : parte)) / 100).toFixed(2).replace(".", ","), venc: somaDias(base, i * (parseInt(intervalo) || 30)) })));
+  }
+  useEffect(() => { if (modo === "parcelado") gerar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [n, primeiro, intervalo, modo, total]);
+
+  async function salvar() {
+    setOcupado(true);
+    const lista = modo === "avista" ? [{ valor: total, venc: hoje() }] : edit.map((e) => ({ valor: num(e.valor), venc: e.venc }));
+    const q = lista.length;
+    const linhas = lista.map((p, i) => ({
+      compra_id: compraId, descricao: `${titulo}${q > 1 ? ` — boleto ${i + 1}/${q}` : ""}`, fornecedor, valor: p.valor, vencimento: p.venc,
+      status: modo === "avista" ? "pago" : "pendente", pago_em: modo === "avista" ? hoje() : null, valor_pago: modo === "avista" ? p.valor : null,
+      forma_pagamento: modo === "avista" ? "à vista" : "boleto", parcela_num: i + 1, parcela_total: q,
+    }));
+    const { error } = await supabase.from("financeiro_compras_pagar").insert(linhas);
+    setOcupado(false);
+    if (error) { alert(/compra_id|parcela|column/i.test(error.message) ? "Falta rodar o SQL 20270124_pagamento_compra.sql no Supabase." : error.message); return; }
+    await carregar(); onMudou();
+  }
+  async function pagar(p: Parcela, pago: boolean) {
+    await supabase.from("financeiro_compras_pagar").update({ status: pago ? "pago" : "pendente", pago_em: pago ? hoje() : null, valor_pago: pago ? p.valor : null, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+    await carregar(); onMudou();
+  }
+  async function refazer() {
+    if (!confirm("Apagar o pagamento registrado desta compra para lançar de novo?")) return;
+    await supabase.from("financeiro_compras_pagar").delete().eq("compra_id", compraId);
+    await carregar(); onMudou();
+  }
+
+  if (!parcelas) return null;
+  if (falta) return <p className="col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">Para registrar o pagamento, rode o SQL 20270124_pagamento_compra.sql no Supabase.</p>;
+  const somaEdit = edit.reduce((t, e) => t + num(e.valor), 0);
+
+  return (
+    <div className="col-span-2 mt-1 space-y-2 rounded-lg border border-gray-100 p-2.5">
+      <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Pagamento · vai para a agenda de contas a pagar</p>
+      {parcelas.length > 0 ? (
+        <>
+          <ul className="space-y-1 text-sm">
+            {parcelas.map((p) => (
+              <li key={p.id} className="flex items-center gap-2.5">
+                <input type="checkbox" checked={p.status === "pago"} onChange={(e) => void pagar(p, e.target.checked)} title="Marcar como pago" />
+                <span className={cn("flex-1", p.status === "pago" ? "text-gray-400 line-through" : "text-gray-700")}>{p.parcela_total && p.parcela_total > 1 ? `Boleto ${p.parcela_num}/${p.parcela_total}` : "Pagamento"} · vence {dmy(p.vencimento)}</span>
+                <strong className="tabular-nums text-gray-800">{brl(p.valor)}</strong>
+                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", p.status === "pago" ? "bg-emerald-100 text-emerald-700" : p.vencimento && p.vencimento < hoje() ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700")}>{p.status === "pago" ? `Pago ${dmy(p.pago_em)}` : p.vencimento && p.vencimento < hoje() ? "Vencido" : "A pagar"}</span>
+              </li>
+            ))}
+          </ul>
+          <button onClick={() => void refazer()} className="text-[11px] text-gray-400 underline hover:text-gray-600">Refazer lançamento do pagamento</button>
+        </>
+      ) : (
+        <div className="space-y-2 text-xs text-gray-500">
+          <div className="flex gap-2">
+            {(["avista", "parcelado"] as const).map((m) => <button key={m} onClick={() => setModo(m)} className={cn("rounded-lg border px-3 py-1.5 font-semibold", modo === m ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-gray-200")}>{m === "avista" ? "À vista (já pago)" : "Parcelado / boletos"}</button>)}
+          </div>
+          {modo === "parcelado" && (
+            <>
+              <div className="flex flex-wrap items-end gap-3">
+                <label>Parcelas<input value={n} onChange={(e) => setN(e.target.value)} inputMode="numeric" className="ml-1 w-14 rounded border border-gray-200 bg-transparent px-1.5 py-1 text-sm text-gray-800" /></label>
+                <label>1º vencimento<input type="date" value={primeiro} onChange={(e) => setPrimeiro(e.target.value)} className="ml-1 rounded border border-gray-200 bg-transparent px-1.5 py-1 text-sm text-gray-800" /></label>
+                <label>A cada (dias)<input value={intervalo} onChange={(e) => setIntervalo(e.target.value)} inputMode="numeric" className="ml-1 w-14 rounded border border-gray-200 bg-transparent px-1.5 py-1 text-sm text-gray-800" /></label>
+              </div>
+              <ul className="space-y-1">
+                {edit.map((e, i) => (
+                  <li key={i} className="flex items-center gap-2"><span className="w-16 text-gray-400">Boleto {i + 1}</span>
+                    <input type="date" value={e.venc} onChange={(ev) => setEdit((l) => l.map((x, j) => (j === i ? { ...x, venc: ev.target.value } : x)))} className="rounded border border-gray-200 bg-transparent px-1.5 py-1 text-sm text-gray-800" />
+                    <span>R$</span><input value={e.valor} onChange={(ev) => setEdit((l) => l.map((x, j) => (j === i ? { ...x, valor: ev.target.value } : x)))} inputMode="decimal" className="w-24 rounded border border-gray-200 bg-transparent px-1.5 py-1 text-right text-sm text-gray-800" /></li>
+                ))}
+              </ul>
+              {Math.abs(somaEdit - total) > 0.01 && <p className="text-amber-600">A soma dos boletos ({brl(somaEdit)}) difere do total da compra ({brl(total)}).</p>}
+            </>
+          )}
+          <button disabled={ocupado || total <= 0 || (modo === "parcelado" && (!edit.length || edit.some((e) => !e.venc)))} onClick={() => void salvar()} className="rounded-lg bg-[#1a6b2f] px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">{ocupado ? "Salvando…" : "Registrar pagamento"}</button>
+          {total <= 0 && <p className="text-amber-600">Informe o valor da compra antes de registrar o pagamento.</p>}
+        </div>
+      )}
+    </div>
+  );
+}

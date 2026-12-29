@@ -17,7 +17,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck, Maximize2, Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CompraRateio, ItensCompra, sincronizarComprasAvulsas } from "@/components/painel/CompraRateio";
+import { CompraRateio, ItensCompra, PagamentoCompra, sincronizarComprasAvulsas } from "@/components/painel/CompraRateio";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
@@ -1355,7 +1355,7 @@ function LogisticaPage() {
   const [matCEditando, setMatCEditando] = useState<string | null>(null);
   const [formMatC, setFormMatC] = useState({ ...EMPTY_MATC });
   const [salvandoMatC, setSalvandoMatC] = useState(false);
-  const [subAbaCompras, setSubAbaCompras] = useState<"pedidos" | "materiais">("pedidos");
+  const [subAbaCompras, setSubAbaCompras] = useState<"pedidos" | "materiais" | "finalizadas">("pedidos");
   const [filtroMaterial, setFiltroMaterial] = useState("");
 
   async function carregarMatComprar() {
@@ -1588,6 +1588,7 @@ function LogisticaPage() {
   const [buscaClienteCompra, setBuscaClienteCompra] = useState("");
   const [dropdownClienteCompra, setDropdownClienteCompra] = useState(false);
   const [compraAberta, setCompraAberta] = useState<string | null>(null);
+  const [pagMap, setPagMap] = useState<Record<string, { n: number; pagas: number }>>({});
   const [rateioAberto, setRateioAberto] = useState<string[] | null>(null);
 
   async function carregarCompras(atendimentosParam?: Atendimento[]) {
@@ -1621,6 +1622,12 @@ function LogisticaPage() {
         .map(a => ({ id: a!.id, titulo: a!.titulo, classificacao: a!.classificacao })),
     }));
     setCompras(comprasEnriquecidas);
+    try {
+      const { data: pg } = await supabase.from("financeiro_compras_pagar").select("compra_id,status").not("compra_id", "is", null).neq("status", "cancelado");
+      const m: Record<string, { n: number; pagas: number }> = {};
+      (pg ?? []).forEach((r: { compra_id: string; status: string }) => { const x = m[r.compra_id] ?? { n: 0, pagas: 0 }; x.n++; if (r.status === "pago") x.pagas++; m[r.compra_id] = x; });
+      setPagMap(m);
+    } catch { /* coluna compra_id ainda não existe */ }
     setCarregandoCompras(false);
   }
 
@@ -6980,14 +6987,27 @@ function LogisticaPage() {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setSubAbaCompras("finalizadas")}
+              className={cn("flex-1 whitespace-nowrap px-2 py-2.5 text-center text-sm font-medium border-b-2 transition-colors -mb-px sm:flex-none sm:px-4",
+                subAbaCompras === "finalizadas"
+                  ? "border-[#1a6b2f] text-[#1a6b2f]"
+                  : "border-transparent text-gray-500 hover:text-gray-700"
+              )}>
+              <Check className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
+              {ehCelular ? "Finalizadas" : "Aquisições Finalizadas"}
+            </button>
           </div>
 
-          {/* ── Sub-aba: Pedidos de Compra ── */}
-          {subAbaCompras === "pedidos" && (
+          {/* ── Sub-aba: Pedidos de Compra / Aquisições Finalizadas ── */}
+          {(subAbaCompras === "pedidos" || subAbaCompras === "finalizadas") && (() => {
+            const ehFin = (c: Compra) => c.finalizado || (c.status_entrega === "Concluído" && (pagMap[c.id]?.n ?? 0) > 0 && pagMap[c.id].pagas === pagMap[c.id].n);
+            const lista = compras.filter(c => (subAbaCompras === "finalizadas") === ehFin(c));
+            return (
           <>
           {/* Cabeçalho */}
           <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm text-gray-500">{compras.length} compra{compras.length !== 1 ? "s" : ""} registrada{compras.length !== 1 ? "s" : ""}</p>
+            <p className="text-sm text-gray-500">{lista.length} compra{lista.length !== 1 ? "s" : ""} {subAbaCompras === "finalizadas" ? "finalizada" : "em andamento"}{lista.length !== 1 ? "s" : ""}</p>
             <button onClick={() => setRateioAberto([])}
               className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#155824]">
               <Plus className="h-4 w-4" /> {ehCelular ? "Compra" : "Nova Compra"}
@@ -6996,13 +7016,13 @@ function LogisticaPage() {
 
           {carregandoCompras ? (
             <div className="flex items-center gap-2 text-gray-400"><Loader2 className="h-4 w-4 animate-spin" /> Carregando...</div>
-          ) : compras.length === 0 ? (
+          ) : lista.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-200 py-16 text-center text-sm text-gray-400">
-              Nenhuma compra registrada ainda.
+              {subAbaCompras === "finalizadas" ? "Nenhuma aquisição finalizada ainda. Uma compra aparece aqui quando está recebida e com todos os pagamentos quitados." : "Nenhuma compra em andamento."}
             </div>
           ) : (
             <div className="space-y-3">
-              {compras.map(c => {
+              {lista.map(c => {
                 const aberta = compraAberta === c.id;
                 const semaforo = c.previsao_chegada && !c.data_recebido
                   ? (() => {
@@ -7029,6 +7049,7 @@ function LogisticaPage() {
                         <div className="mt-0.5 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
                           {c.materiais && <span className="truncate max-w-[200px]">{c.materiais}</span>}
                           {c.custo && <span className="font-medium text-gray-700">R$ {c.custo.toFixed(2)}</span>}
+                          {pagMap[c.id] ? <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", pagMap[c.id].pagas === pagMap[c.id].n ? "bg-emerald-100 text-emerald-700" : "bg-orange-100 text-orange-700")}>Pago {pagMap[c.id].pagas}/{pagMap[c.id].n}</span> : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500">Sem pagamento registrado</span>}
                           {c.previsao_chegada && !c.data_recebido && (
                             <span className={cn("font-medium", semaforo)}>
                               Prev. {new Date(c.previsao_chegada + "T12:00:00").toLocaleDateString("pt-BR")}
@@ -7063,6 +7084,7 @@ function LogisticaPage() {
                     {/* Detalhe expandido */}
                     {aberta && (
                       <div className="border-t border-gray-100 px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-gray-600">
+                        <PagamentoCompra compraId={c.id} titulo={c.titulo} fornecedor={c.fornecedor} total={c.custo ?? 0} onMudou={() => void carregarCompras()} />
                         <ItensCompra compraId={c.id} onMudou={() => { void carregarCompras(); if (pedidoAberto) carregarAquisicoes(pedidoAberto.id); }} />
                         {c.quem_recebeu && <div><span className="font-medium text-gray-500">Quem recebeu:</span> {c.quem_recebeu}</div>}
                         {c.observacoes && <div className="col-span-2"><span className="font-medium text-gray-500">Obs:</span> {c.observacoes}</div>}
@@ -7086,7 +7108,8 @@ function LogisticaPage() {
           )}
 
           </>
-          )} {/* fim subAbaCompras === "pedidos" */}
+          );
+          })()}
 
           {/* ── Sub-aba: Materiais a Comprar ── */}
           {subAbaCompras === "materiais" && (

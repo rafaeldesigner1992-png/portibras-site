@@ -1,5 +1,17 @@
 [
   {
+    "numero": 244,
+    "data": "2026-12-29",
+    "titulo": "Compras: aba Aquisições Finalizadas e pagamento em boletos ligado ao Financeiro",
+    "hash": "",
+    "itens": [
+      "Nova aba em Compras: Aquisições Finalizadas (compra recebida e com todos os pagamentos quitados, ou marcada como finalizada)",
+      "Dentro de cada compra: registrar pagamento à vista ou parcelado em boletos (nº de parcelas, 1º vencimento, intervalo, valor e data editáveis por boleto)",
+      "Cada boleto vira uma conta a pagar no Financeiro (Compras dos serviços) e entra na agenda de pagamentos, não de receitas; marcar pago aqui ou lá atualiza os dois",
+      "Requer rodar o SQL 20270124_pagamento_compra.sql no Supabase"
+    ]
+  },
+  {
     "numero": 243,
     "data": "2026-12-29",
     "titulo": "Peça da Aquisição grava de novo e valor pago é editável",
