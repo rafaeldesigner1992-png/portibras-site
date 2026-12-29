@@ -1,5 +1,16 @@
 [
   {
+    "numero": 243,
+    "data": "2026-12-29",
+    "titulo": "Peça da Aquisição grava de novo e valor pago é editável",
+    "hash": "",
+    "itens": [
+      "Aquisição: adicionar peça não falhava mais em silêncio (grava mesmo sem as colunas novas e avisa se der erro)",
+      "Peça adicionada se liga ao custo de material já lançado na aba Custos com o mesmo nome, sem contar duas vezes",
+      "Pedidos de Compra: valor unitário pago editável por item; atualiza o card do cliente e o total da compra"
+    ]
+  },
+  {
     "numero": 242,
     "data": "2026-12-29",
     "titulo": "Imposto do pedido no card do cliente",

@@ -254,6 +254,17 @@ export function ItensCompra({ compraId, onMudou }: { compraId: string; onMudou: 
     setOcupado(false); onMudou();
   }
 
+  async function mudarPreco(it: Item, texto: string) {
+    const v = num(texto);
+    if (!(v >= 0) || v === it.valor_unitario) return;
+    await supabase.from("logistica_compra_itens").update({ valor_unitario: v }).eq("id", it.id);
+    if (it.aquisicao_id) await supabase.from("logistica_aquisicoes").update({ custo_unitario: v }).eq("id", it.aquisicao_id);
+    const novos = (itens ?? []).map((i) => (i.id === it.id ? { ...i, valor_unitario: v } : i));
+    setItens(novos);
+    await supabase.from("logistica_compras").update({ custo: Math.round(novos.reduce((t, i) => t + i.quantidade * i.valor_unitario, 0) * 100) / 100 }).eq("id", compraId);
+    onMudou();
+  }
+
   if (!itens || itens.length === 0) return null;
   const porPedido = new Map<string, Item[]>();
   itens.forEach((i) => { const k = i.pedido_id ?? "sem"; porPedido.set(k, [...(porPedido.get(k) ?? []), i]); });
@@ -279,7 +290,7 @@ export function ItensCompra({ compraId, onMudou }: { compraId: string; onMudou: 
                 <li key={i.id} className="flex items-center gap-2.5">
                   <input type="checkbox" disabled={ocupado} checked={!!i.recebido_em} onChange={(e) => void receber([i], e.target.checked)} title="Registrar recebimento" />
                   <span className={cn("flex-1 truncate", i.recebido_em ? "text-gray-400 line-through" : "text-gray-700")}>{i.nome} <span className="text-gray-400">× {i.quantidade}</span></span>
-                  <span className="tabular-nums text-gray-400">{brl(i.valor_unitario)}/un</span>
+                  <span className="flex items-center gap-1 text-gray-400">R$<input key={i.valor_unitario} inputMode="decimal" defaultValue={String(i.valor_unitario).replace(".", ",")} onBlur={(e) => void mudarPreco(i, e.target.value)} title="Valor unitário pago (editável)" className="w-20 rounded border border-gray-200 bg-transparent px-1.5 py-0.5 text-right text-xs tabular-nums text-gray-700" />/un</span>
                   <strong className="w-24 text-right tabular-nums text-gray-800">{brl(i.quantidade * i.valor_unitario)}</strong>
                   {i.recebido_em && <span className="text-[10px] text-emerald-600">{i.recebido_em.slice(8, 10)}/{i.recebido_em.slice(5, 7)}</span>}
                 </li>

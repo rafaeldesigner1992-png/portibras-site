@@ -2171,20 +2171,36 @@ function LogisticaPage() {
   async function salvarAquisicao() {
     if (!pedidoAberto || !formAquis.nome.trim()) return;
     setSalvandoAquis(true);
-    const { data } = await supabase.from("logistica_aquisicoes").insert({
+    const base = {
       pedido_id: pedidoAberto.id,
       nome: formAquis.nome.trim(),
       quantidade: parseFloat(formAquis.quantidade) || 1,
       unidade: formAquis.unidade || "un",
       custo_unitario: formAquis.custo_unitario ? parseFloat(formAquis.custo_unitario.replace(",", ".")) : null,
       fornecedor: formAquis.fornecedor || null,
-      ...(formAquis.fabricante.trim() ? { fabricante: formAquis.fabricante.trim() } : {}),
-      ...(formAquis.material_chave ? { material_chave: formAquis.material_chave } : {}),
       link_compra: formAquis.link_compra || null,
       observacoes: formAquis.observacoes || null,
       status: "pendente",
-    }).select().single();
-    if (data) setAquisicoes(aq => [...aq, data as ItemAquisicao]);
+    };
+    const extra = {
+      ...(formAquis.fabricante.trim() ? { fabricante: formAquis.fabricante.trim() } : {}),
+      ...(formAquis.material_chave ? { material_chave: formAquis.material_chave } : {}),
+    };
+    let r = await supabase.from("logistica_aquisicoes").insert({ ...base, ...extra }).select().single();
+    // colunas fabricante/material_chave podem não existir ainda (SQL 20270116 não rodado): grava sem elas
+    if (r.error && Object.keys(extra).length) r = await supabase.from("logistica_aquisicoes").insert(base).select().single();
+    if (r.error) { alert("Não consegui gravar a peça: " + r.error.message); setSalvandoAquis(false); return; }
+    const data = r.data;
+    if (data) {
+      setAquisicoes(aq => [...aq, data as ItemAquisicao]);
+      // se já existe um custo de material lançado na aba Custos com o mesmo nome e sem vínculo, liga a esta peça (evita contar duas vezes)
+      const nm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^dl-/, "").trim();
+      const solto = custosPedido.find(c => c.categoria === "material" && !c.aquisicao_id && nm(c.descricao) === nm(formAquis.nome));
+      if (solto) {
+        const { error: e2 } = await supabase.from("pedido_custos").update({ aquisicao_id: (data as ItemAquisicao).id }).eq("id", solto.id);
+        if (!e2) setCustosPedido(cs => cs.map(c => c.id === solto.id ? { ...c, aquisicao_id: (data as ItemAquisicao).id } : c));
+      }
+    }
     setFormAquis({ nome: "", quantidade: "1", unidade: "un", custo_unitario: "", fornecedor: "", fabricante: "", material_chave: "", link_compra: "", observacoes: "" });
     setSupSelecionado(null);
     setBuscaSupAquis("");
@@ -2197,6 +2213,7 @@ function LogisticaPage() {
   }
 
   async function removerAquisicao(id: string) {
+    await supabase.from("logistica_compra_itens").delete().eq("aquisicao_id", id);
     await supabase.from("logistica_aquisicoes").delete().eq("id", id);
     setAquisicoes(aq => aq.filter(a => a.id !== id));
   }
