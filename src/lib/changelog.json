@@ -1,5 +1,15 @@
 [
   {
+    "numero": 258,
+    "data": "2026-12-29",
+    "titulo": "Materiais de uso comum: preço por embalagem (caixa com 1000)",
+    "hash": "",
+    "itens": [
+      "Cadastro: 'Preço pago' + 'vale por quantas unidades' calcula o custo de 1 unidade (caixa de 1000 a R$ 236,99 = R$ 0,237/un)",
+      "Registrar compra: nº de embalagens × unidades em cada; estoque entra em unidades e o custo unitário é recalculado"
+    ]
+  },
+  {
     "numero": 257,
     "data": "2026-12-29",
     "titulo": "Calendário: recebíveis voltam a aparecer nos dias",

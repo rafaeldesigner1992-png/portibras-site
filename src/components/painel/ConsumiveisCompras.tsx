@@ -10,8 +10,8 @@ const txt = (n: number | null | undefined) => (n == null ? "" : String(n).replac
 const CATS = ["Fixação (parafusos)", "Lubrificação", "Vedação", "Pintura", "Limpeza", "Outros"];
 
 type Item = { id: string; nome: string; categoria: string; unidade_compra: string; custo_unidade: number; uso_por_porta: number; portas_media: number | null; portas_max: number | null; estoque: number; estoque_minimo: number; observacoes: string | null };
-type Form = { nome: string; categoria: string; unidade_compra: string; custo: string; modo: "rende" | "usa"; portas_media: string; portas_max: string; uso: string; estoque_minimo: string; observacoes: string };
-const VAZIO: Form = { nome: "", categoria: CATS[0], unidade_compra: "un", custo: "", modo: "usa", portas_media: "", portas_max: "", uso: "", estoque_minimo: "", observacoes: "" };
+type Form = { nome: string; categoria: string; unidade_compra: string; custo: string; custoPor: string; modo: "rende" | "usa"; portas_media: string; portas_max: string; uso: string; estoque_minimo: string; observacoes: string };
+const VAZIO: Form = { nome: "", categoria: CATS[0], unidade_compra: "un", custo: "", custoPor: "1", modo: "usa", portas_media: "", portas_max: "", uso: "", estoque_minimo: "", observacoes: "" };
 
 // Materiais de uso comum (parafusos, lubrificantes...): custo, quanto cada porta consome, estoque e compras.
 function Materiais({ fornecedores }: { fornecedores: string[] }) {
@@ -20,7 +20,7 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
   const [form, setForm] = useState<Form | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [compra, setCompra] = useState<Item | null>(null);
-  const [cForm, setCForm] = useState({ quantidade: "", valor: "", fornecedor: "" });
+  const [cForm, setCForm] = useState({ quantidade: "", porEmb: "1", valor: "", fornecedor: "" });
   const [uso, setUso] = useState<Item | null>(null);
   const [portasUsadas, setPortasUsadas] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -41,7 +41,7 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
     if (!form || !form.nome.trim()) return;
     setSalvando(true);
     const payload = {
-      nome: form.nome.trim(), categoria: form.categoria, unidade_compra: form.unidade_compra.trim() || "un", custo_unidade: num(form.custo),
+      nome: form.nome.trim(), categoria: form.categoria, unidade_compra: form.unidade_compra.trim() || "un", custo_unidade: Math.round((num(form.custo) / Math.max(num(form.custoPor), 1)) * 1e6) / 1e6,
       uso_por_porta: usoCalc, portas_media: form.modo === "rende" ? num(form.portas_media) || null : null, portas_max: form.modo === "rende" ? num(form.portas_max) || null : null,
       estoque_minimo: num(form.estoque_minimo), observacoes: form.observacoes.trim() || null,
     };
@@ -52,7 +52,7 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
   }
   function editar(i: Item) {
     setEditId(i.id);
-    setForm({ nome: i.nome, categoria: i.categoria, unidade_compra: i.unidade_compra, custo: txt(i.custo_unidade), modo: i.portas_media ? "rende" : "usa", portas_media: txt(i.portas_media), portas_max: txt(i.portas_max), uso: txt(i.uso_por_porta), estoque_minimo: txt(i.estoque_minimo), observacoes: i.observacoes ?? "" });
+    setForm({ nome: i.nome, categoria: i.categoria, unidade_compra: i.unidade_compra, custo: txt(i.custo_unidade), custoPor: "1", modo: i.portas_media ? "rende" : "usa", portas_media: txt(i.portas_media), portas_max: txt(i.portas_max), uso: txt(i.uso_por_porta), estoque_minimo: txt(i.estoque_minimo), observacoes: i.observacoes ?? "" });
   }
   async function excluir(i: Item) {
     if (!confirm(`Remover "${i.nome}" da lista? As compras registradas dele também saem.`)) return;
@@ -60,13 +60,13 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
   }
   async function registrarCompra() {
     if (!compra) return;
-    const q = num(cForm.quantidade), v = num(cForm.valor);
+    const q = num(cForm.quantidade) * Math.max(num(cForm.porEmb), 1), v = num(cForm.valor);
     if (q <= 0 || v <= 0) return;
     setSalvando(true);
     const { error } = await supabase.from("logistica_consumiveis_compras").insert({ consumivel_id: compra.id, quantidade: q, valor_total: v, fornecedor: cForm.fornecedor || null });
     if (error) { setSalvando(false); alert(error.message); return; }
     await supabase.from("logistica_consumiveis").update({ custo_unidade: Math.round((v / q) * 10000) / 10000, estoque: compra.estoque + q }).eq("id", compra.id);
-    setSalvando(false); setCompra(null); setCForm({ quantidade: "", valor: "", fornecedor: "" }); await carregar();
+    setSalvando(false); setCompra(null); setCForm({ quantidade: "", porEmb: "1", valor: "", fornecedor: "" }); await carregar();
   }
   async function registrarUso() {
     if (!uso) return;
@@ -105,7 +105,7 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
               <div key={i.id} className="rounded-xl border border-gray-100 bg-white p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-gray-900">{i.nome} <span className="font-normal text-gray-400">· {brl(i.custo_unidade)} / {i.unidade_compra}</span></p>
+                    <p className="truncate text-sm font-semibold text-gray-900">{i.nome} <span className="font-normal text-gray-400">· {brl(i.custo_unidade, 3)} / {i.unidade_compra}</span></p>
                     <p className="text-xs text-gray-500">
                       {i.portas_media ? <>1 {i.unidade_compra} rende ~{i.portas_media} portas{i.portas_max ? ` (até ${i.portas_max})` : ""}</> : <>Usa {String(i.uso_por_porta).replace(".", ",")} {i.unidade_compra} por porta</>}
                     </p>
@@ -121,7 +121,7 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
                     {baixo && <p className="text-[10px] font-semibold text-red-500">comprar</p>}
                   </div>
                   <div className="flex items-center gap-1">
-                    <button onClick={() => { setCompra(i); setCForm({ quantidade: "", valor: "", fornecedor: "" }); }} title="Registrar compra" className="rounded-lg border border-emerald-300 p-1.5 text-emerald-700 hover:bg-emerald-50"><ShoppingCart className="h-4 w-4" /></button>
+                    <button onClick={() => { setCompra(i); setCForm({ quantidade: "", porEmb: "1", valor: "", fornecedor: "" }); }} title="Registrar compra" className="rounded-lg border border-emerald-300 p-1.5 text-emerald-700 hover:bg-emerald-50"><ShoppingCart className="h-4 w-4" /></button>
                     <button onClick={() => setUso(i)} title="Dar baixa pelo uso" className="rounded-lg border border-gray-200 p-1.5 text-gray-500 hover:bg-gray-50"><MinusCircle className="h-4 w-4" /></button>
                     <button onClick={() => editar(i)} title="Editar" className="rounded p-1.5 text-gray-400 hover:text-[#1a6b2f]"><Pencil className="h-3.5 w-3.5" /></button>
                     <button onClick={() => void excluir(i)} title="Remover" className="rounded p-1.5 text-gray-400 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -143,7 +143,11 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
                 <label className="block">Categoria<select className={campo} value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
                 <label className="block">Como compra (unidade)<input className={campo} value={form.unidade_compra} onChange={(e) => setForm({ ...form, unidade_compra: e.target.value })} placeholder="un, frasco, caixa…" /></label>
               </div>
-              <label className="block">Custo de 1 {form.unidade_compra || "unidade"} (R$)<input className={campo} inputMode="decimal" value={form.custo} onChange={(e) => setForm({ ...form, custo: e.target.value })} placeholder="0,00" /></label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">Preço pago (R$)<input className={campo} inputMode="decimal" value={form.custo} onChange={(e) => setForm({ ...form, custo: e.target.value })} placeholder="Ex.: 236,99" /></label>
+                <label className="block">Esse preço vale por quantas {form.unidade_compra || "un"}?<input className={campo} inputMode="decimal" value={form.custoPor} onChange={(e) => setForm({ ...form, custoPor: e.target.value })} placeholder="Ex.: 1000 (caixa com 1000)" /></label>
+              </div>
+              <p className="-mt-1 text-[11px] text-gray-400">Custo de 1 {form.unidade_compra || "un"}: <strong className="text-gray-600">{brl(num(form.custo) / Math.max(num(form.custoPor), 1), 4)}</strong>. Ex.: caixa de 1000 parafusos a R$ 236,99 → preço 236,99 por 1000.</p>
               <div>
                 <p className="mb-1">Como é consumido</p>
                 <div className="flex gap-2">
@@ -160,7 +164,7 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
               )}
               <label className="block">Avisar quando o estoque chegar a<input className={campo} inputMode="decimal" value={form.estoque_minimo} onChange={(e) => setForm({ ...form, estoque_minimo: e.target.value })} placeholder="0 = não avisar" /></label>
               <label className="block">Observações<input className={campo} value={form.observacoes} onChange={(e) => setForm({ ...form, observacoes: e.target.value })} /></label>
-              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Custo por porta: <strong>{brl(num(form.custo) * usoCalc, 3)}</strong>{form.modo === "rende" && num(form.portas_max) > 0 && <> · até <strong>{brl(num(form.custo) / num(form.portas_max), 3)}</strong> no melhor caso</>}</p>
+              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Custo por porta: <strong>{brl((num(form.custo) / Math.max(num(form.custoPor), 1)) * usoCalc, 3)}</strong>{form.modo === "rende" && num(form.portas_max) > 0 && <> · até <strong>{brl(num(form.custo) / Math.max(num(form.custoPor), 1) / num(form.portas_max), 3)}</strong> no melhor caso</>}</p>
             </div>
             <div className="mt-4 flex justify-end gap-2"><button onClick={() => setForm(null)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Cancelar</button><button disabled={salvando || !form.nome.trim()} onClick={() => void salvar()} className="rounded-lg bg-[#1a6b2f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Salvar</button></div>
           </div>
@@ -172,10 +176,13 @@ function Materiais({ fornecedores }: { fornecedores: string[] }) {
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl" style={{ backgroundColor: "var(--pd-solid, #fff)" }}>
             <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold text-gray-900">Registrar compra · {compra.nome}</h3><button onClick={() => setCompra(null)}><X className="h-5 w-5 text-gray-400" /></button></div>
             <div className="space-y-3 text-xs text-gray-500">
-              <label className="block">Quantidade comprada ({compra.unidade_compra})<input className={campo} inputMode="decimal" value={cForm.quantidade} onChange={(e) => setCForm({ ...cForm, quantidade: e.target.value })} /></label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">Quantas embalagens/caixas comprou?<input className={campo} inputMode="decimal" value={cForm.quantidade} onChange={(e) => setCForm({ ...cForm, quantidade: e.target.value })} placeholder="Ex.: 1" /></label>
+                <label className="block">Quantas {compra.unidade_compra} em cada?<input className={campo} inputMode="decimal" value={cForm.porEmb} onChange={(e) => setCForm({ ...cForm, porEmb: e.target.value })} placeholder="Ex.: 1000" /></label>
+              </div>
               <label className="block">Valor total pago (R$)<input className={campo} inputMode="decimal" value={cForm.valor} onChange={(e) => setCForm({ ...cForm, valor: e.target.value })} /></label>
               <label className="block">Fornecedor<select className={campo} value={cForm.fornecedor} onChange={(e) => setCForm({ ...cForm, fornecedor: e.target.value })}><option value="">—</option>{fornecedores.map((f) => <option key={f}>{f}</option>)}</select></label>
-              {num(cForm.quantidade) > 0 && num(cForm.valor) > 0 && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Custo de 1 {compra.unidade_compra}: <strong>{brl(num(cForm.valor) / num(cForm.quantidade), 3)}</strong> · entra no estoque: {cForm.quantidade}</p>}
+              {num(cForm.quantidade) > 0 && num(cForm.valor) > 0 && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Entram no estoque: <strong>{(num(cForm.quantidade) * Math.max(num(cForm.porEmb), 1))} {compra.unidade_compra}</strong> · custo de 1 {compra.unidade_compra}: <strong>{brl(num(cForm.valor) / (num(cForm.quantidade) * Math.max(num(cForm.porEmb), 1)), 4)}</strong></p>}
             </div>
             <div className="mt-4 flex justify-end gap-2"><button onClick={() => setCompra(null)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600">Cancelar</button><button disabled={salvando || num(cForm.quantidade) <= 0 || num(cForm.valor) <= 0} onClick={() => void registrarCompra()} className="rounded-lg bg-[#1a6b2f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Registrar</button></div>
           </div>
