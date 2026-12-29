@@ -1,5 +1,18 @@
 [
   {
+    "numero": 246,
+    "data": "2026-12-29",
+    "titulo": "Anexos de NF/boleto, conferência com Conta Azul e fluxo de caixa futuro",
+    "hash": "",
+    "itens": [
+      "Compras: anexar nota fiscal da compra e boleto de cada parcela (enviados pelo fornecedor)",
+      "Cada boleto mostra se existe no Conta Azul (mesmo valor e vencimento até 5 dias)",
+      "Financeiro: nova aba Conferência a pagar (só no sistema / só no Conta Azul / conferidas)",
+      "Financeiro: nova aba Fluxo de caixa com projeção de 30 dias, 90 dias, 12 meses e 3 anos",
+      "Calendário e Fluxo não contam em dobro o boleto que já está no Conta Azul"
+    ]
+  },
+  {
     "numero": 245,
     "data": "2026-12-29",
     "titulo": "SQL de pagamento de compras cria a tabela de contas a pagar se faltar",

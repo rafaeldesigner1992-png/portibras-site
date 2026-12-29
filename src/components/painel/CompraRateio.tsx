@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Loader2, PackageCheck, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { casarContas } from "@/lib/conferenciaPagar";
 import { cn } from "@/lib/utils";
 
 const semAc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -357,11 +358,21 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
   const [intervalo, setIntervalo] = useState("30");
   const [edit, setEdit] = useState<{ valor: string; venc: string }[]>([]);
   const [ocupado, setOcupado] = useState(false);
+  const [achados, setAchados] = useState<Map<string, string>>(new Map());
+  const [caOk, setCaOk] = useState(false);
 
   async function carregar() {
     const { data, error } = await supabase.from("financeiro_compras_pagar").select("id,descricao,valor,vencimento,status,pago_em,parcela_num,parcela_total").eq("compra_id", compraId).neq("status", "cancelado").order("vencimento");
     if (error) { setFalta(true); setParcelas([]); return; }
-    setParcelas((data ?? []) as Parcela[]);
+    const lista = (data ?? []) as Parcela[];
+    setParcelas(lista);
+    // confere com as contas a pagar do Conta Azul
+    const pend = lista.filter((p) => p.status !== "pago" && p.vencimento);
+    if (pend.length) {
+      const ini = somaDias(pend.map((p) => p.vencimento!).sort()[0], -10), fim = somaDias(pend.map((p) => p.vencimento!).sort().slice(-1)[0], 10);
+      const { data: ca, error: e2 } = await supabase.from("ca_contas_pagar").select("id,valor,vencimento").gte("vencimento", ini).lte("vencimento", fim).limit(2000);
+      if (!e2) { setCaOk(true); setAchados(casarContas(pend.map((p) => ({ id: p.id, valor: p.valor, vencimento: p.vencimento })), (ca ?? []).map((c: { id: string; valor: number; vencimento: string | null }) => ({ id: String(c.id), valor: Number(c.valor) || 0, vencimento: c.vencimento })))); }
+    }
   }
   useEffect(() => { void carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [compraId]);
 
@@ -404,6 +415,7 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
   return (
     <div className="col-span-2 mt-1 space-y-2 rounded-lg border border-gray-100 p-2.5">
       <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Pagamento · vai para a agenda de contas a pagar</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500"><span className="font-medium">Nota fiscal da compra:</span><Anexos compraId={compraId} tipo="nf" alvo="compra" rotulo="NF" /></div>
       {parcelas.length > 0 ? (
         <>
           <ul className="space-y-1 text-sm">
@@ -413,6 +425,10 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
                 <span className={cn("flex-1", p.status === "pago" ? "text-gray-400 line-through" : "text-gray-700")}>{p.parcela_total && p.parcela_total > 1 ? `Boleto ${p.parcela_num}/${p.parcela_total}` : "Pagamento"} · vence {dmy(p.vencimento)}</span>
                 <strong className="tabular-nums text-gray-800">{brl(p.valor)}</strong>
                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", p.status === "pago" ? "bg-emerald-100 text-emerald-700" : p.vencimento && p.vencimento < hoje() ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700")}>{p.status === "pago" ? `Pago ${dmy(p.pago_em)}` : p.vencimento && p.vencimento < hoje() ? "Vencido" : "A pagar"}</span>
+                {p.status !== "pago" && caOk && (achados.has(p.id)
+                  ? <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700" title="Existe uma conta a pagar com este valor e vencimento no Conta Azul">✓ no Conta Azul</span>
+                  : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700" title="Não achei no Conta Azul uma conta a pagar com este valor e vencimento. Lance lá ou confira os dados">⚠ não está no Conta Azul</span>)}
+                <Anexos compraId={compraId} tipo="boleto" alvo={p.id} rotulo="Boleto" />
               </li>
             ))}
           </ul>
@@ -445,5 +461,55 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
         </div>
       )}
     </div>
+  );
+}
+
+type Arq = { nome: string; path: string; tipo: "nf" | "boleto"; alvo: string };
+const BUCKET = "dts-documentos";
+
+// Notas fiscais (da compra) e boletos (de cada parcela) enviados pelo fornecedor. Ficam guardados em compras/<id>/ no armazenamento.
+function Anexos({ compraId, tipo, alvo, rotulo }: { compraId: string; tipo: "nf" | "boleto"; alvo: string; rotulo: string }) {
+  const [arqs, setArqs] = useState<Arq[]>([]);
+  const [envio, setEnvio] = useState(false);
+  const pasta = `compras/${compraId}`;
+  async function carregar() {
+    const { data } = await supabase.storage.from(BUCKET).list(pasta, { limit: 200 });
+    const lista: Arq[] = [];
+    (data ?? []).forEach((f) => { const m = f.name.match(/^(nf|boleto)__([^_]+(?:-[^_]+)*)__\d+__(.+)$/); if (m) lista.push({ tipo: m[1] as "nf" | "boleto", alvo: m[2], nome: m[3], path: `${pasta}/${f.name}` }); });
+    setArqs(lista);
+  }
+  useEffect(() => { void carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [compraId]);
+  async function enviar(files: FileList | null) {
+    if (!files?.length) return;
+    setEnvio(true);
+    for (const f of Array.from(files)) {
+      const limpo = f.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80);
+      const { error } = await supabase.storage.from(BUCKET).upload(`${pasta}/${tipo}__${alvo}__${Date.now()}__${limpo}`, f, { contentType: f.type || undefined });
+      if (error) alert("Não consegui enviar o arquivo: " + error.message);
+    }
+    setEnvio(false); await carregar();
+  }
+  async function abrir(a: Arq) {
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(a.path, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  }
+  async function apagar(a: Arq) {
+    if (!confirm(`Apagar o arquivo "${a.nome}"?`)) return;
+    await supabase.storage.from(BUCKET).remove([a.path]); await carregar();
+  }
+  const meus = arqs.filter((a) => a.tipo === tipo && a.alvo === alvo);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 text-[11px]">
+      {meus.map((a) => (
+        <span key={a.path} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">
+          <button onClick={() => void abrir(a)} className="max-w-[140px] truncate underline" title={a.nome}>{rotulo}: {a.nome}</button>
+          <button onClick={() => void apagar(a)} className="text-gray-400 hover:text-red-500" title="Apagar"><X className="h-3 w-3" /></button>
+        </span>
+      ))}
+      <label className="cursor-pointer text-emerald-700 underline hover:text-emerald-900">
+        {envio ? "Enviando…" : meus.length ? `+ ${rotulo}` : `Anexar ${rotulo.toLowerCase()}`}
+        <input type="file" multiple className="hidden" onChange={(e) => { void enviar(e.target.files); e.target.value = ""; }} />
+      </label>
+    </span>
   );
 }

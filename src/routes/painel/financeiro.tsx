@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { FinanceiroDashboard } from "@/components/painel/FinanceiroDashboard";
 import { CalendarioEconomico } from "@/components/painel/CalendarioEconomico";
+import { FluxoCaixaFuturo } from "@/components/painel/FluxoCaixaFuturo";
+import { ConferenciaContasPagar } from "@/components/painel/ConferenciaContasPagar";
 
 // ─── Interfaces Conta Azul ────────────────────────────────────────────────────
 interface CaVenda {
@@ -252,7 +254,7 @@ function FinanceiroPage() {
 
   // ── UI state ──
   const [secaoAberta, setSecaoAberta] = useState<"config" | "custos" | "dividas" | "saude" | null>("saude");
-  const [abaAtiva, setAbaAtiva] = useState<"dashboard" | "lancamentos" | "vendas" | "calendario">("dashboard");
+  const [abaAtiva, setAbaAtiva] = useState<"dashboard" | "lancamentos" | "vendas" | "calendario" | "fluxo" | "conferencia">("dashboard");
   // Lançamentos unifica os internos e o Conta Azul; Compras abre como janela por cima de qualquer aba
   const [visaoLanc, setVisaoLanc] = useState<"todos" | "internos" | "ca">("todos");
   const [popupCompras, setPopupCompras] = useState(false);
@@ -1251,6 +1253,8 @@ function FinanceiroPage() {
           { key: "lancamentos", label: "💰 Lançamentos" },
           { key: "vendas", label: "📦 Vendas" },
           { key: "calendario", label: "📅 Calendário" },
+          { key: "fluxo", label: "📈 Fluxo de caixa" },
+          { key: "conferencia", label: "🔎 Conferência a pagar" },
         ] as const).map(({ key, label }) => (
           <button
             key={key}
@@ -1275,6 +1279,8 @@ function FinanceiroPage() {
 
       {abaAtiva === "dashboard" && <FinanceiroDashboard />}
       {abaAtiva === "calendario" && <CalendarioEconomico />}
+      {abaAtiva === "fluxo" && <FluxoCaixaFuturo />}
+      {abaAtiva === "conferencia" && <ConferenciaContasPagar />}
 
       {abaAtiva === "lancamentos" && (
         <div className="flex w-fit rounded-lg border border-gray-200 bg-white text-xs font-semibold">

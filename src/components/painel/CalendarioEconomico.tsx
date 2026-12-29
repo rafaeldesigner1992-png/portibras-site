@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { casarContas } from "@/lib/conferenciaPagar";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const curto = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}k` : Math.round(n).toLocaleString("pt-BR"));
@@ -45,8 +46,11 @@ export function CalendarioEconomico() {
       if (!c.vencimento || /cancel|pago|paid|recebid/i.test(c.status ?? "")) continue;
       ev.push({ id: `r${c.id}`, dia: c.vencimento, tipo: "entrada", origem: "Conta Azul", descricao: [c.descricao, c.cliente_nome].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
     }
-    for (const c of (comp.data ?? []) as { id: string; descricao: string; fornecedor: string | null; valor: number; valor_pago: number | null; vencimento: string | null }[]) {
-      if (!c.vencimento) continue;
+    // boleto que já existe no Conta Azul não entra duas vezes
+    const compLista = (comp.data ?? []) as { id: string; descricao: string; fornecedor: string | null; valor: number; valor_pago: number | null; vencimento: string | null }[];
+    const jaNoCA = casarContas(compLista.map((c) => ({ id: String(c.id), valor: Number(c.valor) || 0, vencimento: c.vencimento })), ((pag.data ?? []) as { id: string; valor: number; vencimento: string | null }[]).map((c) => ({ id: String(c.id), valor: Number(c.valor) || 0, vencimento: c.vencimento })));
+    for (const c of compLista) {
+      if (!c.vencimento || jaNoCA.has(String(c.id))) continue;
       ev.push({ id: `c${c.id}`, dia: c.vencimento, tipo: "saida", origem: "Compras", descricao: [c.descricao, c.fornecedor].filter(Boolean).join(" · "), valor: Math.max((Number(c.valor) || 0) - (Number(c.valor_pago) || 0), 0), atrasado: c.vencimento < hoje });
     }
     setBase(ev.filter((e) => e.valor > 0));
