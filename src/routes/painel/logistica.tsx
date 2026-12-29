@@ -1294,7 +1294,21 @@ function LogisticaPage() {
     }
   }
   const [modalFeedUrl, setModalFeedUrl] = useState(false);
-  const FEED_URL = "https://odmuutijqikhzlgzjnwv.supabase.co/functions/v1/ical-feed";
+  const [feedUrl, setFeedUrl] = useState("");
+  const FEED_URL = feedUrl || "Gerando o link privado...";
+  useEffect(() => {
+    if (!modalFeedUrl || feedUrl) return;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const r = await fetch("https://odmuutijqikhzlgzjnwv.supabase.co/functions/v1/ical-feed?action=link", {
+          headers: { Authorization: `Bearer ${session?.access_token ?? ""}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+        });
+        const j = await r.json();
+        setFeedUrl(j.url ?? "Não consegui gerar o link. Publique a função ical-feed no Supabase.");
+      } catch { setFeedUrl("Não consegui gerar o link. Publique a função ical-feed no Supabase."); }
+    })();
+  }, [modalFeedUrl, feedUrl]);
   // Modais de status com email
   const [modalConcluir, setModalConcluir] = useState<Atendimento | null>(null);
   const [modalCancelar, setModalCancelar] = useState<Atendimento | null>(null);
@@ -2489,12 +2503,12 @@ function LogisticaPage() {
       };
 
       const fnUrl = `https://odmuutijqikhzlgzjnwv.supabase.co/functions/v1/appsheet-criar-atividade`;
-      const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kbXV1dGlqcWlraHpsZ3pqbnd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNTkzNTYsImV4cCI6MjEwODkzNTM1Nn0.grjNr7wSnvDEvnVT-dzbhezNHdYsDsBLJM-ijoZ4mTE";
+      const { data: { session: _sess } } = await supabase.auth.getSession();
       const res = await fetch(fnUrl, {
         method : "POST",
         headers: {
           "Content-Type"  : "application/json",
-          "Authorization" : `Bearer ${ANON_KEY}`,
+          "Authorization" : `Bearer ${_sess?.access_token ?? ""}`,
         },
         body: JSON.stringify(payload),
       });

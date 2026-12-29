@@ -639,10 +639,12 @@ function PropostaDetalhe({
     try {
       // buildContratoHtml é definida dentro de OrcamentoManutencao
       // Aqui precisamos reconstruir o HTML com os parâmetros da proposta
-      const contratante = lead.empresa || lead.nome || "—";
-      const cnpjContratante = lead.cnpj || "________________";
-      const enderecoContratante = lead.endereco_fiscal || "________________________________";
-      const responsavel = lead.nome || "—";
+      // Texto vindo do cadastro é escapado antes de entrar no HTML do contrato (evita injeção de código)
+      const _esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const contratante = _esc(lead.empresa || lead.nome || "—");
+      const cnpjContratante = _esc(lead.cnpj || "________________");
+      const enderecoContratante = _esc(lead.endereco_fiscal || "________________________________");
+      const responsavel = _esc(lead.nome || "—");
       const numContrato = `CTR-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
       const hoje = new Date();
       const dataHoje = hoje.toLocaleDateString("pt-BR");
@@ -3560,6 +3562,7 @@ function CrmPage() {
               headers: {
                 "Content-Type": "application/json",
                 apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`,
               },
               body: JSON.stringify({ pdf_url: url, lead_id: cardAberto.id }),
             }

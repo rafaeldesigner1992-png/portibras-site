@@ -624,6 +624,7 @@ function MarketingPage() {
                   <div className="px-5 py-5 prose prose-sm max-w-none text-gray-800"
                     dangerouslySetInnerHTML={{
                       __html: insight
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                         .replace(/^## (.+)$/gm, '<h2 class="text-base font-bold text-gray-900 mt-5 mb-2">$1</h2>')
                         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
                         .replace(/^- (.+)$/gm, '<li class="ml-4 list-disc text-sm">$1</li>')

@@ -1,5 +1,17 @@
 [
   {
+    "numero": 262,
+    "data": "2026-12-29",
+    "titulo": "Segurança: acesso por cargo, proteção das funções e cabeçalhos",
+    "hash": "",
+    "itens": [
+      "Funções do servidor (Edge Functions) agora exigem login (e cargo, nas financeiras); agenda iCal exige token privado",
+      "Técnico de campo deixa de acessar tabelas financeiras/CRM direto no banco (SQL 20270129 para rodar no Supabase)",
+      "Cabeçalhos de segurança no site; texto da IA e contrato com HTML escapado",
+      "Chamadas do painel passam a enviar a sessão do usuário em vez da chave pública"
+    ]
+  },
+  {
     "numero": 261,
     "data": "2026-12-29",
     "titulo": "Serviços do catálogo levam materiais de uso comum (lubrificantes, parafusos)",

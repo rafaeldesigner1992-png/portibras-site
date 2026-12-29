@@ -262,7 +262,7 @@ export function PainelSidebar() {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kbXV1dGlqcWlraHpsZ3pqbnd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNTkzNTYsImV4cCI6MjEwODkzNTM1Nn0.grjNr7wSnvDEvnVT-dzbhezNHdYsDsBLJM-ijoZ4mTE",
+                "Authorization": `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`,
               },
               body: JSON.stringify({
                 cliente_email: clienteEmail,

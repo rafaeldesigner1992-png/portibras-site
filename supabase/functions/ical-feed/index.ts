@@ -55,11 +55,24 @@ serve(async (req) => {
     return new Response(null, { status: 204, headers: CORS });
   }
 
-  // Verifica token opcional de segurança (query param ?token=xxx)
+  // Token SEMPRE obrigatório (ICAL_SECRET_TOKEN, se existir; senão um token derivado da chave do servidor)
   const url = new URL(req.url);
   const token = url.searchParams.get("token");
-  const expectedToken = Deno.env.get("ICAL_SECRET_TOKEN");
-  if (expectedToken && token !== expectedToken) {
+  const derivado = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${SUPABASE_SERVICE_KEY}:ical-feed:v1`))))
+    .map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  const esperados = [Deno.env.get("ICAL_SECRET_TOKEN"), derivado].filter(Boolean) as string[];
+
+  // Link privado: só para usuário logado
+  if (url.searchParams.get("action") === "link") {
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${jwt}` } });
+    if (!jwt || !r.ok) {
+      return new Response(JSON.stringify({ error: "Não autorizado" }), { status: 401, headers: { ...CORS, "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ url: `${SUPABASE_URL}/functions/v1/ical-feed?token=${derivado}` }), { headers: { ...CORS, "Content-Type": "application/json" } });
+  }
+
+  if (!token || !esperados.includes(token)) {
     return new Response("Unauthorized", { status: 401 });
   }
 
