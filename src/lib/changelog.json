@@ -1,5 +1,15 @@
 [
   {
+    "numero": 253,
+    "data": "2026-12-29",
+    "titulo": "Financeiro: aba Contas a pagar em formato de calendário",
+    "hash": "",
+    "itens": [
+      "Calendário mensal só com o que falta pagar (boletos das compras + contas em aberto do Conta Azul), vencidas em destaque, clique no dia para ver e marcar boleto como pago",
+      "Conta Azul: pagas/quitadas e vencidas há mais de 45 dias ficam ocultas (botão para mostrar)"
+    ]
+  },
+  {
     "numero": 252,
     "data": "2026-12-29",
     "titulo": "Registrar compra: clientes com material pendente sempre aparecem",

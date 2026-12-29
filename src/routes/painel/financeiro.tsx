@@ -14,6 +14,7 @@ import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { FinanceiroDashboard } from "@/components/painel/FinanceiroDashboard";
 import { CalendarioEconomico } from "@/components/painel/CalendarioEconomico";
 import { FluxoCaixaFuturo } from "@/components/painel/FluxoCaixaFuturo";
+import { ContasPagarCalendario } from "@/components/painel/ContasPagarCalendario";
 import { ConferenciaContasPagar } from "@/components/painel/ConferenciaContasPagar";
 
 // ─── Interfaces Conta Azul ────────────────────────────────────────────────────
@@ -254,7 +255,7 @@ function FinanceiroPage() {
 
   // ── UI state ──
   const [secaoAberta, setSecaoAberta] = useState<"config" | "custos" | "dividas" | "saude" | null>("saude");
-  const [abaAtiva, setAbaAtiva] = useState<"dashboard" | "lancamentos" | "vendas" | "calendario" | "fluxo" | "conferencia">("dashboard");
+  const [abaAtiva, setAbaAtiva] = useState<"dashboard" | "lancamentos" | "vendas" | "calendario" | "pagar" | "fluxo" | "conferencia">("dashboard");
   // Lançamentos unifica os internos e o Conta Azul; Compras abre como janela por cima de qualquer aba
   const [visaoLanc, setVisaoLanc] = useState<"todos" | "internos" | "ca">("todos");
   const [popupCompras, setPopupCompras] = useState(false);
@@ -1253,6 +1254,7 @@ function FinanceiroPage() {
           { key: "lancamentos", label: "💰 Lançamentos" },
           { key: "vendas", label: "📦 Vendas" },
           { key: "calendario", label: "📅 Calendário" },
+          { key: "pagar", label: "🗓 Contas a pagar" },
           { key: "fluxo", label: "📈 Fluxo de caixa" },
           { key: "conferencia", label: "🔎 Conferência a pagar" },
         ] as const).map(({ key, label }) => (
@@ -1279,6 +1281,7 @@ function FinanceiroPage() {
 
       {abaAtiva === "dashboard" && <FinanceiroDashboard />}
       {abaAtiva === "calendario" && <CalendarioEconomico />}
+      {abaAtiva === "pagar" && <ContasPagarCalendario />}
       {abaAtiva === "fluxo" && <FluxoCaixaFuturo />}
       {abaAtiva === "conferencia" && <ConferenciaContasPagar />}
 
