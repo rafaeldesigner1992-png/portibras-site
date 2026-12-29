@@ -445,6 +445,7 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
   const [primeiro, setPrimeiro] = useState("");
   const [intervalo, setIntervalo] = useState("30");
   const [edit, setEdit] = useState<{ valor: string; venc: string }[]>([]);
+  const [arqsBoleto, setArqsBoleto] = useState<Record<number, File[]>>({});
   const [ocupado, setOcupado] = useState(false);
   const [achados, setAchados] = useState<Map<string, string>>(new Map());
   const [caOk, setCaOk] = useState(false);
@@ -481,9 +482,18 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
       status: modo === "avista" ? "pago" : "pendente", pago_em: modo === "avista" ? hoje() : null, valor_pago: modo === "avista" ? p.valor : null,
       forma_pagamento: modo === "avista" ? "à vista" : "boleto", parcela_num: i + 1, parcela_total: q,
     }));
-    const { error } = await supabase.from("financeiro_compras_pagar").insert(linhas);
+    const { data: criadas, error } = await supabase.from("financeiro_compras_pagar").insert(linhas).select("id,parcela_num");
+    if (error) { setOcupado(false); alert(/compra_id|parcela|column/i.test(error.message) ? "Falta rodar o SQL 20270124_pagamento_compra.sql no Supabase." : error.message); return; }
+    // envia os boletos escolhidos para cada parcela
+    for (const c of (criadas ?? []) as { id: string; parcela_num: number }[]) {
+      for (const f of arqsBoleto[c.parcela_num - 1] ?? []) {
+        const limpo = f.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80);
+        const { error: eu } = await supabase.storage.from(BUCKET).upload(`compras/${compraId}/boleto__${c.id}__${Date.now()}__${limpo}`, f, { contentType: f.type || undefined });
+        if (eu) alert("Não consegui enviar o boleto " + f.name + ": " + eu.message);
+      }
+    }
+    setArqsBoleto({});
     setOcupado(false);
-    if (error) { alert(/compra_id|parcela|column/i.test(error.message) ? "Falta rodar o SQL 20270124_pagamento_compra.sql no Supabase." : error.message); return; }
     await carregar(); onMudou();
   }
   async function pagar(p: Parcela, pago: boolean) {
@@ -538,7 +548,11 @@ export function PagamentoCompra({ compraId, titulo, fornecedor, total, onMudou }
                 {edit.map((e, i) => (
                   <li key={i} className="flex items-center gap-2"><span className="w-16 text-gray-400">Boleto {i + 1}</span>
                     <input type="date" value={e.venc} onChange={(ev) => setEdit((l) => l.map((x, j) => (j === i ? { ...x, venc: ev.target.value } : x)))} className="rounded border border-gray-200 bg-transparent px-1.5 py-1 text-sm text-gray-800" />
-                    <span>R$</span><input value={e.valor} onChange={(ev) => setEdit((l) => l.map((x, j) => (j === i ? { ...x, valor: ev.target.value } : x)))} inputMode="decimal" className="w-24 rounded border border-gray-200 bg-transparent px-1.5 py-1 text-right text-sm text-gray-800" /></li>
+                    <span>R$</span><input value={e.valor} onChange={(ev) => setEdit((l) => l.map((x, j) => (j === i ? { ...x, valor: ev.target.value } : x)))} inputMode="decimal" className="w-24 rounded border border-gray-200 bg-transparent px-1.5 py-1 text-right text-sm text-gray-800" />
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {(arqsBoleto[i] ?? []).map((f, k) => <span key={k} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600"><span className="max-w-[130px] truncate" title={f.name}>Boleto: {f.name}</span><button type="button" onClick={() => setArqsBoleto((m) => ({ ...m, [i]: (m[i] ?? []).filter((_, z) => z !== k) }))} className="text-gray-400 hover:text-red-500"><X className="h-3 w-3" /></button></span>)}
+                      <label className="cursor-pointer text-[11px] text-emerald-700 underline hover:text-emerald-900">{(arqsBoleto[i] ?? []).length ? "+ Boleto" : "Anexar boleto"}<input type="file" multiple accept=".pdf,image/*" className="hidden" onChange={(ev) => { const fs = Array.from(ev.target.files ?? []); if (fs.length) setArqsBoleto((m) => ({ ...m, [i]: [...(m[i] ?? []), ...fs] })); ev.target.value = ""; }} /></label>
+                    </span></li>
                 ))}
               </ul>
               {Math.abs(somaEdit - total) > 0.01 && <p className="text-amber-600">A soma dos boletos ({brl(somaEdit)}) difere do total da compra ({brl(total)}).</p>}

@@ -1,5 +1,14 @@
 [
   {
+    "numero": 250,
+    "data": "2026-12-29",
+    "titulo": "Anexar boleto já ao montar as parcelas",
+    "hash": "",
+    "itens": [
+      "Pagamento parcelado: cada boleto da lista tem 'Anexar boleto' antes de registrar; os arquivos são enviados e ligados a cada parcela ao clicar em Registrar pagamento"
+    ]
+  },
+  {
     "numero": 249,
     "data": "2026-12-29",
     "titulo": "Nova Compra: puxar produtos e boletos da nota fiscal",
