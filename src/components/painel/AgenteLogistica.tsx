@@ -5,15 +5,22 @@ import { cn } from "@/lib/utils";
 import { calcularPlano, fmtBR, horasFmt, textoCliente, type Extracao, type TempoServico } from "@/lib/planoEntrega";
 
 type PedidoMin = { id: string; cliente_empresa: string | null; cliente_nome: string | null; data_sinal?: string | null; prazo_entrega?: string | null };
-type Linha = { id: string; nome: string; quantidade: number; unidade: string | null; status: string; fabrica?: string | null; previsao_entrega?: string | null; comprado_em?: string | null; boleto_url?: string | null; nf_url?: string | null; estoque_id?: string | null };
+type Linha = { id: string; nome: string; quantidade: number; unidade: string | null; status: string; fabrica?: string | null; previsao_entrega?: string | null; comprado_em?: string | null; boleto_url?: string | null; nf_url?: string | null; suprimento_id?: string | null };
 type ItemEst = { id: string; nome: string; codigo: string | null; unidade: string | null };
 const semAc = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const palavras = (t: string) => new Set(semAc(t).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
 // sugere o item da lista de materiais que mais se parece com o nome vendido (o usuário confirma)
-function sugerirEstoque(nome: string, lista: ItemEst[]): ItemEst | null {
+function sugerirMaterial(nome: string, lista: ItemEst[]): ItemEst | null {
   const a = palavras(nome); if (!a.size) return null;
+  // palavras que mudam o material (com/sem chave, esquerda/direita, tamanho...): se diferem, NÃO é o mesmo material
+  const decisivas = (t: Set<string>) => [...t].filter((w) => /^(sem|com|esq|esquerda|dir|direita|simples|dupla|invertida|embutir|sobrepor|helicoidal|mola|chave)$/.test(w) || /\d/.test(w)).sort().join("|");
+  const da = decisivas(a);
   let melhor: ItemEst | null = null, nota = 0;
-  for (const it of lista) { const b = palavras(it.nome); let c = 0; a.forEach((w) => { if (b.has(w)) c++; }); const n = c / Math.max(a.size, b.size); if (n > nota) { nota = n; melhor = it; } }
+  for (const it of lista) {
+    const b = palavras(it.nome); if (decisivas(b) !== da) continue;
+    let c = 0; a.forEach((w) => { if (b.has(w)) c++; });
+    const n = c / Math.max(a.size, b.size); if (n > nota) { nota = n; melhor = it; }
+  }
   return nota >= 0.6 ? melhor : null;
 }
 type TempoRow = TempoServico & { id: string; origem: string };
@@ -45,7 +52,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
   const [venda, setVenda] = useState<{ id: string | null; numero: string | null } | null>(null);
   const [lendoCA, setLendoCA] = useState(false);
   const [autoTentou, setAutoTentou] = useState(false);
-  const [estoque, setEstoque] = useState<ItemEst[]>([]);
+  const [suprimentos, setSuprimentos] = useState<ItemEst[]>([]);
   const [sugeriu, setSugeriu] = useState(false);
   type VendaCA = { id: string; numero: string | null; cliente_nome: string | null; valor_total: number | null; status: string | null; data_emissao: string | null };
   const [candidatas, setCandidatas] = useState<VendaCA[] | null>(null);
@@ -180,7 +187,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
     setCompras((aq.data ?? []) as Linha[]);
   }, [pedido.id]);
   useEffect(() => { void carregar(); }, [carregar]);
-  useEffect(() => { void supabase.from("logistica_estoque").select("id,nome,codigo,unidade").order("nome").then(({ data }) => setEstoque((data ?? []) as ItemEst[])); }, []);
+  useEffect(() => { void supabase.from("logistica_suprimentos").select("id,nome,codigo,unidade").order("nome").then(({ data }) => setSuprimentos((data ?? []) as ItemEst[])); }, []);
 
   // grava as escolhas do plano (o que comprar, o que executar, qual item da lista de materiais) sem precisar aprovar
   async function mudarExt(novo: Extracao) {
@@ -189,18 +196,18 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
   }
   // 1ª vez: sugere o vínculo de cada material com a lista de materiais (fica marcado "sugerido" até você confirmar)
   useEffect(() => {
-    if (sugeriu || !ext || !estoque.length) return;
+    if (sugeriu || !ext || !suprimentos.length) return;
     setSugeriu(true);
     let mudou = false;
     const mats = ext.materiais.map((m) => {
-      if (m.estoque_id || m.estoque_auto === false) return m;
-      const sug = sugerirEstoque(m.descricao, estoque);
+      if (m.suprimento_id || m.suprimento_auto === false) return m;
+      const sug = sugerirMaterial(m.descricao, suprimentos);
       if (!sug) return m;
-      mudou = true; return { ...m, estoque_id: sug.id, estoque_nome: sug.nome, estoque_auto: true };
+      mudou = true; return { ...m, suprimento_id: sug.id, suprimento_nome: sug.nome, suprimento_auto: true };
     });
     if (mudou) void mudarExt({ ...ext, materiais: mats });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ext, estoque, sugeriu]);
+  }, [ext, suprimentos, sugeriu]);
   useEffect(() => { setSinal(pedido.data_sinal ?? ""); }, [pedido.data_sinal]);
 
   const plano = useMemo(() => (ext ? calcularPlano(ext, tempos, sinal || null, hojeISO()) : null), [ext, tempos, sinal]);
@@ -266,16 +273,16 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
       const novos = escolhidos.filter((m) => !nomeJa.has(m.descricao.trim().toLowerCase()));
       if (novos.length) {
         const linhasIns = novos.map((m) => ({
-          pedido_id: pedido.id, nome: m.descricao, quantidade: m.quantidade, unidade: m.unidade || "un", custo_unitario: m.custo_unitario ?? null, status: "pendente", estoque_id: m.estoque_id ?? null,
+          pedido_id: pedido.id, nome: m.descricao, quantidade: m.quantidade, unidade: m.unidade || "un", custo_unitario: m.custo_unitario ?? null, status: "pendente", suprimento_id: m.suprimento_id ?? null,
         }));
         let { error } = await supabase.from("logistica_aquisicoes").insert(linhasIns);
         // banco ainda sem a coluna do vínculo (SQL 20270120 não rodou): grava sem ela e não perde a compra
-        if (error && /estoque_id|column/i.test(error.message)) ({ error } = await supabase.from("logistica_aquisicoes").insert(linhasIns.map(({ estoque_id: _e, ...r }) => r)));
+        if (error && /suprimento_id|column/i.test(error.message)) ({ error } = await supabase.from("logistica_aquisicoes").insert(linhasIns.map(({ suprimento_id: _e, ...r }) => r)));
         if (error) throw error;
       }
       for (const m of escolhidos) {
         const ja = compras.find((c) => c.nome.trim().toLowerCase() === m.descricao.trim().toLowerCase());
-        if (ja && m.estoque_id && ja.estoque_id !== m.estoque_id) await supabase.from("logistica_aquisicoes").update({ estoque_id: m.estoque_id }).eq("id", ja.id);
+        if (ja && m.suprimento_id && ja.suprimento_id !== m.suprimento_id) await supabase.from("logistica_aquisicoes").update({ suprimento_id: m.suprimento_id }).eq("id", ja.id);
       }
       const { data: tj } = await supabase.from("logistica_tarefas").select("descricao,ordem").eq("pedido_id", pedido.id);
       const tarefasJa = new Set((tj ?? []).map((t) => String(t.descricao).trim().toLowerCase()));
@@ -440,7 +447,7 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
               <span className="flex items-center gap-2"><PackageCheck className="h-4 w-4 text-[#1a6b2f]" /> Itens da venda ({itensVenda.length})</span>
               <span className="text-xs font-normal text-gray-500">Fornecimento: {itensVenda.filter((r) => r.forn).length} · Serviço: {itensVenda.filter((r) => r.serv).length}</span>
             </p>
-            <p className="mb-3 text-[11px] text-gray-500">Para cada item marque <strong>Fornecimento</strong> (só as peças: vira compra) e/ou <strong>Serviço</strong> (execução: entra nas tarefas e no prazo). Pode marcar os dois. Em fornecimento, ligue o item ao material exato da lista de materiais (Estoque).</p>
+            <p className="mb-3 text-[11px] text-gray-500">Para cada item marque <strong>Fornecimento</strong> (só as peças: vira compra) e/ou <strong>Serviço</strong> (execução: entra nas tarefas e no prazo). Pode marcar os dois. Em fornecimento, ligue o item ao material exato da lista de materiais (Suprimentos).</p>
             <ul className="space-y-2 text-sm text-gray-700">{itensVenda.map((r) => (
               <li key={r.key} className="rounded-lg border border-gray-100 p-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
@@ -452,13 +459,13 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
                 </div>
                 {r.forn && r.mat && (
                   <div className="mt-2 flex items-center gap-2">
-                    <select value={r.mat.estoque_id ?? ""} onChange={(e) => { const it = estoque.find((x) => x.id === e.target.value); void mudarExt({ ...ext, materiais: ext.materiais.map((x) => (x === r.mat ? { ...x, estoque_id: it?.id ?? null, estoque_nome: it?.nome ?? null, estoque_auto: false } : x)) }); }}
+                    <select value={r.mat.suprimento_id ?? ""} onChange={(e) => { const it = suprimentos.find((x) => x.id === e.target.value); void mudarExt({ ...ext, materiais: ext.materiais.map((x) => (x === r.mat ? { ...x, suprimento_id: it?.id ?? null, suprimento_nome: it?.nome ?? null, suprimento_auto: false } : x)) }); }}
                       className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs">
                       <option value="">Sem vínculo com a lista de materiais</option>
-                      {estoque.map((it) => <option key={it.id} value={it.id}>{it.nome}{it.codigo ? ` (${it.codigo})` : ""}</option>)}
+                      {suprimentos.map((it) => <option key={it.id} value={it.id}>{it.nome}{it.codigo ? ` (${it.codigo})` : ""}</option>)}
                     </select>
-                    {r.mat.estoque_id && r.mat.estoque_auto && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">sugerido: confirme</span>}
-                    {r.mat.estoque_id && r.mat.estoque_auto === false && <span className="shrink-0 text-[10px] font-semibold text-emerald-700">vinculado</span>}
+                    {r.mat.suprimento_id && r.mat.suprimento_auto && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">sugerido: confirme</span>}
+                    {r.mat.suprimento_id && r.mat.suprimento_auto === false && <span className="shrink-0 text-[10px] font-semibold text-emerald-700">vinculado</span>}
                   </div>
                 )}
                 {r.serv && r.lin && <p className="mt-1.5 text-xs text-gray-500">Execução estimada: <strong className="tabular-nums text-gray-700">{horasFmt(r.lin.minutos)}</strong>{r.lin.estimado && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800">tempo genérico</span>}</p>}
@@ -499,9 +506,9 @@ export function AgenteLogistica({ pedido, onAplicado }: { pedido: PedidoMin; onA
                     <input type="checkbox" checked={c.status !== "pendente"} onChange={(e) => void salvarCompra(c.id, e.target.checked ? { status: "pedido", comprado_em: hojeISO() } : { status: "pendente", comprado_em: null })} />
                     {c.nome} <span className="text-gray-400">× {c.quantidade}</span>
                   </label>
-                  <select value={c.estoque_id ?? ""} onChange={(e) => void salvarCompra(c.id, { estoque_id: e.target.value || null })} className="max-w-[16rem] rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600" title="Material da lista de materiais">
+                  <select value={c.suprimento_id ?? ""} onChange={(e) => void salvarCompra(c.id, { suprimento_id: e.target.value || null })} className="max-w-[16rem] rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-600" title="Material da lista de materiais (Suprimentos)">
                     <option value="">Sem vínculo com a lista de materiais</option>
-                    {estoque.map((it) => <option key={it.id} value={it.id}>{it.nome}</option>)}
+                    {suprimentos.map((it) => <option key={it.id} value={it.id}>{it.nome}</option>)}
                   </select>
                   <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", c.status === "recebido" ? "bg-emerald-100 text-emerald-700" : c.status === "pedido" ? "bg-blue-100 text-blue-700" : "bg-orange-100 text-orange-700")}>{c.status === "pendente" ? "A comprar" : c.status === "pedido" ? "Comprado" : "Recebido"}</span>
                 </div>

@@ -1,5 +1,15 @@
 [
  {
+  "numero": 236,
+  "data": "2026-12-29",
+  "titulo": "Plano da Logística: vínculo passa a usar a lista de materiais (Suprimentos)",
+  "hash": "",
+  "itens": [
+   "O vínculo do material agora usa a lista de Suprimentos, e não o Estoque",
+   "Sugestão automática não confunde mais com chave/sem chave, esquerda/direita, simples/dupla"
+  ]
+ },
+ {
   "numero": 235,
   "data": "2026-12-29",
   "titulo": "Plano da Logística: cada item com Fornecimento (peças) e/ou Serviço",

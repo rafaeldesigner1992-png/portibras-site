@@ -2,7 +2,7 @@
 
 export type Extracao = {
   cliente?: string | null;
-  materiais: { descricao: string; quantidade: number; unidade?: string | null; custo_unitario?: number | null; incluir?: boolean; estoque_id?: string | null; estoque_nome?: string | null; estoque_auto?: boolean }[];
+  materiais: { descricao: string; quantidade: number; unidade?: string | null; custo_unitario?: number | null; incluir?: boolean; suprimento_id?: string | null; suprimento_nome?: string | null; suprimento_auto?: boolean }[];
   servicos: { tipo: string; descricao: string; quantidade: number; incluir?: boolean }[];
   pagamento?: { total?: number | null; sinal_valor?: number | null; parcelas?: { valor: number; dias: number }[] } | null;
   observacoes?: string | null;
