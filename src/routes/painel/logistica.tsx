@@ -17,7 +17,7 @@ import {
   ClipboardCheck, Upload, FileText, Phone, Mail, Building2, Search, CheckCircle, Truck, PackageCheck, Maximize2, Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CompraRateio, ItensCompra } from "@/components/painel/CompraRateio";
+import { CompraRateio, ItensCompra, sincronizarComprasAvulsas } from "@/components/painel/CompraRateio";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
@@ -1586,6 +1586,7 @@ function LogisticaPage() {
 
   async function carregarCompras(atendimentosParam?: Atendimento[]) {
     setCarregandoCompras(true);
+    try { await sincronizarComprasAvulsas(); } catch { /* migração 20270123 ainda não rodou */ }
     const { data, error } = await supabase
       .from("logistica_compras")
       .select("*")

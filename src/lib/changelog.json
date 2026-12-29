@@ -1,5 +1,15 @@
 [
   {
+    "numero": 241,
+    "data": "2026-12-29",
+    "titulo": "Compras lançadas no card/Plano aparecem em Pedidos de Compra",
+    "hash": "",
+    "itens": [
+      "Materiais marcados como Comprado/Recebido no Plano ou na Aquisição agora viram uma compra em Compras → Pedidos de Compra (agrupadas por fornecedor, previsão e data), com baixa de recebimento",
+      "Compras já lançadas antes são importadas automaticamente ao abrir Compras"
+    ]
+  },
+  {
     "numero": 240,
     "data": "2026-12-29",
     "titulo": "Compras unificadas: compra única rateada por cliente",

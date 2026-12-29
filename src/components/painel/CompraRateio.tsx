@@ -292,3 +292,42 @@ export function ItensCompra({ compraId, onMudou }: { compraId: string; onMudou: 
     </div>
   );
 }
+
+// Traz para "Pedidos de Compra" as compras já lançadas direto no card/Plano (materiais marcados como Comprado/Recebido sem compra ligada).
+// Agrupa por fornecedor + previsão + data da compra. Pode rodar várias vezes: só pega o que ainda não tem compra.
+export async function sincronizarComprasAvulsas(): Promise<number> {
+  const { data, error } = await supabase.from("logistica_aquisicoes").select("*").in("status", ["pedido", "recebido"]).is("compra_id", null);
+  if (error || !data || data.length === 0) return 0;
+  type R = { id: string; pedido_id: string; nome: string; quantidade: number; unidade: string | null; custo_unitario: number | null; status: string; fabrica?: string | null; fornecedor?: string | null; previsao_entrega?: string | null; comprado_em?: string | null };
+  const grupos = new Map<string, R[]>();
+  (data as R[]).forEach((a) => {
+    const forn = (a.fabrica || a.fornecedor || "").trim();
+    const k = `${forn}|${a.previsao_entrega ?? ""}|${(a.comprado_em ?? "").slice(0, 10)}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), a]);
+  });
+  let criadas = 0;
+  for (const [k, itens] of grupos) {
+    const [forn, prev, dia] = k.split("|");
+    const total = itens.reduce((t, a) => t + a.quantidade * (a.custo_unitario ?? 0), 0);
+    const todos = itens.every((a) => a.status === "recebido");
+    const algum = itens.some((a) => a.status === "recebido");
+    const dd = dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "";
+    const { data: compra, error: e1 } = await supabase.from("logistica_compras").insert({
+      titulo: `Compra${forn ? " " + forn : ""}${dd ? " " + dd : ""}`, fornecedor: forn || null,
+      materiais: itens.map((a) => `${a.quantidade} ${a.nome}`).join(", "), custo: Math.round(total * 100) / 100,
+      status_entrega: todos ? "Concluído" : algum ? "Em andamento" : "Não iniciada", previsao_chegada: prev || null, data_recebido: todos ? hoje() : null,
+      observacoes: "Importada de compra lançada no card do cliente",
+    }).select().single();
+    if (e1 || !compra) continue;
+    const { error: e2 } = await supabase.from("logistica_compra_itens").insert(itens.map((a) => ({
+      compra_id: compra.id, aquisicao_id: a.id, pedido_id: a.pedido_id, nome: a.nome, quantidade: a.quantidade, unidade: a.unidade || "un",
+      valor_unitario: a.custo_unitario ?? 0, recebido_em: a.status === "recebido" ? hoje() : null,
+    })));
+    if (e2) { await supabase.from("logistica_compras").delete().eq("id", compra.id); return criadas; }
+    const { error: e3 } = await supabase.from("logistica_aquisicoes").update({ compra_id: compra.id }).in("id", itens.map((a) => a.id));
+    if (e3) { await supabase.from("logistica_compras").delete().eq("id", compra.id); return criadas; }
+    await supabase.from("logistica_compras_atendimentos").insert([...new Set(itens.map((a) => a.pedido_id))].map((pid) => ({ compra_id: compra.id, pedido_id: pid })));
+    criadas++;
+  }
+  return criadas;
+}
