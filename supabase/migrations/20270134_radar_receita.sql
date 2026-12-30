@@ -53,12 +53,13 @@ create table if not exists public.radar_zonas (                            -- ba
   primary key (uf, municipio_norm, bairro_norm)
 );
 
+-- (o select em volta faz o banco checar a permissão UMA vez por consulta, e não uma vez por linha: sem isso, 40 mil linhas estouram o tempo limite)
 -- Permissão: quem tem o módulo Hunter ou CRM (se as regras por cargo já foram instaladas); senão, qualquer usuário logado.
 do $$
 declare t text; cond text;
 begin
   cond := case when to_regprocedure('public.tem_modulo(text)') is not null
-               then $c$(public.tem_modulo('hunter') or public.tem_modulo('crm'))$c$
+               then $c$((select public.tem_modulo('hunter')) or (select public.tem_modulo('crm')))$c$
                else $c$auth.role() = 'authenticated'$c$ end;
   foreach t in array array['receita_condominios','receita_resumo','radar_config','radar_pesos','radar_zonas'] loop
     execute format('alter table public.%I enable row level security', t);

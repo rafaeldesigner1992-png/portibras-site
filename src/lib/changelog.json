@@ -1,5 +1,15 @@
 [
   {
+    "numero": 282,
+    "data": "2026-12-30",
+    "titulo": "Radar: correção de lentidão e erros visíveis",
+    "hash": "",
+    "itens": [
+      "Regra de acesso das tabelas da Receita passa a checar a permissão uma vez por consulta (antes, linha a linha, estourava o tempo limite)",
+      "Painel Base da Receita agora mostra a mensagem de erro em vez de falhar em silêncio"
+    ]
+  },
+  {
     "numero": 281,
     "data": "2026-12-30",
     "titulo": "Radar sem custo: base da Receita do Brasil inteiro",

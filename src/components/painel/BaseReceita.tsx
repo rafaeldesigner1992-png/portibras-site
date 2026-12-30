@@ -39,7 +39,7 @@ export default function BaseReceita({ onMudou }: { onMudou: () => void }) {
       const r = await sincronizarIdeal();
       setSync(r.em);
       if (!silencioso) setMsg(`Cliente ideal atualizado no robô: ${r.pesos} critérios e ${r.zonas} bairros traduzidos em zonas.`);
-    } catch (e) { if (!silencioso) setMsg(`Não consegui atualizar o cliente ideal: ${(e as Error).message}`); }
+    } catch (e) { setMsg(`Não consegui atualizar o cliente ideal: ${(e as Error).message}${/timeout/i.test((e as Error).message) ? " — rode no SQL Editor o arquivo \"Radar sem custo - correcao de lentidao.sql\"." : ""}`); }
     if (!silencioso) setOcupado(null);
   }, []);
 
@@ -47,6 +47,7 @@ export default function BaseReceita({ onMudou }: { onMudou: () => void }) {
     const [c, a, p, s] = await Promise.all([cfg<Carga>("receita_carga"), cfg<Areas>("areas"), cfg<number>("promover_por_dia"), cfg<{ em: string }>("icp_sync")]);
     const r = await supabase.rpc("radar_resumo_ufs");
     if (r.error && /radar_|does not exist|relation/i.test(r.error.message)) { setSemBanco(true); return; }
+    if (r.error) { setMsg(`Não consegui ler o resumo por estado: ${r.error.message}${/timeout/i.test(r.error.message) ? " — rode no SQL Editor o arquivo \"Radar sem custo - correcao de lentidao.sql\"." : ""}`); }
     setSemBanco(false); setCarga(c); setUfs(((r.data ?? []) as ResumoUf[]));
     if (a) setAreas({ ufs: a.ufs ?? [], municipios: a.municipios ?? [] });
     if (typeof p === "number") setPorDia(p); else if (p && typeof (p as unknown as { valor?: number }).valor === "number") setPorDia((p as unknown as { valor: number }).valor);
