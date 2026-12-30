@@ -2395,10 +2395,21 @@ function LogisticaPage() {
       selAtend.data_agendada !== formAtend.data_agendada;
 
     let atendId: string | null = selAtend?.id ?? null;
-    if (selAtend) await supabase.from("atendimentos").update(payload).eq("id", selAtend.id);
-    else {
-      const { data: novo } = await supabase.from("atendimentos").insert(payload).select("id").single();
-      atendId = (novo as { id: string } | null)?.id ?? null;
+    if (selAtend) {
+      const { error: errUp } = await supabase.from("atendimentos").update(payload).eq("id", selAtend.id);
+      if (errUp) {
+        setSalvandoAtend(false);
+        alert(`Não consegui salvar o atendimento.\n\nMotivo: ${errUp.message}\n\nA janela continua aberta para você não perder o que digitou. Me envie esta mensagem.`);
+        return;
+      }
+    } else {
+      const { data: novo, error: errIns } = await supabase.from("atendimentos").insert(payload).select("id").single();
+      if (errIns || !novo) {
+        setSalvandoAtend(false);
+        alert(`Não consegui salvar o atendimento.\n\nMotivo: ${errIns?.message ?? "o banco não confirmou o registro (pode ser uma regra de permissão)"}\n\nA janela continua aberta para você não perder o que digitou. Me envie esta mensagem.`);
+        return;
+      }
+      atendId = (novo as { id: string }).id;
     }
 
     // Contrato: todo agendamento vira (ou atualiza) um card azul no pipeline de pedidos

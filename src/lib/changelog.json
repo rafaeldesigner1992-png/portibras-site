@@ -1,5 +1,14 @@
 [
   {
+    "numero": 267,
+    "data": "2026-12-30",
+    "titulo": "Atendimento: mostra o erro se não salvar",
+    "hash": "",
+    "itens": [
+      "Ao salvar um atendimento, se o banco recusar, aparece o motivo e a janela não fecha (antes fechava como se tivesse salvo)"
+    ]
+  },
+  {
     "numero": 266,
     "data": "2026-12-29",
     "titulo": "Fluxo de caixa: editar o valor direto no dia",
