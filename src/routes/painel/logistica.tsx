@@ -7108,7 +7108,11 @@ function LogisticaPage() {
           {/* ── Sub-aba: Pedidos de Compra / Aquisições Finalizadas ── */}
           {(subAbaCompras === "pedidos" || subAbaCompras === "finalizadas") && (() => {
             const ehFin = (c: Compra) => c.finalizado || (c.status_entrega === "Concluído" && (pagMap[c.id]?.n ?? 0) > 0 && pagMap[c.id].pagas === pagMap[c.id].n);
-            const lista = compras.filter(c => (subAbaCompras === "finalizadas") === ehFin(c));
+            // Concluída com parcela ainda a pagar: vai para o fim da lista, quanto mais parcelas faltam mais abaixo. Compras a fazer ficam no topo.
+            const faltam = (c: Compra) => (c.status_entrega === "Concluído" && (pagMap[c.id]?.n ?? 0) > 0 ? pagMap[c.id].n - pagMap[c.id].pagas : 0);
+            const concluidaPendente = (c: Compra) => c.status_entrega === "Concluído";
+            const lista = compras.filter(c => (subAbaCompras === "finalizadas") === ehFin(c))
+              .sort((a, b) => (concluidaPendente(a) ? 1 : 0) - (concluidaPendente(b) ? 1 : 0) || faltam(a) - faltam(b));
             return (
           <>
           {/* Cabeçalho */}
@@ -7140,7 +7144,7 @@ function LogisticaPage() {
                   : null;
 
                 return (
-                  <div key={c.id} className={cn("rounded-xl border bg-white shadow-sm transition-all", c.finalizado ? "opacity-60" : "")}>
+                  <div key={c.id} className={cn("rounded-xl border shadow-sm transition-all", faltam(c) > 0 ? "border-orange-200 bg-orange-50" : "bg-white", c.finalizado ? "opacity-60" : "")}>
                     {/* Linha principal */}
                     <div className="flex items-center gap-3 px-4 py-3 cursor-pointer" onClick={() => setCompraAberta(aberta ? null : c.id)}>
                       {/* Checkbox finalizado */}

@@ -1,5 +1,15 @@
 [
   {
+    "numero": 268,
+    "data": "2026-12-30",
+    "titulo": "Compras: concluídas com parcela a pagar em laranja e no fim da lista",
+    "hash": "",
+    "itens": [
+      "Compra concluída com parcelas a pagar fica com fundo laranja claro",
+      "Compras a fazer/em andamento ficam no topo; as concluídas com parcela pendente vão para o fim, ordenadas por quantas parcelas faltam (menos parcelas primeiro)"
+    ]
+  },
+  {
     "numero": 267,
     "data": "2026-12-30",
     "titulo": "Atendimento: mostra o erro se não salvar",
