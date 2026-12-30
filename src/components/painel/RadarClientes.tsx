@@ -5,10 +5,11 @@ import { carregarDados, montarIdeal, type Ideal } from "@/lib/inteligencia";
 import { fmtCnpj, pontuar, soDig, type Pontuacao, type Prospecto } from "@/lib/radar";
 import { inserirLeadComOrigem } from "@/lib/origemLead";
 import { cn } from "@/lib/utils";
+import BaseReceita from "@/components/painel/BaseReceita";
 
 type Log = { id: number; em: string; modo: string; item: string | null; novos: number; enriquecidos: number; fontes: Record<string, { ok: boolean; n?: number; erro?: string }>; ms: number };
 const CBMERJ_URL = "https://dgst.cbmerj.rj.gov.br/cbmerj/consultaAutoInfracao";
-const NOME_FONTE: Record<string, string> = { osm: "OpenStreetMap", maps: "Google Maps", google: "Google (CNPJ e contatos)", cnpj: "CNPJ / Receita", contatos: "Contatos", noticias: "Notícias", site: "Site do prédio", cbmerj: "CBMERJ", geral: "Geral" };
+const NOME_FONTE: Record<string, string> = { osm: "OpenStreetMap", geo: "Localização (OpenStreetMap)", receita: "Base da Receita", web: "Busca na web", maps: "Google Maps (pago)", google: "Google (CNPJ e contatos)", cnpj: "CNPJ / Receita", contatos: "Contatos", noticias: "Notícias", site: "Site do prédio", cbmerj: "CBMERJ", geral: "Geral" };
 const corScore = (s: number) => (s >= 70 ? "bg-green-600 text-white" : s >= 50 ? "bg-lime-500 text-white" : s >= 35 ? "bg-amber-400 text-amber-950" : "bg-gray-300 text-gray-700");
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
 const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -62,9 +63,9 @@ export default function RadarClientes() {
 
   const chamar = async (rotulo: string, corpo: Record<string, unknown>) => {
     setRodando(rotulo); setAviso(null);
-    const { data, error } = await supabase.functions.invoke("hunter-radar", { body: corpo });
+    const { data, error } = await supabase.functions.invoke("radar-robo", { body: corpo });
     setRodando(null);
-    if (error || data?.ok === false) { setAviso(`O robô respondeu com erro: ${data?.error ?? error?.message}. Confira se a função "hunter-radar" foi publicada no Supabase (passo 2 das instruções).`); return false; }
+    if (error || data?.ok === false) { setAviso(`O robô respondeu com erro: ${data?.error ?? error?.message}. Confira se a função "radar-robo" foi publicada no Supabase (Edge Functions → Deploy a new function, nome exatamente radar-robo).`); return false; }
     await carregar(); return data;
   };
   const rodarAgora = async () => { const d = await chamar("ciclo", { modo: "ciclo" }); if (d) setAviso(`Pronto: ${d.novos ?? 0} candidatos novos, ${d.enriquecidos ?? 0} enriquecidos. Restam ${d.pendentes ?? 0} na fila de enriquecimento.`); };
@@ -85,8 +86,8 @@ export default function RadarClientes() {
       <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
         <p className="flex items-center gap-2 font-bold"><TriangleAlert className="h-4 w-4" />O robô ainda não foi ligado</p>
         <ol className="list-decimal space-y-1 pl-5 text-xs">
-          <li>No <b>Supabase → SQL Editor → New query</b>, cole o conteúdo do arquivo <b>Radar de novos clientes - banco e agenda.sql</b> e clique em <b>Run</b> (se pedir, clique em "Run without RLS": as tabelas já nascem protegidas).</li>
-          <li>No <b>Supabase → Edge Functions → Deploy a new function</b>, dê o nome <b>hunter-radar</b>, cole o conteúdo do arquivo <b>hunter-radar.ts</b> e clique em <b>Deploy</b>. O segredo <b>APIFY_TOKEN</b> do Hunter já serve.</li>
+          <li>No <b>Supabase → SQL Editor → New query</b>, cole o conteúdo do arquivo <b>Radar sem custo - base da Receita e agenda.sql</b> (antes dele, o <b>Radar de novos clientes - banco e agenda.sql</b> precisa ter sido rodado uma vez) e clique em <b>Run</b> (se pedir, clique em "Run without RLS": as tabelas já nascem protegidas).</li>
+          <li>No <b>Supabase → Edge Functions → Deploy a new function</b>, dê o nome <b>radar-robo</b>, cole o conteúdo do arquivo <b>radar-robo.ts</b> e clique em <b>Deploy</b>. Ele não usa o Apify: não gasta crédito.</li>
           <li>Volte aqui e toque em <b>Rodar robô agora</b>.</li>
         </ol>
       </div>
@@ -97,12 +98,14 @@ export default function RadarClientes() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3">
         <Bot className="h-5 w-5 text-violet-600" />
-        <div className="min-w-0 flex-1 basis-48"><p className="text-sm font-bold text-gray-900">Radar de novos clientes</p><p className="text-xs text-gray-500">O robô busca todo dia prédios parecidos com seus melhores clientes e traz CNPJ, contatos, notícias e situação nos bombeiros.</p></div>
+        <div className="min-w-0 flex-1 basis-48"><p className="text-sm font-bold text-gray-900">Radar de novos clientes</p><p className="text-xs text-gray-500">Todo dia o robô escolhe, na base da Receita, os prédios mais parecidos com seus melhores clientes e traz contatos, localização, notícias e situação nos bombeiros. Sem custo.</p></div>
         <button onClick={rodarAgora} disabled={!!rodando} className="flex items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">{rodando === "ciclo" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bot className="h-3.5 w-3.5" />}Rodar robô agora</button>
         <button onClick={carregar} className="rounded-xl border border-gray-200 p-2 text-gray-600"><RefreshCw className="h-3.5 w-3.5" /></button>
       </div>
       {aviso && <p className="flex items-start gap-2 rounded-xl bg-violet-50 p-3 text-xs text-violet-900"><span className="flex-1">{aviso}</span><button onClick={() => setAviso(null)}><X className="h-3.5 w-3.5" /></button></p>}
       {erro && <p className="rounded-xl bg-red-50 p-3 text-xs text-red-800">{erro}</p>}
+
+      <BaseReceita onMudou={carregar} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {[["Candidatos", k.total], ["Novos hoje", k.hoje], ["Com CNPJ", k.cnpj], ["Com contato", k.contato], ["Autos na CBMERJ", k.autos]].map(([l, v]) => (
@@ -116,10 +119,10 @@ export default function RadarClientes() {
       </div>
       {diag && (
         <div className="space-y-1 rounded-xl border border-gray-200 bg-white p-3 text-[11px]">
-          {logs.length === 0 && <p className="text-gray-500">O robô ainda não rodou. Ele acorda sozinho a cada 5 minutos depois que o SQL é executado, ou toque em “Rodar robô agora”.</p>}
+          {logs.length === 0 && <p className="text-gray-500">O robô ainda não rodou. Ele acorda sozinho a cada 10 minutos depois que o SQL é executado, ou toque em “Rodar robô agora”.</p>}
           {logs.map((l) => (
             <div key={l.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-gray-100 pb-1 last:border-0">
-              <span className="text-gray-500">{hora(l.em)}</span><b className="text-gray-800">{l.modo === "descobrir" ? "Busca" : "Enriquecimento"}</b><span className="text-gray-600">{l.item}</span>
+              <span className="text-gray-500">{hora(l.em)}</span><b className="text-gray-800">{l.modo === "descobrir" ? "Busca" : l.modo === "promover" ? "Seleção da Receita" : "Enriquecimento"}</b><span className="text-gray-600">{l.item}</span>
               {Object.entries(l.fontes ?? {}).map(([f, v]) => <span key={f} title={v.erro} className={cn("rounded-full px-1.5 py-0.5", v.ok ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800")}>{NOME_FONTE[f] ?? f}{v.n != null ? ` ${v.n}` : ""}{!v.ok && v.erro ? `: ${v.erro}` : ""}</span>)}
             </div>
           ))}

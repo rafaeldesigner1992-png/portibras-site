@@ -1,5 +1,18 @@
 [
   {
+    "numero": 281,
+    "data": "2026-12-30",
+    "titulo": "Radar sem custo: base da Receita do Brasil inteiro",
+    "hash": "",
+    "itens": [
+      "Base da Receita: carga mensal automática (GitHub Actions) de todos os condomínios do Brasil (resumo por município) com detalhe completo dos estados escolhidos (padrão RJ)",
+      "Nota de encaixe calculada no banco com o cliente ideal (zona, bairro, tipo e idade): todo dia às 6h o sistema seleciona os melhores prédios, sem custo",
+      "Robô novo (radar-robo) só usa fontes gratuitas: localização, andares e ano pelo OpenStreetMap, busca na web, notícias e CBMERJ assistida; o Apify/Google Maps pago ficou desligado por padrão",
+      "Painel Base da Receita no Radar: escolher estados e municípios, quantos prédios por dia, atualizar o cliente ideal do robô e selecionar os melhores na hora",
+      "O robô antigo (hunter-radar) deixa de ser chamado e a agenda antiga de 5 minutos é desligada pelo SQL novo"
+    ]
+  },
+  {
     "numero": 280,
     "data": "2026-12-30",
     "titulo": "Radar de novos clientes no Hunter e editor do cliente ideal",

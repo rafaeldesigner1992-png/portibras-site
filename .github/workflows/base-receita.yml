@@ -1,0 +1,40 @@
+name: Base da Receita (condomínios)
+
+# Baixa a base aberta de CNPJ da Receita Federal e grava os condomínios no Supabase. Custo zero.
+# Roda sozinho nos dias 18 e 25 de cada mês (a Receita publica a base de cada mês por volta do dia 13).
+# Se o mês já estiver carregado, o script encerra em segundos.
+# Para rodar na mão: aba Actions -> "Base da Receita (condomínios)" -> Run workflow.
+on:
+  schedule:
+    - cron: "0 8 18,25 * *"
+  workflow_dispatch:
+    inputs:
+      ufs:
+        description: 'Estados com detalhe completo (ex.: RJ  ou  RJ,SP,MG  ou  TODOS). O resumo do Brasil inteiro vem sempre.'
+        default: 'RJ'
+      mes:
+        description: 'Mês AAAA-MM (vazio = o mais recente)'
+        default: ''
+      forcar:
+        description: 'Refazer mesmo que o mês já esteja carregado? (1 = sim)'
+        default: ''
+
+jobs:
+  carregar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Carregar a base
+        run: python scripts/receita/carregar_receita.py
+        env:
+          SUPABASE_URL: https://odmuutijqikhzlgzjnwv.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          UFS: ${{ github.event.inputs.ufs || vars.RADAR_UFS || 'RJ' }}
+          RECEITA_TOKENS: ${{ vars.RECEITA_TOKENS || 'YggdBLfdninEJX9,gn672Ad4CF8N6TK' }}
+          RECEITA_MES: ${{ github.event.inputs.mes || '' }}
+          FORCAR: ${{ github.event.inputs.forcar || '' }}

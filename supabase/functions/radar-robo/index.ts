@@ -1,16 +1,18 @@
 /**
- * hunter-radar — Edge Function (robô de novos clientes)
+ * radar-robo — Edge Function (robô de novos clientes, versão SEM CUSTO)
  *
- * Todo ciclo (a cada 5 min, via pg_cron) faz um lote pequeno:
- *   • DESCOBRIR: pega um bairro da fila e busca prédios/empresas no OpenStreetMap (Overpass) e no Google Maps (Apify);
- *   • ENRIQUECER: para cada candidato, em paralelo e cada fonte independente (uma falha não derruba as outras):
- *       CNPJ (Google → Receita/BrasilAPI, conferido por CEP/rua/número), contatos (site, Receita, Telelistas via Google),
- *       notícias (Google News) e situação na CBMERJ (consulta por CNPJ, que exige reCAPTCHA: fica "pendente" para o vendedor).
- *   • Tudo é gravado em hunter_prospectos; o diário fica em hunter_radar_log.
+ * Funciona sempre da mesma forma e SÓ USA FONTES GRATUITAS (nenhum crédito é gasto):
+ *   • Quem escolhe os candidatos é o banco (função SQL radar_promover, 1x por dia): os melhores da base da Receita Federal,
+ *     por encaixe com o cliente ideal. Eles já chegam com CNPJ, endereço e contatos da Receita.
+ *   • Este robô (a cada 10 min, via pg_cron) ENRIQUECE os candidatos que ainda não foram tratados, cada fonte independente
+ *     (uma falha não derruba as outras): localização e andares/ano no OpenStreetMap, notícias (Google News RSS),
+ *     busca de contatos na web (DuckDuckGo, melhor esforço) e situação na CBMERJ (exige reCAPTCHA: fica "pendente" para o vendedor).
+ *   • Modo pago OPCIONAL (Apify / Google Maps): só liga se existir o segredo RADAR_PAGO=1 e o APIFY_TOKEN. Sem isso, nunca gasta.
  *
- * POST /functions/v1/hunter-radar
+ * POST /functions/v1/radar-robo
  * Body: { modo: "ciclo" | "descobrir" | "enriquecer" | "semear", bairro?, cidade?, termo?, ids?: string[] }
- * Segredos usados: APIFY_TOKEN (já existe, do Hunter), opcional RADAR_LIMITE_DIA (padrão 150 prédios/dia) e RADAR_BUSCAS_DIA (padrão 60).
+ * Segredos (todos opcionais): RADAR_LIMITE_DIA (padrão 400 prédios/dia, só para ser gentil com as fontes gratuitas),
+ *   RADAR_PAGO=1 + APIFY_TOKEN + RADAR_LIMITE_PAGO_DIA (20) + RADAR_BUSCAS_DIA (3) para o modo pago.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
@@ -67,10 +69,16 @@ async function _exigir(req: Request, nivel: "logado" | "gestao" | "admin", cron 
 
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const APIFY = Deno.env.get("APIFY_TOKEN") ?? "";
-const LIMITE_DIA = Number(Deno.env.get("RADAR_LIMITE_DIA") ?? 150);
-const BUSCAS_DIA = Number(Deno.env.get("RADAR_BUSCAS_DIA") ?? 60);
+// ── custo zero por padrão ────────────────────────────────────────────────────
+// O Apify (pago) só entra se RADAR_PAGO=1. Sem isso, APIFY fica vazio e nenhuma chamada paga é feita.
+const PAGO = Deno.env.get("RADAR_PAGO") === "1";
+const APIFY_TOKEN = PAGO ? (Deno.env.get("APIFY_TOKEN") ?? "") : "";
+let APIFY = APIFY_TOKEN;                                   // o ciclo desliga quando o teto diário do modo pago acaba
+const LIMITE_DIA = Number(Deno.env.get("RADAR_LIMITE_DIA") ?? 400);
+const LIMITE_PAGO_DIA = Number(Deno.env.get("RADAR_LIMITE_PAGO_DIA") ?? 20);
+const BUSCAS_DIA = Number(Deno.env.get("RADAR_BUSCAS_DIA") ?? 3);
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+const UA_APP = `PORTIBRAS-Radar/1.0 (${Deno.env.get("RADAR_CONTATO") ?? "vendas@portibras.com.br"})`; // o OpenStreetMap pede um contato no User-Agent
 
 type Row = Record<string, any>;
 type Fontes = Record<string, { ok: boolean; n?: number; erro?: string }>;
@@ -101,7 +109,7 @@ async function baixar(url: string, ms = 15000, init: RequestInit = {}): Promise<
 
 // Apify: roda um actor e devolve os itens (modo síncrono)
 async function apify(actor: string, input: unknown, secs = 100): Promise<any[]> {
-  if (!APIFY) throw new Error("APIFY_TOKEN não configurado");
+  if (!APIFY) throw new Error("modo pago desligado (sem custo)");
   const r = await fetch(`https://api.apify.com/v2/acts/${actor}/run-sync-get-dataset-items?token=${APIFY}&timeout=${secs}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout((secs + 20) * 1000),
   });
@@ -245,6 +253,50 @@ async function noticias(p: Row): Promise<{ titulo: string; url: string; data: st
   return out.filter((n) => (vistos.has(n.titulo) ? false : vistos.add(n.titulo))).sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")).slice(0, 8);
 }
 
+// ── localização, andares e ano no OpenStreetMap (grátis) ─────────────────────
+// Fila única: o Nominatim e o Overpass pedem no máximo ~1 consulta por segundo, mesmo com vários prédios em paralelo.
+let _filaGeo: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const r = _filaGeo.then(fn, fn);
+  _filaGeo = r.then(() => sleep(1100), () => sleep(1100));
+  return r;
+}
+export type Geo = { lat: number; lng: number; nivel: "numero" | "rua"; andares: number | null; ano: number | null };
+export function lerPredioOsm(elementos: any[]): { andares: number | null; ano: number | null } {
+  let andares: number | null = null, ano: number | null = null;
+  for (const el of elementos) {
+    const t = el.tags ?? {};
+    const lv = parseInt(t["building:levels"] ?? ""); const a = parseInt(String(t.start_date ?? "").slice(0, 4));
+    if (andares == null && Number.isFinite(lv) && lv > 0 && lv < 120) andares = lv;
+    if (ano == null && a > 1800 && a <= new Date().getFullYear()) ano = a;
+  }
+  return { andares, ano };
+}
+async function geoOsm(p: Row): Promise<Geo | null> {
+  const rua = String(p.endereco ?? "").trim(), num = String(p.numero ?? "").trim();
+  const loc = [p.bairro, p.cidade, p.uf, "Brasil"].filter(Boolean).join(", ");
+  const tentativas: { q: string; nivel: "numero" | "rua" }[] = [];
+  if (rua && num && !/^s\/?n/i.test(num)) tentativas.push({ q: `${rua}, ${num}, ${loc}`, nivel: "numero" });
+  if (rua) tentativas.push({ q: `${rua}, ${loc}`, nivel: "rua" });
+  let pt: { lat: number; lng: number; nivel: "numero" | "rua" } | null = null;
+  for (const t of tentativas) {
+    const r = await serial(() => baixar(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(t.q)}`, 12000, { headers: { "User-Agent": UA_APP } }));
+    if (!r.ok) continue;
+    const j = await r.json();
+    if (j?.[0]) { pt = { lat: Number(j[0].lat), lng: Number(j[0].lon), nivel: t.nivel }; break; }
+  }
+  if (!pt || !Number.isFinite(pt.lat)) return null;
+  let andares: number | null = null, ano: number | null = null;
+  if (pt.nivel === "numero") { // só procura o prédio quando o ponto é do número exato
+    try {
+      const q = `[out:json][timeout:20];(way(around:30,${pt.lat},${pt.lng})["building"];relation(around:30,${pt.lat},${pt.lng})["building"];);out tags 8;`;
+      const r = await serial(() => baixar("https://overpass-api.de/api/interpreter", 30000, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA_APP } }));
+      if (r.ok) ({ andares, ano } = lerPredioOsm((await r.json()).elements ?? []));
+    } catch { /* sem altura/ano: segue só com a posição */ }
+  }
+  return { ...pt, andares, ano };
+}
+
 // ── classificação ────────────────────────────────────────────────────────────
 export function tipoDe(nome: string, categoria: string, building?: string): string {
   const t = norm(`${nome} ${categoria}`);
@@ -349,7 +401,8 @@ async function descobrir(item?: Row): Promise<{ item: string; novos: number; fon
   if (!/administradora/i.test(it.termo)) {
     try { const o = await descobrirOsm(it.bairro, it.cidade); fontes.osm = { ok: true, n: o.length }; achados.push(...o); } catch (e) { fontes.osm = { ok: false, erro: msg(e) }; }
   }
-  try { const m = await descobrirMaps(it.bairro, it.cidade, it.termo); fontes.maps = { ok: true, n: m.length }; achados.push(...m); } catch (e) { fontes.maps = { ok: false, erro: msg(e) }; }
+  // O Google Maps (Apify) é pago: só roda no modo pago (RADAR_PAGO=1) e dentro do teto diário.
+  if (APIFY) { try { const m = await descobrirMaps(it.bairro, it.cidade, it.termo); fontes.maps = { ok: true, n: m.length }; achados.push(...m); } catch (e) { fontes.maps = { ok: false, erro: msg(e) }; } }
   const r = await mesclar(achados);
   if (it.id) await db(`hunter_radar_fila?id=eq.${it.id}`, "PATCH", { ultima_em: new Date().toISOString(), ultimo_total: achados.length, proxima_em: new Date(Date.now() + 14 * 86400000).toISOString() }, "return=minimal");
   return { item: `${it.termo} · ${it.bairro}`, novos: r.novos, fontes };
@@ -358,21 +411,35 @@ async function descobrir(item?: Row): Promise<{ item: string; novos: number; fon
 // ── enriquecimento de um candidato ───────────────────────────────────────────
 async function enriquecer(p: Row): Promise<{ patch: Row; fontes: Fontes }> {
   const fontes: Fontes = {}; const patch: Row = {}; const etapas: Row = { ...(p.etapas ?? {}) };
-  const endTxt = [p.endereco, p.numero].filter(Boolean).join(" ");
-  const consultas = [
-    `"${p.nome}" ${p.bairro ?? ""} Rio de Janeiro CNPJ`,
-    `"${p.nome}" ${p.bairro ?? ""} telefone e-mail contato síndico`,
-    `site:telelistas.net "${p.nome}"`,
-  ];
+  // Candidato que veio da base da Receita já tem CNPJ, endereço e contatos oficiais: não precisa consultar de novo.
+  const daReceita = (p.fontes ?? []).includes("receita") && !!p.cnpj;
+  const cidadeTxt = p.cidade ?? "Rio de Janeiro";
+  const qContato = `"${p.nome}" ${p.bairro ?? ""} ${cidadeTxt} telefone e-mail contato síndico`;
+  const qTelelistas = `site:telelistas.net "${p.nome}"`;
+  // Com CNPJ conhecido, uma busca basta (a do Telelistas só roda se ainda faltar telefone). Sem CNPJ, precisa das três.
+  const consultas = p.cnpj ? [qContato] : [`"${p.nome}" ${p.bairro ?? ""} ${cidadeTxt} CNPJ`, qContato, qTelelistas];
   let web: Achado[] = [];
-  const web$ = buscaWeb(consultas).then((r) => { web = r; fontes.google = { ok: true, n: r.length }; }).catch((e) => { fontes.google = { ok: false, erro: msg(e) }; });
+  const web$ = buscaWeb(consultas).then((r) => {
+    web = r;
+    fontes.web = r.length || APIFY ? { ok: true, n: r.length } : { ok: false, n: 0, erro: "sem resultados (a busca gratuita pode estar sendo bloqueada)" };
+  }).catch((e) => { fontes.web = { ok: false, erro: msg(e) }; });
   const not$ = noticias(p).then((n) => { patch.noticias = n; patch.sinais = Array.from(new Set(n.flatMap((x) => x.sinais))); fontes.noticias = { ok: true, n: n.length }; }).catch((e) => { fontes.noticias = { ok: false, erro: msg(e) }; });
   const site$ = p.website ? contatosDoSite(p.website).then((c) => { (patch as any)._site = c; fontes.site = { ok: true, n: c.emails.length + c.tels.length }; }).catch((e) => { fontes.site = { ok: false, erro: msg(e) }; }) : Promise.resolve();
-  await Promise.all([web$, not$, site$]);
+  // posição, andares e ano do prédio (OpenStreetMap, grátis); só preenche o que ainda não se sabe
+  const geo$ = (p.lat == null || p.andares == null || p.ano_construcao == null) ? geoOsm(p).then((g) => {
+    if (!g) { fontes.geo = { ok: false, erro: "endereço não localizado no OpenStreetMap" }; return; }
+    if (p.lat == null) { patch.lat = g.lat; patch.lng = g.lng; }
+    if (p.andares == null && g.andares != null) patch.andares = g.andares;
+    if (p.ano_construcao == null && g.ano != null) patch.ano_construcao = g.ano;
+    patch.fontes = Array.from(new Set([...(p.fontes ?? []), "osm"]));
+    fontes.geo = { ok: true, n: 1 + (g.andares != null ? 1 : 0) + (g.ano != null ? 1 : 0) };
+  }).catch((e) => { fontes.geo = { ok: false, erro: msg(e) }; }) : Promise.resolve();
+  await Promise.all([web$, not$, site$, geo$]);
 
-  // 1) CNPJ: candidatos achados na web, conferidos contra o endereço
+  // 1) CNPJ: candidatos achados na web, conferidos contra o endereço (não se aplica a quem veio da Receita)
   let rec: Receita | null = null; let conf = -1;
-  if (p.cnpj) { rec = await receita(p.cnpj); if (rec) conf = p.cnpj_confianca ?? conferir(p, rec); }
+  if (daReceita) { conf = p.cnpj_confianca ?? 12; }
+  else if (p.cnpj) { rec = await receita(p.cnpj); if (rec) conf = p.cnpj_confianca ?? conferir(p, rec); }
   else {
     const textos = web.filter((w) => !/telelistas/.test(w.consulta)).map((w) => `${w.titulo} ${w.texto} ${w.url}`).join(" ");
     const cands = achaCnpjs(textos).slice(0, 4);
@@ -406,6 +473,16 @@ async function enriquecer(p: Row): Promise<{ patch: Row; fontes: Fontes }> {
     const fonte = /telelistas/.test(w.url) || /telelistas/.test(w.consulta) ? "Telelistas" : "Google";
     achaTelefones(`${w.titulo} ${w.texto}`).slice(0, 3).forEach((t) => add(t, "telefone", fonte));
     achaEmails(`${w.titulo} ${w.texto}`).slice(0, 2).forEach((e) => add(e, "email", fonte));
+  }
+  // Ainda sem telefone? Só então tenta o Telelistas (via busca na web). Antes disso, nenhuma busca extra.
+  if (p.cnpj && !contatos.some((c) => c.tipo === "telefone")) {
+    try {
+      const w2 = await buscaWeb([qTelelistas]);
+      for (const w of w2) {
+        const rel = prop.length ? prop.filter((t) => norm(`${w.titulo} ${w.texto}`).includes(t)).length >= Math.min(2, prop.length) : true;
+        if (rel) achaTelefones(`${w.titulo} ${w.texto}`).slice(0, 3).forEach((t) => add(t, "telefone", "Telelistas"));
+      }
+    } catch { /* melhor esforço */ }
   }
   patch.contatos = contatos;
   patch.telefones = contatos.filter((c) => c.tipo === "telefone").map((c) => c.valor);
@@ -450,7 +527,9 @@ async function ciclo(): Promise<Row> {
   const feitosHoje = await contar(`hunter_prospectos?enriquecido_em=gte.${encodeURIComponent(desde)}&select=id`);
   const buscasHoje = await contar(`hunter_radar_log?modo=eq.descobrir&em=gte.${encodeURIComponent(desde)}&select=id`);
   const log: Row = { modo: "ciclo", novos: 0, enriquecidos: 0, fontes: {}, item: "" };
-  if (pend < 25 && buscasHoje < BUSCAS_DIA) {
+  // Modo pago (opcional): só enquanto o teto diário não acabar; sem RADAR_PAGO=1 o APIFY fica vazio e nada é cobrado.
+  APIFY = APIFY_TOKEN && feitosHoje < LIMITE_PAGO_DIA ? APIFY_TOKEN : "";
+  if (APIFY && pend < 25 && buscasHoje < BUSCAS_DIA) {
     const d = await descobrir();
     log.item = d.item; log.novos = d.novos; log.fontes = { ...d.fontes };
     await db("hunter_radar_log", "POST", { modo: "descobrir", item: d.item, novos: d.novos, fontes: d.fontes, ms: Date.now() - t0 }, "return=minimal");
@@ -470,6 +549,7 @@ serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({}));
     const modo = b.modo ?? "ciclo";
+    APIFY = APIFY_TOKEN; // pedidos manuais: vazio (grátis) a não ser que RADAR_PAGO=1
     if (modo === "semear") return J({ ok: true, itens: await semear() });
     if (modo === "descobrir") {
       const t0 = Date.now();
