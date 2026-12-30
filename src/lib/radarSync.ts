@@ -33,10 +33,15 @@ export async function sincronizarIdeal(): Promise<ResultadoSync> {
   // zonas dos municípios/bairros que ainda não foram traduzidos (mesma regra do mapa)
   const pares = await supabase.rpc("radar_pares_zona", { p_limite: 3000 });
   if (pares.error) throw new Error(pares.error.message);
-  const zonas = ((pares.data ?? []) as { uf: string; municipio: string; municipio_norm: string; bairro: string; bairro_norm: string }[]).map((p) => {
+  // Grafias diferentes podem virar a mesma chave (sem acento): o banco recusa a mesma chave duas vezes no mesmo lote.
+  const porChave = new Map<string, { uf: string; municipio_norm: string; bairro_norm: string; zona: string; zona_norm: string }>();
+  for (const p of (pares.data ?? []) as { uf: string; municipio: string; municipio_norm: string; bairro: string; bairro_norm: string }[]) {
+    const k = `${p.uf}|${p.municipio_norm}|${p.bairro_norm}`;
+    if (porChave.has(k)) continue;
     const z = localizar({ bairro: p.bairro, cidade: p.municipio, uf: p.uf }).zona;
-    return { uf: p.uf, municipio_norm: p.municipio_norm, bairro_norm: p.bairro_norm, zona: z, zona_norm: norm(z) };
-  });
+    porChave.set(k, { uf: p.uf, municipio_norm: p.municipio_norm, bairro_norm: p.bairro_norm, zona: z, zona_norm: norm(z) });
+  }
+  const zonas = [...porChave.values()];
   for (let i = 0; i < zonas.length; i += 500) {
     const r = await supabase.from("radar_zonas").upsert(zonas.slice(i, i + 500), { onConflict: "uf,municipio_norm,bairro_norm" });
     if (r.error) throw new Error(r.error.message);

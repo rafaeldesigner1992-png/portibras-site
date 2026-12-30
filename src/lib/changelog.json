@@ -1,5 +1,14 @@
 [
   {
+    "numero": 283,
+    "data": "2026-12-30",
+    "titulo": "Radar: correção ao sincronizar zonas",
+    "hash": "",
+    "itens": [
+      "Sincronização do cliente ideal não falha mais quando o mesmo bairro aparece com grafias diferentes"
+    ]
+  },
+  {
     "numero": 282,
     "data": "2026-12-30",
     "titulo": "Radar: correção de lentidão e erros visíveis",
