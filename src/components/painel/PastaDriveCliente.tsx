@@ -77,10 +77,10 @@ export function PastaDriveCliente({ clienteId, aoMudar }: { clienteId: string; a
 // Selo laranja: "Vinculado ao Drive" / "Não vinculado ao Drive"
 export function SeloDrive({ vinculado, pasta, className = "" }: { vinculado: boolean; pasta?: string | null; className?: string }) {
   const base = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:text-xs";
-  const cor = vinculado ? "border-orange-300 bg-orange-100 text-orange-800" : "border-dashed border-orange-300 bg-orange-50 text-orange-600";
-  const txt = vinculado ? "Vinculado ao Drive" : "Não vinculado ao Drive";
+  const cor = vinculado ? "border-green-200 bg-green-50 text-green-700" : "border-dashed border-orange-300 bg-orange-50 text-orange-600";
+  const txt = vinculado ? "Drive" : "Não vinculado ao Drive";
   if (vinculado && pasta) {
-    return <a href={`https://drive.google.com/drive/folders/${pasta}`} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className={`${base} ${cor} hover:bg-orange-200 ${className}`} title="Abrir a pasta do cliente no Drive">{txt}</a>;
+    return <a href={`https://drive.google.com/drive/folders/${pasta}`} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className={`${base} ${cor} hover:bg-green-100 ${className}`} title="Pasta vinculada — abrir no Drive do cliente no Drive">{txt}</a>;
   }
   return <span className={`${base} ${cor} ${className}`}>{txt}</span>;
 }

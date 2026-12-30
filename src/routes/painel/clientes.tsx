@@ -15,6 +15,7 @@ import { MapaCliente } from "@/components/painel/MapaCliente";
 import { ServicosDoCliente } from "@/components/painel/ServicosDoCliente";
 import { PastaDriveCliente, SeloDrive } from "@/components/painel/PastaDriveCliente";
 import { garantirPastaDrive } from "@/lib/campoRelatorio";
+import { carregarRankingLtv } from "@/lib/ltv";
 import { detectarDuplicados, ModalDuplicados, type InfoDuplicado, type ClienteDup } from "@/components/painel/DuplicadosClientes";
 
 export const Route = createFileRoute("/painel/clientes")({
@@ -329,15 +330,21 @@ function FormCliente({
 
 // ── Card de Cliente (linha na lista) ──────────────────────────────────────────
 
-function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver }: {
+function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver, classe }: {
   cliente: Cliente;
   duplicado?: InfoDuplicado;
   onResolver?: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onClick: () => void;
+  classe?: "A" | "B" | "C" | "-";
 }) {
   const st = STATUS_CLIENTE[cliente.status];
+  const seloLtv = classe && classe !== "-" ? (
+    <span title={`Classe ${classe} no LTV (curva ABC por receita)`}
+      className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+        classe === "A" ? "bg-emerald-100 text-emerald-700" : classe === "B" ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-500")}>LTV {classe}</span>
+  ) : null;
   return (
     <div
       onClick={onClick}
@@ -355,6 +362,7 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver 
         <span className="mt-1 flex flex-wrap items-center gap-1 sm:hidden">
           <span className={cn("inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium", st.cor)}>{st.label}</span>
           <SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} />
+          {seloLtv}
         </span>
         {duplicado && (
           <p className="mt-1 text-[11px] font-semibold text-amber-700">
@@ -374,6 +382,7 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver 
         )}
         <span className={cn("hidden rounded-full border px-2.5 py-0.5 text-xs font-medium sm:inline", st.cor)}>{st.label}</span>
         <span className="hidden sm:inline"><SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} /></span>
+        {seloLtv && <span className="hidden sm:inline">{seloLtv}</span>}
         <button onClick={e => { e.stopPropagation(); onEdit(); }} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors">
           <Pencil className="h-3.5 w-3.5" />
         </button>
@@ -1037,6 +1046,7 @@ function ClientesPage() {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<string>("todos");
   // Clientes com contrato ativo: ids (contratos do sistema) e nomes normalizados (contratos do Conta Azul)
+  const [classeLtv, setClasseLtv] = useState<Record<string, "A" | "B" | "C" | "-">>({});
   const [contrAtivos, setContrAtivos] = useState<{ ids: Set<string>; nomes: Set<string> }>({ ids: new Set(), nomes: new Set() });
 
   const [modalAberto, setModalAberto] = useState(false);
@@ -1059,6 +1069,12 @@ function ClientesPage() {
     if (error) setErro(error.message);
     else setClientes(data || []);
     setCarregando(false);
+    // Classe LTV (A/B/C) de cada cliente, em segundo plano
+    if (data?.length) carregarRankingLtv(data as never).then(r => {
+      const m: Record<string, "A" | "B" | "C" | "-"> = {};
+      r.linhas.forEach(l => { m[l.cliente_id] = l.classe; });
+      setClasseLtv(m);
+    }).catch(() => {});
     // Contratos ativos (mesma regra da aba Contratos da Logística: não desativado e não encerrado/cancelado)
     try {
       const norm = (t: string) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -1288,6 +1304,7 @@ function ClientesPage() {
                   onEdit={() => abrirEditar(c)}
                   onDelete={() => excluir(c.id)}
                   duplicado={duplicados.get(c.id)}
+                  classe={classeLtv[c.id]}
                   onResolver={() => setResolvendo(duplicados.get(c.id)!)}
                   onClick={() => { setAbaInicial("dados"); setClienteSelecionado(clienteSelecionado?.id === c.id ? null : c); }}
                 />

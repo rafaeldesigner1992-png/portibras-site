@@ -1,5 +1,15 @@
 [
   {
+    "numero": 270,
+    "data": "2026-12-30",
+    "titulo": "Clientes: selo Drive verde e selo LTV (A/B/C)",
+    "hash": "",
+    "itens": [
+      "Pasta vinculada agora mostra só \"Drive\" na mesma cor do \"Ativo\"; sem vínculo continua \"Não vinculado ao Drive\"",
+      "Cada cliente mostra o selo LTV A, B ou C na linha (curva ABC por receita)"
+    ]
+  },
+  {
     "numero": 269,
     "data": "2026-12-30",
     "titulo": "Banco de Clientes: filtro de Contrato ativo",
