@@ -7,6 +7,7 @@ import {
   Star, Ban, MessageSquare, ChevronDown, ChevronUp, Clock, List,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import RadarClientes from "@/components/painel/RadarClientes";
 
 export const Route = createFileRoute("/painel/hunter")({
   component: HunterPage,
@@ -166,7 +167,7 @@ function ApifyUsageBadge() {
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export default function HunterPage() {
-  const [aba, setAba] = useState<"buscar" | "campanhas">("buscar");
+  const [aba, setAba] = useState<"buscar" | "campanhas" | "radar">("radar");
 
   // Fluxo de busca
   const [etapa, setEtapa]                         = useState<"cidade"|"bairro"|"segmento"|"resultados">("cidade");
@@ -400,10 +401,17 @@ export default function HunterPage() {
               aba === "campanhas" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
             <List className="h-4 w-4" /> Campanhas
           </button>
+          <button onClick={() => setAba("radar")}
+            className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+              aba === "radar" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
+            <Target className="h-4 w-4" /> Novos clientes
+          </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-8 py-6 max-w-3xl mx-auto w-full">
+      <div className={cn("flex-1 overflow-y-auto px-4 sm:px-8 py-6 mx-auto w-full", aba === "radar" ? "max-w-5xl" : "max-w-3xl")}>
+
+        {aba === "radar" && <RadarClientes />}
 
         {/* ═══════ ABA: NOVA BUSCA ═══════ */}
         {aba === "buscar" && (

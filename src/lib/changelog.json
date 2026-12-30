@@ -1,5 +1,18 @@
 [
   {
+    "numero": 280,
+    "data": "2026-12-30",
+    "titulo": "Radar de novos clientes no Hunter e editor do cliente ideal",
+    "hash": "",
+    "itens": [
+      "Hunter ganhou a aba Novos clientes: ranking de enquadramento (0 a 100) com CNPJ, contatos, notícias e situação na CBMERJ",
+      "Robô (função hunter-radar) busca prédios no OpenStreetMap e Google Maps, acha o CNPJ conferindo o endereço, contatos (site, Receita, Telelistas via Google) e notícias; roda a cada 5 min pelo agendador",
+      "CBMERJ: consulta por CNPJ assistida (a página exige verificação humana); resultado entra na nota",
+      "Cliente ideal: editor para completar ano do prédio, quem decide, gênero, aprovação, andares e portas, com opção de colar da planilha",
+      "Card do candidato envia para o CRM com origem Hunter"
+    ]
+  },
+  {
     "numero": 279,
     "data": "2026-12-30",
     "titulo": "Corrige mapa sumindo ao ajustar posição",

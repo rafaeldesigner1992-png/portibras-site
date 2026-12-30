@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { geocodificar } from "@/lib/geocodificar";
 
+import CompletarPerfil from "@/components/painel/CompletarPerfil";
 const MapaReal = lazy(() => import("@/components/painel/MapaReal"));
 
 export const Route = createFileRoute("/painel/maquina-clientes")({ component: MaquinaClientes });
@@ -378,6 +379,7 @@ function MaquinaClientes() {
             <QuadroIdeal titulo="Cliente ideal para fechar pedido" icone={Crosshair} ideal={ideais.pedido} cor="bg-green-100 text-green-700" />
             <QuadroIdeal titulo="Cliente ideal para contrato" icone={FileSignature} ideal={ideais.contrato} cor="bg-amber-100 text-amber-700" />
           </div>
+          <CompletarPerfil dados={dados!} onSalvo={() => { invalidarCache(); carregar(true); }} />
           <p className="text-[11px] text-gray-400">“Vezes acima da média” compara a taxa do grupo com a taxa geral. Quanto mais clientes no grupo, mais confiável. Fatores com poucos clientes não aparecem.</p>
         </>
       )}
