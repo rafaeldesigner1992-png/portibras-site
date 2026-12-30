@@ -6,7 +6,7 @@ import {
   Building2, Plus, Search, Phone, Mail, MapPin, Users,
   ChevronRight, X, Check, Pencil, Trash2, AlertCircle,
   FileText, Wrench, ChevronDown, ChevronUp, History, Loader2,
-  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, FileText, GitMerge, TrendingUp, ClipboardCheck,
+  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, GitMerge, TrendingUp, ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
