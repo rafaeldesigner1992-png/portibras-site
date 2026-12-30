@@ -342,7 +342,7 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver,
   const st = STATUS_CLIENTE[cliente.status];
   const seloLtv = classe && classe !== "-" ? (
     <span title={`Classe ${classe} no LTV (curva ABC por receita)`}
-      className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+      className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold sm:h-6 sm:px-2.5 sm:text-xs leading-none",
         classe === "A" ? "bg-emerald-100 text-emerald-700" : classe === "B" ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-500")}>LTV {classe}</span>
   ) : null;
   return (
@@ -380,9 +380,9 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver,
         {cliente.sindico && (
           <span className="hidden text-xs text-gray-400 sm:block"><Users className="inline h-3 w-3 mr-1" />{cliente.sindico}</span>
         )}
-        <span className={cn("hidden rounded-full border px-2.5 py-0.5 text-xs font-medium sm:inline", st.cor)}>{st.label}</span>
-        <span className="hidden sm:inline"><SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} /></span>
-        {seloLtv && <span className="hidden sm:inline">{seloLtv}</span>}
+        <span className={cn("hidden h-6 items-center rounded-full border px-2.5 text-xs font-medium leading-none sm:inline-flex", st.cor)}>{st.label}</span>
+        <span className="hidden sm:inline-flex"><SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} className="h-6 !px-2.5 !py-0 !text-xs font-medium leading-none" /></span>
+        {seloLtv && <span className="hidden sm:inline-flex">{seloLtv}</span>}
         <button onClick={e => { e.stopPropagation(); onEdit(); }} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors">
           <Pencil className="h-3.5 w-3.5" />
         </button>
