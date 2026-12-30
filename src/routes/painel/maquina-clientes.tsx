@@ -166,9 +166,10 @@ function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
   const [copiado, setCopiado] = useState(false);
   const parar = useRef(false);
   const cs = dados.clientes;
-  const conferidos = cs.filter((c) => c.geoVersao === 2 && c.lat != null).length;
-  const falhas = cs.filter((c) => c.geoVersao === 2 && c.lat == null).length;
-  const aFazer = cs.filter((c) => c.geoVersao !== 2);
+  const conferidos = cs.filter((c) => (c.geoVersao ?? 0) >= 3 && c.lat != null).length;
+  const exatos = cs.filter((c) => c.geoFonte === "numero" || c.geoFonte === "manual").length;
+  const falhas = cs.filter((c) => (c.geoVersao ?? 0) >= 3 && c.lat == null).length;
+  const aFazer = cs.filter((c) => c.geoFonte !== "manual" && (c.geoVersao ?? 0) < 3);
   if (!dados.geoV2) {
     return (
       <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -181,7 +182,7 @@ function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
     );
   }
   const rodar = async (incluirFalhas: boolean) => {
-    const fila = cs.filter((c) => c.geoVersao !== 2 || (incluirFalhas && c.lat == null));
+    const fila = cs.filter((c) => c.geoFonte !== "manual" && ((c.geoVersao ?? 0) < 3 || (incluirFalhas && c.lat == null)));
     parar.current = false; setRod(true); setFeito(0); setFalhou(0); setTotal(fila.length);
     const memo = new Map<string, Awaited<ReturnType<typeof geocodificar>>>();
     let f = 0, erroGravar = "";
@@ -192,8 +193,8 @@ function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
       if (g === undefined) { g = await geocodificar({ cnpj: c.cnpj, cep: c.cep, endereco: c.endereco, bairro: c.bairro, cidade: c.cidadeOrig, uf: c.uf }); memo.set(chave, g); }
       const agora = new Date().toISOString();
       const { error } = g
-        ? await supabase.from("clientes").update({ lat: g.lat, lng: g.lng, geo_fonte: g.fonte, geo_em: agora, geo_versao: 2, geo_endereco: g.endereco, geo_bairro: g.bairro }).eq("id", c.id)
-        : await supabase.from("clientes").update({ lat: null, lng: null, geo_fonte: "falhou", geo_em: agora, geo_versao: 2 }).eq("id", c.id);
+        ? await supabase.from("clientes").update({ lat: g.lat, lng: g.lng, geo_fonte: g.fonte, geo_em: agora, geo_versao: 3, geo_endereco: g.endereco, geo_bairro: g.bairro }).eq("id", c.id)
+        : await supabase.from("clientes").update({ lat: null, lng: null, geo_fonte: "falhou", geo_em: agora, geo_versao: 3 }).eq("id", c.id);
       if (!g) { f++; setFalhou(f); }
       if (error) { erroGravar = error.message; break; }
       setFeito(i + 1);
@@ -205,9 +206,9 @@ function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-900">
       <Navigation className="h-4 w-4 shrink-0" />
-      {rod ? <span className="font-semibold">Conferindo pelo CNPJ… {feito} de {total}{falhou ? ` · ${falhou} sem endereço achado` : ""}. Pode deixar esta página aberta.</span>
-        : <span><b>{conferidos}</b> clientes no mapa, conferidos pelo CNPJ{aFazer.length ? <> · <b>{aFazer.length}</b> a localizar ou revisar</> : null}{falhas ? <> · {falhas} não encontrados</> : null}.</span>}
-      {!rod && aFazer.length > 0 && <button onClick={() => rodar(false)} className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white">Localizar e revisar pelo CNPJ</button>}
+      {rod ? <span className="font-semibold">Localizando pelo endereço da Receita… {feito} de {total}{falhou ? ` · ${falhou} sem endereço achado` : ""}. Pode deixar esta página aberta.</span>
+        : <span><b>{conferidos}</b> clientes no mapa, <b>{exatos}</b> com a porta exata{aFazer.length ? <> · <b>{aFazer.length}</b> a localizar ou revisar</> : null}{falhas ? <> · {falhas} não encontrados</> : null}.</span>}
+      {!rod && aFazer.length > 0 && <button onClick={() => rodar(false)} className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white">Localizar com precisão</button>}
       {!rod && aFazer.length === 0 && falhas > 0 && <button onClick={() => rodar(true)} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Tentar de novo os {falhas} não encontrados</button>}
       {rod && <button onClick={() => { parar.current = true; }} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Pausar</button>}
       {!rod && aFazer.length > 0 && <span className="text-[11px] text-green-800/80">Leva uns 2 a 3 segundos por cliente, uma vez só; o resultado fica salvo.</span>}
@@ -291,7 +292,7 @@ function MaquinaClientes() {
               {vista === "real" ? (
                 <>
                   <Suspense fallback={<div className="flex h-[420px] items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-500 sm:h-[520px]"><Loader2 className="h-4 w-4 animate-spin" />Abrindo o mapa…</div>}>
-                    <MapaReal clientes={info.cs} colorir={colorir} zonaSel={sel} />
+                    <MapaReal clientes={info.cs} colorir={colorir} zonaSel={sel} onAjustar={async (id, lat, lng) => { const { error } = await supabase.from("clientes").update({ lat, lng, geo_fonte: "manual", geo_em: new Date().toISOString(), geo_versao: 3 }).eq("id", id); if (error) alert("Não consegui salvar: " + error.message); else { invalidarCache(); carregar(true); } }} />
                   </Suspense>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-600">
                     {colorir === "zona" ? ZONAS_CAPITAL.concat(["Niterói e São Gonçalo", "Baixada Fluminense", "Interior e Lagos (RJ)", "Outros estados"] as never).filter((z) => info.mapa.get(z)).map((z) => (

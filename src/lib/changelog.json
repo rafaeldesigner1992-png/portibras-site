@@ -1,5 +1,17 @@
 [
   {
+    "numero": 278,
+    "data": "2026-12-30",
+    "titulo": "Mapa preciso: porta exata, satélite e ajuste manual",
+    "hash": "",
+    "itens": [
+      "Localização usa rua + número do cadastro (dados da Receita) e cruza com a coordenada do CEP; ponto suspeito é descartado",
+      "Cada pino mostra a precisão: porta exata, rua, CEP, bairro ou marcado por você",
+      "Botão Satélite no mapa para conferir o prédio",
+      "Pino com 'Ajustar posição no mapa': você clica no local exato e fica salvo (nunca é sobrescrito)"
+    ]
+  },
+  {
     "numero": 277,
     "data": "2026-12-30",
     "titulo": "Mapa conferido pelo CNPJ e atalhos para os clientes",
