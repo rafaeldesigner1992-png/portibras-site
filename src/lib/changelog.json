@@ -1,5 +1,16 @@
 [
   {
+    "numero": 273,
+    "data": "2026-12-30",
+    "titulo": "Clientes: cadastro do cliente em tela inteira",
+    "hash": "",
+    "itens": [
+      "Ao clicar no cliente, o cadastro abre em tela inteira, com conteúdo centralizado e largura confortável em computador, tablet e celular",
+      "Aba Dados em cartões (2 colunas no computador, 1 no celular); abas rolam na horizontal no celular",
+      "Botões Editar e Fechar no topo; a tecla Esc também fecha"
+    ]
+  },
+  {
     "numero": 272,
     "data": "2026-12-30",
     "titulo": "Clientes: tempo sem serviço pela data do último serviço/nota",
