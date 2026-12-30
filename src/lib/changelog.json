@@ -1,5 +1,14 @@
 [
   {
+    "numero": 276,
+    "data": "2026-12-30",
+    "titulo": "Mapa: corrige fundo do mapa",
+    "hash": "",
+    "itens": [
+      "Fundo do mapa trocado para o OpenStreetMap (o anterior passou a exigir chave e mostrava marca d'água)"
+    ]
+  },
+  {
     "numero": 275,
     "data": "2026-12-30",
     "titulo": "Máquina de Clientes: mapa real dos clientes",

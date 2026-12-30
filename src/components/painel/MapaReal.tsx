@@ -20,8 +20,8 @@ export default function MapaReal({ clientes, colorir, zonaSel }: { clientes: Cli
       const Lf = (L as unknown as { default?: typeof L }).default ?? L;
       if (!mapa.current) {
         const m = Lf.map(el.current, { preferCanvas: true, zoomControl: true, attributionControl: true }).setView([-22.95, -43.3], 11);
-        Lf.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-          subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap · © CARTO",
+        Lf.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19, attribution: "© OpenStreetMap",
         }).addTo(m);
         mapa.current = m;
       }
