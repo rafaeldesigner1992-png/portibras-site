@@ -89,6 +89,8 @@ begin
        and (cardinality(v_ufs) = 0 or r.uf = any (v_ufs))
        and (cardinality(v_muns) = 0 or r.municipio_norm = any (v_muns))
        and not exists (select 1 from public.hunter_prospectos h where h.cnpj = r.cnpj)
+       -- fora galerias, shoppings, vilas/casas, lotes etc.: não têm porta corta-fogo
+       and coalesce(r.nome, '') || ' ' || coalesce(r.razao, '') !~* '\m(galerias?|shoppings?|vilas|villas|village|villages|casas|chac.ras?|loteamento|lotes|sitio|haras|fazenda|garagens?)\M'
   ),
   attrs as (
     select a.cnpj, 'Zona'::text as dim, z.zona_norm as v

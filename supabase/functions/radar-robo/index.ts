@@ -261,7 +261,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   _filaGeo = r.then(() => sleep(1100), () => sleep(1100));
   return r;
 }
-export type Geo = { lat: number; lng: number; nivel: "numero" | "rua"; andares: number | null; ano: number | null };
+export type Geo = { lat: number; lng: number; nivel: "numero" | "rua"; andares: number | null; ano: number | null; area: number | null };
 export function lerPredioOsm(elementos: any[]): { andares: number | null; ano: number | null } {
   let andares: number | null = null, ano: number | null = null;
   for (const el of elementos) {
@@ -271,6 +271,65 @@ export function lerPredioOsm(elementos: any[]): { andares: number | null; ano: n
     if (ano == null && a > 1800 && a <= new Date().getFullYear()) ano = a;
   }
   return { andares, ano };
+}
+// Área (m²) de um polígono do OpenStreetMap, em metros planos ao redor do próprio polígono
+type Pt = { lat: number; lon: number };
+export function areaPoligono(g: Pt[]): number {
+  if (!g || g.length < 3) return 0;
+  const lat0 = g.reduce((a, x) => a + x.lat, 0) / g.length, lon0 = g.reduce((a, x) => a + x.lon, 0) / g.length;
+  const k = Math.cos((lat0 * Math.PI) / 180);
+  const xy = g.map((x) => [(x.lon - lon0) * 111320 * k, (x.lat - lat0) * 110540]);
+  let a = 0;
+  for (let i = 0; i < xy.length; i++) { const [x1, y1] = xy[i], [x2, y2] = xy[(i + 1) % xy.length]; a += x1 * y2 - x2 * y1; }
+  return Math.abs(a) / 2;
+}
+function dentro(pt: Pt, g: Pt[]): boolean {
+  let d = false;
+  for (let i = 0, j = g.length - 1; i < g.length; j = i++) {
+    if ((g[i].lat > pt.lat) !== (g[j].lat > pt.lat) && pt.lon < ((g[j].lon - g[i].lon) * (pt.lat - g[i].lat)) / (g[j].lat - g[i].lat) + g[i].lon) d = !d;
+  }
+  return d;
+}
+function contornos(el: any): Pt[][] {
+  if (Array.isArray(el.geometry)) return [el.geometry];
+  return (el.members ?? []).filter((m: any) => m.role === "outer" && Array.isArray(m.geometry)).map((m: any) => m.geometry);
+}
+// Escolhe, entre as construções ao redor, a que contém o ponto (ou a mais próxima, até ~25 m) e lê andares, ano e área da base.
+// Só usa as marcações dessa construção: o vizinho não empresta andares nem ano.
+export function lerPredio(elementos: any[], pt: Pt): { andares: number | null; ano: number | null; area: number | null } {
+  let melhor: { el: any; d: number; area: number } | null = null;
+  for (const el of elementos) {
+    const cs = contornos(el); if (!cs.length) continue;
+    const area = cs.reduce((a, c) => a + areaPoligono(c), 0);
+    let d = Infinity;
+    if (cs.some((c) => dentro(pt, c))) d = 0;
+    else for (const c of cs) for (const v of c) { const dm = Math.hypot((v.lat - pt.lat) * 110540, (v.lon - pt.lon) * 111320 * Math.cos((pt.lat * Math.PI) / 180)); if (dm < d) d = dm; }
+    if (d <= 25 && (!melhor || d < melhor.d || (d === melhor.d && area > melhor.area))) melhor = { el, d, area };
+  }
+  if (!melhor) return { andares: null, ano: null, area: null };
+  const t = melhor.el.tags ?? {};
+  const lv = parseInt(t["building:levels"] ?? ""); const a = parseInt(String(t.start_date ?? "").slice(0, 4));
+  return {
+    andares: Number.isFinite(lv) && lv > 0 && lv < 120 ? lv : null,
+    ano: a > 1800 && a <= new Date().getFullYear() ? a : null,
+    area: melhor.area >= 20 ? Math.round(melhor.area) : null,
+  };
+}
+
+// Este prédio provavelmente tem porta corta-fogo? Pela altura (andares) e, sem ela, pelo nome.
+// Regra prática do painel: 4+ andares = provável; 3 = talvez; 1–2 = improvável. Não substitui o decreto vigente do CBMERJ (ainda não conferido).
+export const NOME_SEM_PORTA = /\b(galerias?|shoppings?|vilas|villas|village|villages|casas|chac.ras?|loteamento|lotes|s[ií]tio|haras|fazenda|garagens?)\b/i;
+export function portaCf(nome: string, razao: string | null, andares: number | null): { v: "sim" | "talvez" | "nao" | "desconhecido"; motivo: string } {
+  if (andares != null) {
+    if (andares >= 4) return { v: "sim", motivo: `${andares} andares` };
+    if (andares === 3) return { v: "talvez", motivo: "3 andares" };
+    return { v: "nao", motivo: `só ${andares} andar${andares > 1 ? "es" : ""}` };
+  }
+  const t = `${nome} ${razao ?? ""}`;
+  const m = t.match(NOME_SEM_PORTA);
+  if (m) return { v: "nao", motivo: `o nome indica "${m[1].toLowerCase()}"` };
+  if (/\b(edif[ií]cio|ed\.|torre|bloco|empresarial)\b/i.test(t)) return { v: "talvez", motivo: "nome de edifício; andares ainda não encontrados" };
+  return { v: "desconhecido", motivo: "andares ainda não encontrados" };
 }
 async function geoOsm(p: Row): Promise<Geo | null> {
   const rua = String(p.endereco ?? "").trim(), num = String(p.numero ?? "").trim();
@@ -286,15 +345,15 @@ async function geoOsm(p: Row): Promise<Geo | null> {
     if (j?.[0]) { pt = { lat: Number(j[0].lat), lng: Number(j[0].lon), nivel: t.nivel }; break; }
   }
   if (!pt || !Number.isFinite(pt.lat)) return null;
-  let andares: number | null = null, ano: number | null = null;
+  let andares: number | null = null, ano: number | null = null, area: number | null = null;
   if (pt.nivel === "numero") { // só procura o prédio quando o ponto é do número exato
     try {
-      const q = `[out:json][timeout:20];(way(around:30,${pt.lat},${pt.lng})["building"];relation(around:30,${pt.lat},${pt.lng})["building"];);out tags 8;`;
+      const q = `[out:json][timeout:25];(way(around:30,${pt.lat},${pt.lng})["building"];relation(around:30,${pt.lat},${pt.lng})["building"];);out tags geom 8;`;
       const r = await serial(() => baixar("https://overpass-api.de/api/interpreter", 30000, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA_APP } }));
-      if (r.ok) ({ andares, ano } = lerPredioOsm((await r.json()).elements ?? []));
+      if (r.ok) ({ andares, ano, area } = lerPredio((await r.json()).elements ?? [], { lat: pt.lat, lon: pt.lng }));
     } catch { /* sem altura/ano: segue só com a posição */ }
   }
-  return { ...pt, andares, ano };
+  return { ...pt, andares, ano, area };
 }
 
 // ── classificação ────────────────────────────────────────────────────────────
@@ -426,15 +485,21 @@ async function enriquecer(p: Row): Promise<{ patch: Row; fontes: Fontes }> {
   const not$ = noticias(p).then((n) => { patch.noticias = n; patch.sinais = Array.from(new Set(n.flatMap((x) => x.sinais))); fontes.noticias = { ok: true, n: n.length }; }).catch((e) => { fontes.noticias = { ok: false, erro: msg(e) }; });
   const site$ = p.website ? contatosDoSite(p.website).then((c) => { (patch as any)._site = c; fontes.site = { ok: true, n: c.emails.length + c.tels.length }; }).catch((e) => { fontes.site = { ok: false, erro: msg(e) }; }) : Promise.resolve();
   // posição, andares e ano do prédio (OpenStreetMap, grátis); só preenche o que ainda não se sabe
-  const geo$ = (p.lat == null || p.andares == null || p.ano_construcao == null) ? geoOsm(p).then((g) => {
+  const geo$ = (p.lat == null || p.andares == null || p.ano_construcao == null || p.area_m2 == null) ? geoOsm(p).then((g) => {
     if (!g) { fontes.geo = { ok: false, erro: "endereço não localizado no OpenStreetMap" }; return; }
     if (p.lat == null) { patch.lat = g.lat; patch.lng = g.lng; }
     if (p.andares == null && g.andares != null) patch.andares = g.andares;
     if (p.ano_construcao == null && g.ano != null) patch.ano_construcao = g.ano;
+    if (p.area_m2 == null && g.area != null) patch.area_m2 = g.area;
     patch.fontes = Array.from(new Set([...(p.fontes ?? []), "osm"]));
-    fontes.geo = { ok: true, n: 1 + (g.andares != null ? 1 : 0) + (g.ano != null ? 1 : 0) };
+    fontes.geo = { ok: true, n: 1 + (g.andares != null ? 1 : 0) + (g.ano != null ? 1 : 0) + (g.area != null ? 1 : 0) };
   }).catch((e) => { fontes.geo = { ok: false, erro: msg(e) }; }) : Promise.resolve();
   await Promise.all([web$, not$, site$, geo$]);
+
+  // porta corta-fogo provável? (altura do prédio, ou o nome quando a altura não existe no mapa)
+  const pcf = portaCf(p.nome, p.razao_social, patch.andares ?? p.andares ?? null);
+  patch.porta_cf = pcf.v; patch.porta_cf_motivo = pcf.motivo;
+  if (pcf.v === "nao" && p.porta_cf !== "nao" && p.status === "novo") { patch.status = "descartado"; patch.motivo = `Sem porta corta-fogo provável: ${pcf.motivo}`; }
 
   // 1) CNPJ: candidatos achados na web, conferidos contra o endereço (não se aplica a quem veio da Receita)
   let rec: Receita | null = null; let conf = -1;

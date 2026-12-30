@@ -6,7 +6,7 @@ export type Contato = { valor: string; tipo: "telefone" | "email"; fonte: string
 export type Noticia = { titulo: string; url: string; data: string | null; fonte: string; sinais: string[] };
 export type Prospecto = {
   id: string; nome: string; tipo: string | null; categoria: string | null; endereco: string | null; numero: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null;
-  lat: number | null; lng: number | null; andares: number | null; ano_construcao: number | null; maps_url: string | null; website: string | null; rating: number | null; reviews: number | null; fontes: string[] | null;
+  lat: number | null; lng: number | null; andares: number | null; area_m2: number | null; porta_cf: "sim" | "talvez" | "nao" | "desconhecido" | null; porta_cf_motivo: string | null; ano_construcao: number | null; maps_url: string | null; website: string | null; rating: number | null; reviews: number | null; fontes: string[] | null;
   cnpj: string | null; razao_social: string | null; situacao: string | null; data_abertura: string | null; cnae: string | null; porte: string | null; cnpj_confianca: number | null;
   contatos: Contato[] | null; noticias: Noticia[] | null; sinais: string[] | null;
   cbmerj_status: string | null; cbmerj_valor: number | null; cbmerj_obs: string | null; cbmerj_em: string | null;

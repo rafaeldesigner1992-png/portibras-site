@@ -27,7 +27,7 @@ export default function RadarClientes() {
   const [diag, setDiag] = useState(false);
   const [busca, setBusca] = useState(""); const [zona, setZona] = useState(""); const [tipo, setTipo] = useState("");
   const [status, setStatus] = useState("novo"); const [soContato, setSoContato] = useState(false); const [soCnpj, setSoCnpj] = useState(false); const [minimo, setMinimo] = useState(0);
-  const [bairroNovo, setBairroNovo] = useState("");
+  const [bairroNovo, setBairroNovo] = useState(""); const [porta, setPorta] = useState("");
   const [lim, setLim] = useState(25);
 
   const carregar = useCallback(async () => {
@@ -53,8 +53,8 @@ export default function RadarClientes() {
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return ranking.filter(({ p, s }) => (status === "todos" || p.status === status) && (!zona || s.zona === zona) && (!tipo || p.tipo === tipo) && s.score >= minimo
-      && (!soContato || (p.contatos ?? []).length > 0) && (!soCnpj || !!p.cnpj) && (!q || `${p.nome} ${p.bairro ?? ""} ${p.cnpj ?? ""} ${p.endereco ?? ""}`.toLowerCase().includes(q)));
-  }, [ranking, busca, zona, tipo, status, soContato, soCnpj, minimo]);
+      && (!porta || (porta === "sim" ? p.porta_cf === "sim" : p.porta_cf === "sim" || p.porta_cf === "talvez")) && (!soContato || (p.contatos ?? []).length > 0) && (!soCnpj || !!p.cnpj) && (!q || `${p.nome} ${p.bairro ?? ""} ${p.cnpj ?? ""} ${p.endereco ?? ""}`.toLowerCase().includes(q)));
+  }, [ranking, busca, zona, tipo, status, porta, soContato, soCnpj, minimo]);
 
   const k = useMemo(() => {
     const it = itens ?? []; const hoje = new Date().toISOString().slice(0, 10);
@@ -134,6 +134,7 @@ export default function RadarClientes() {
         <select value={zona} onChange={(e) => setZona(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5"><option value="">Todas as zonas</option>{zonas.map((z) => <option key={z}>{z}</option>)}</select>
         <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5"><option value="">Todos os tipos</option><option value="condominio">Condomínios</option><option value="comercial">Comerciais</option><option value="administradora">Administradoras</option></select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5"><option value="novo">Novos</option><option value="contatado">Contatados</option><option value="convertido">No CRM</option><option value="descartado">Descartados</option><option value="todos">Todos</option></select>
+        <select value={porta} onChange={(e) => setPorta(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5"><option value="">Qualquer porta corta-fogo</option><option value="provavel">Provável ou talvez</option><option value="sim">Só provável (4+ andares)</option></select>
         <select value={minimo} onChange={(e) => setMinimo(+e.target.value)} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5"><option value={0}>Qualquer nota</option><option value={35}>Nota 35+</option><option value={50}>Nota 50+</option><option value={70}>Nota 70+</option></select>
         <label className="flex items-center gap-1 text-gray-600"><input type="checkbox" checked={soContato} onChange={(e) => setSoContato(e.target.checked)} />Com contato</label>
         <label className="flex items-center gap-1 text-gray-600"><input type="checkbox" checked={soCnpj} onChange={(e) => setSoCnpj(e.target.checked)} />Com CNPJ</label>
@@ -178,6 +179,11 @@ function Cartao({ pos, p, s, aberto, onAbrir, mudar, enviarCrm, recarregar, cham
           <span className="mt-1 flex flex-wrap gap-1 text-[10px]">
             {s.idade != null && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{s.idade} anos{s.idadeEstimada ? " (CNPJ)" : ""}</span>}
             {p.andares && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{p.andares} andares</span>}
+            {p.area_m2 && <span title="Área da base do prédio no OpenStreetMap" className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">base {p.area_m2.toLocaleString("pt-BR")} m²{p.andares ? ` · ~${(p.area_m2 * p.andares).toLocaleString("pt-BR")} m² total` : ""}</span>}
+            {p.porta_cf === "sim" && <span title={p.porta_cf_motivo ?? ""} className="rounded bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-800">porta corta-fogo provável</span>}
+            {p.porta_cf === "talvez" && <span title={p.porta_cf_motivo ?? ""} className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">talvez tenha porta CF</span>}
+            {p.porta_cf === "nao" && <span title={p.porta_cf_motivo ?? ""} className="rounded bg-gray-200 px-1.5 py-0.5 text-gray-600">sem porta CF provável</span>}
+            {p.porta_cf === "desconhecido" && <span title={p.porta_cf_motivo ?? ""} className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-500">altura desconhecida</span>}
             {p.cnpj ? <span className="rounded bg-green-100 px-1.5 py-0.5 text-green-800">CNPJ ✓</span> : <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-500">sem CNPJ</span>}
             {tels.length > 0 && <span className="rounded bg-green-100 px-1.5 py-0.5 text-green-800">{tels.length} tel</span>}
             {ems.length > 0 && <span className="rounded bg-green-100 px-1.5 py-0.5 text-green-800">{ems.length} e-mail</span>}
@@ -197,6 +203,7 @@ function Cartao({ pos, p, s, aberto, onAbrir, mudar, enviarCrm, recarregar, cham
             {p.status === "novo" && <button onClick={() => mudar(p, { status: "contatado" })} className="rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">Marcar como contatado</button>}
             {p.status !== "descartado" ? <button onClick={descartar} className="rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">Descartar</button> : <button onClick={() => mudar(p, { status: "novo" })} className="rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">Reativar</button>}
             <button onClick={reprocessar} disabled={ocupado} className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">{ocupado && <Loader2 className="h-3 w-3 animate-spin" />}Buscar de novo</button>
+            {p.lat != null && p.lng != null && <a href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700"><MapPin className="h-3 w-3" />Ver da rua</a>}
             {p.maps_url && <a href={p.maps_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700"><MapPin className="h-3 w-3" />Google Maps</a>}
             {p.website && <a href={p.website.startsWith("http") ? p.website : `https://${p.website}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700"><Globe className="h-3 w-3" />Site</a>}
           </div>

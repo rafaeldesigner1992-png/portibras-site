@@ -1,5 +1,18 @@
 [
   {
+    "numero": 285,
+    "data": "2026-12-30",
+    "titulo": "Radar: tamanho do prédio e porta corta-fogo",
+    "hash": "",
+    "itens": [
+      "Cada prédio mostra andares, área da base (OpenStreetMap) e uma estimativa de área total",
+      "Indicador de porta corta-fogo: provável (4+ andares), talvez (3 andares ou nome de edifício), sem porta provável (1–2 andares, galeria, shopping, vilas/casas) ou altura desconhecida",
+      "O robô descarta sozinho (com motivo, reversível) quem tem só 1–2 andares; a seleção diária já ignora galerias, shoppings, vilas, casas e lotes",
+      "Novo filtro \"porta corta-fogo\" e botão \"Ver da rua\" (Street View) no cartão",
+      "O robô passa a ler os andares e o ano só da construção certa, não do vizinho"
+    ]
+  },
+  {
     "numero": 284,
     "data": "2026-12-30",
     "titulo": "Radar: permissão da seleção diária",
