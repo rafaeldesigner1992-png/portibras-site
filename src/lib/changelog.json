@@ -1,5 +1,15 @@
 [
   {
+    "numero": 286,
+    "data": "2026-12-30",
+    "titulo": "Radar: endereço exato e botão de mapa",
+    "hash": "",
+    "itens": [
+      "O cartão mostra o endereço exato do CNPJ (rua, número, bairro, cidade/UF e CEP) em vez da região aproximada",
+      "Botão \"Ver no mapa\" no topo de cada cartão e \"Ver endereço no Google Maps\" no cartão aberto, sempre pelo endereço da Receita"
+    ]
+  },
+  {
     "numero": 285,
     "data": "2026-12-30",
     "titulo": "Radar: tamanho do prédio e porta corta-fogo",

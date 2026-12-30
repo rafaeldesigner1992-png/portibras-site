@@ -14,6 +14,8 @@ const corScore = (s: number) => (s >= 70 ? "bg-green-600 text-white" : s >= 50 ?
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
 const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+const enderecoExato = (p: Prospecto) => [p.endereco && `${p.endereco}${p.numero ? ", " + p.numero : ""}`, p.bairro, p.cidade && `${p.cidade}${p.uf ? "/" + p.uf : ""}`, p.cep && `CEP ${p.cep}`].filter(Boolean).join(" · ");
+const urlMapa = (p: Prospecto) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco, p.numero, p.bairro, p.cidade, p.uf, p.cep, "Brasil"].filter(Boolean).join(", "))}`;
 export default function RadarClientes() {
   const [itens, setItens] = useState<Prospecto[] | null>(null);
   const [ideais, setIdeais] = useState<{ pedido: Ideal; contrato: Ideal } | null>(null);
@@ -171,11 +173,13 @@ function Cartao({ pos, p, s, aberto, onAbrir, mudar, enviarCrm, recarregar, cham
 
   return (
     <div className={cn("rounded-2xl border bg-white", p.status === "descartado" ? "border-gray-200 opacity-70" : "border-gray-200")}>
+      <div className="relative">
+      <a href={urlMapa(p)} target="_blank" rel="noreferrer" title="Ver o endereço no Google Maps" className="absolute right-9 top-3 z-10 flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700"><MapPin className="h-3 w-3" />Ver no mapa</a>
       <button onClick={onAbrir} className="flex w-full items-start gap-3 p-3 text-left">
         <span className={cn("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl text-sm font-bold leading-none", corScore(s.score))}>{s.score}<span className="text-[8px] font-medium opacity-80">#{pos}</span></span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-gray-900"><span className="truncate">{p.nome}</span>{p.tipo === "administradora" && <span className="rounded bg-violet-100 px-1.5 text-[10px] text-violet-800">administradora</span>}</span>
-          <span className="block truncate text-[11px] text-gray-500">{[p.endereco && `${p.endereco}${p.numero ? ", " + p.numero : ""}`, p.bairro, s.zona].filter(Boolean).join(" · ")}</span>
+          <span className="block truncate text-[11px] text-gray-500"><span title={`Região no seu quadro de cliente ideal: ${s.zona}`}>{enderecoExato(p)}</span></span>
           <span className="mt-1 flex flex-wrap gap-1 text-[10px]">
             {s.idade != null && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{s.idade} anos{s.idadeEstimada ? " (CNPJ)" : ""}</span>}
             {p.andares && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{p.andares} andares</span>}
@@ -195,6 +199,7 @@ function Cartao({ pos, p, s, aberto, onAbrir, mudar, enviarCrm, recarregar, cham
         </span>
         {aberto ? <ChevronUp className="mt-1 h-4 w-4 text-gray-400" /> : <ChevronDown className="mt-1 h-4 w-4 text-gray-400" />}
       </button>
+      </div>
 
       {aberto && (
         <div className="space-y-3 border-t border-gray-100 p-3 text-xs">
@@ -204,6 +209,7 @@ function Cartao({ pos, p, s, aberto, onAbrir, mudar, enviarCrm, recarregar, cham
             {p.status !== "descartado" ? <button onClick={descartar} className="rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">Descartar</button> : <button onClick={() => mudar(p, { status: "novo" })} className="rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">Reativar</button>}
             <button onClick={reprocessar} disabled={ocupado} className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700">{ocupado && <Loader2 className="h-3 w-3 animate-spin" />}Buscar de novo</button>
             {p.lat != null && p.lng != null && <a href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700"><MapPin className="h-3 w-3" />Ver da rua</a>}
+            <a href={urlMapa(p)} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white"><MapPin className="h-3 w-3" />Ver endereço no Google Maps</a>
             {p.maps_url && <a href={p.maps_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700"><MapPin className="h-3 w-3" />Google Maps</a>}
             {p.website && <a href={p.website.startsWith("http") ? p.website : `https://${p.website}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 font-semibold text-gray-700"><Globe className="h-3 w-3" />Site</a>}
           </div>
@@ -215,6 +221,7 @@ function Cartao({ pos, p, s, aberto, onAbrir, mudar, enviarCrm, recarregar, cham
               {p.cnpj ? (<>
                 <p className="text-gray-700"><b>{p.razao_social}</b></p><p className="text-gray-600">CNPJ {fmtCnpj(p.cnpj)} · {p.situacao}{p.data_abertura ? ` · aberto em ${dia(p.data_abertura)}` : ""}</p>
                 <p className="text-gray-600">{p.cnae}{p.porte ? ` · ${p.porte}` : ""}</p>
+                <p className="text-gray-700">{enderecoExato(p)}</p>
                 <p className="text-[11px] text-gray-500">Conferência do endereço: {p.cnpj_confianca ?? 0}/12 pontos {(p.cnpj_confianca ?? 0) < 6 && "— confira se é mesmo este prédio"}</p>
               </>) : <p className="text-gray-500">CNPJ não encontrado pelo robô. Se você tiver o CNPJ, digite abaixo.</p>}
               <div className="flex gap-1 pt-1"><input value={cnpjManual} onChange={(e) => setCnpjManual(e.target.value)} placeholder={p.cnpj ? "Corrigir CNPJ" : "Digitar CNPJ"} className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5" /><button onClick={salvarCnpj} disabled={ocupado || soDig(cnpjManual).length !== 14} className="rounded-lg bg-gray-800 px-3 py-1.5 font-semibold text-white disabled:opacity-40">Usar</button></div>
