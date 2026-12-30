@@ -6,7 +6,7 @@ import {
   Building2, Plus, Search, Phone, Mail, MapPin, Users,
   ChevronRight, X, Check, Pencil, Trash2, AlertCircle,
   FileText, Wrench, ChevronDown, ChevronUp, History, Loader2,
-  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, GitMerge, TrendingUp, ClipboardCheck,
+  ExternalLink, Upload, Download, CheckCircle2, AlertTriangle, FileText, GitMerge, TrendingUp, ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AbaLtv, RankingLtv } from "@/components/painel/LtvClientes";
@@ -1036,6 +1036,8 @@ function ClientesPage() {
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<string>("todos");
+  // Clientes com contrato ativo: ids (contratos do sistema) e nomes normalizados (contratos do Conta Azul)
+  const [contrAtivos, setContrAtivos] = useState<{ ids: Set<string>; nomes: Set<string> }>({ ids: new Set(), nomes: new Set() });
 
   const [modalAberto, setModalAberto] = useState(false);
   const [editando, setEditando] = useState<Cliente | null>(null);
@@ -1057,6 +1059,21 @@ function ClientesPage() {
     if (error) setErro(error.message);
     else setClientes(data || []);
     setCarregando(false);
+    // Contratos ativos (mesma regra da aba Contratos da Logística: não desativado e não encerrado/cancelado)
+    try {
+      const norm = (t: string) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+      const encerrado = (st: string) => /cancel|encerr|inativ|rescind|finaliz|expir/i.test(st || "");
+      const [ca, ct, op] = await Promise.all([
+        supabase.from("ca_contratos").select("id, cliente_nome, status").limit(2000),
+        supabase.from("contratos").select("id, cliente_id, status").limit(2000),
+        supabase.from("logistica_contratos").select("ref, em_atividade"),
+      ]);
+      const desativado = new Set((op.data ?? []).filter((o: any) => o.em_atividade === false).map((o: any) => o.ref));
+      const ids = new Set<string>(); const nomes = new Set<string>();
+      (ct.data ?? []).forEach((c: any) => { if (c.cliente_id && c.status === "ativo" && !desativado.has(`ct:${c.id}`)) ids.add(c.cliente_id); });
+      (ca.data ?? []).forEach((c: any) => { if (c.cliente_nome && !encerrado(String(c.status ?? "")) && !desativado.has(`ca:${c.id}`)) nomes.add(norm(c.cliente_nome)); });
+      setContrAtivos({ ids, nomes });
+    } catch { /* sem acesso aos contratos: o filtro fica vazio */ }
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
@@ -1137,9 +1154,14 @@ function ClientesPage() {
   const duplicados = useMemo(() => detectarDuplicados(clientes as unknown as ClienteDup[]), [clientes]);
   const gruposDup = useMemo(() => new Set([...duplicados.values()].map(i => i.grupo)).size, [duplicados]);
 
+  const normNome = (t: string) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const temContrato = (c: Cliente) => contrAtivos.ids.has(c.id) || contrAtivos.nomes.has(normNome(c.nome));
+  const qtdContrato = useMemo(() => clientes.filter(temContrato).length, [clientes, contrAtivos]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const filtrados = clientes.filter(c => {
     const ok = filtroStatus === "todos"
-      || (filtroStatus === "duplicados" ? duplicados.has(c.id) : c.status === filtroStatus);
+      || (filtroStatus === "duplicados" ? duplicados.has(c.id)
+        : filtroStatus === "contrato" ? temContrato(c) : c.status === filtroStatus);
     const buscarEm = [c.nome, c.bairro, c.cidade, c.sindico, c.cnpj].join(" ").toLowerCase();
     return ok && buscarEm.includes(busca.toLowerCase());
   }).sort((a, b) => filtroStatus === "duplicados"
@@ -1215,6 +1237,13 @@ function ClientesPage() {
               </span>
             </button>
           ))}
+          <button onClick={() => setFiltroStatus("contrato")}
+            title="Clientes com contrato ativo (sistema + Conta Azul)"
+            className={cn("flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+              filtroStatus === "contrato" ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100")}>
+            <FileText className="h-3 w-3" /> Contrato
+            <span className={cn("ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums", filtroStatus === "contrato" ? "bg-white/25 text-white" : "bg-white text-gray-700")}>{qtdContrato}</span>
+          </button>
           <button onClick={() => setFiltroStatus("duplicados")}
             className={cn("flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
               filtroStatus === "duplicados" ? "bg-amber-500 text-white"
@@ -1247,7 +1276,7 @@ function ClientesPage() {
           ) : filtrados.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-gray-400">
               <Building2 className="h-12 w-12 mb-3 opacity-30" />
-              <p className="text-sm font-medium">{filtroStatus === "duplicados" ? "Nenhum duplicado encontrado 🎉" : "Nenhum cliente encontrado"}</p>
+              <p className="text-sm font-medium">{filtroStatus === "duplicados" ? "Nenhum duplicado encontrado 🎉" : filtroStatus === "contrato" ? "Nenhum cliente com contrato ativo" : "Nenhum cliente encontrado"}</p>
               <p className="text-xs mt-1">{filtroStatus === "duplicados" ? "Comparamos nome (sem acentos, LTDA, S.A.) e CNPJ." : 'Clique em "Novo Cliente" para cadastrar'}</p>
             </div>
           ) : (

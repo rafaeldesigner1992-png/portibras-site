@@ -1,5 +1,15 @@
 [
   {
+    "numero": 269,
+    "data": "2026-12-30",
+    "titulo": "Banco de Clientes: filtro de Contrato ativo",
+    "hash": "",
+    "itens": [
+      "Novo botão \"Contrato\" ao lado de Duplicados, com a contagem de clientes com contrato ativo",
+      "Considera contratos do sistema e do Conta Azul, respeitando o \"em atividade\" da Logística"
+    ]
+  },
+  {
     "numero": 268,
     "data": "2026-12-30",
     "titulo": "Compras: concluídas com parcela a pagar em laranja e no fim da lista",
