@@ -18,9 +18,12 @@ export type ClienteInt = {
   primeira: string | null; ultima: string | null; intervaloMeses: number | null; tiposServico: string[];
   contrato: Contrato | null; perfil: Perfil | null;
   propostasFechadas: number; propostasAbertas: number;
+  cep: string | null; endereco: string | null; uf: string; cidadeOrig: string;
+  lat: number | null; lng: number | null; geoFonte: string | null;
 };
 
-export type Dados = { clientes: ClienteInt[]; semBairro: string[]; perfilOk: boolean; carregadoEm: number };
+export type Dados = { clientes: ClienteInt[]; semBairro: string[]; perfilOk: boolean; geoOk: boolean; carregadoEm: number };
+export const invalidarCache = () => { cache = null; };
 
 let cache: { t: number; d: Dados } | null = null;
 
@@ -39,9 +42,14 @@ const mesesEntre = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 2
 
 export async function carregarDados(forcar = false): Promise<Dados> {
   if (!forcar && cache && Date.now() - cache.t < 300000) return cache.d;
-  const cli = await paginar<Record<string, unknown>>((de, ate) =>
-    supabase.from("clientes").select("id,nome,cnpj,bairro,cidade,uf,endereco,status,tipo_edificio,qtd_andares,qtd_portas_cf,ca_cliente_id").range(de, ate) as never);
-  const lista = cli as unknown as { id: string; nome: string; cnpj: string | null; bairro: string | null; cidade: string | null; uf: string | null; endereco: string | null; status: string | null; tipo_edificio: string | null; qtd_andares: number | null; qtd_portas_cf: number | null; ca_cliente_id?: string | null }[];
+  const base = "id,nome,cnpj,bairro,cidade,uf,endereco,cep,status,tipo_edificio,qtd_andares,qtd_portas_cf,ca_cliente_id";
+  let geoOk = true;
+  let cli = await paginar<Record<string, unknown>>((de, ate) => supabase.from("clientes").select(base + ",lat,lng,geo_fonte").range(de, ate) as never);
+  if (!cli.length) { // colunas de mapa ainda não criadas: carrega sem elas
+    geoOk = false;
+    cli = await paginar<Record<string, unknown>>((de, ate) => supabase.from("clientes").select(base).range(de, ate) as never);
+  }
+  const lista = cli as unknown as { id: string; nome: string; cnpj: string | null; bairro: string | null; cidade: string | null; uf: string | null; endereco: string | null; cep?: string | null; lat?: number | null; lng?: number | null; geo_fonte?: string | null; status: string | null; tipo_edificio: string | null; qtd_andares: number | null; qtd_portas_cf: number | null; ca_cliente_id?: string | null }[];
 
   const [ltv, ca, ct, op, pr, pf] = await Promise.all([
     carregarRankingLtv(lista as never),
@@ -99,9 +107,11 @@ export async function carregarDados(forcar = false): Promise<Dados> {
       primeira: l?.primeira ?? null, ultima: l?.ultima ?? null, intervaloMeses: intervalo,
       tiposServico: Array.from(new Set(l?.tipos ?? [])), contrato: contratos.get(c.id) ?? null, perfil: perfis.get(c.id) ?? null,
       propostasFechadas: pp?.f ?? 0, propostasAbertas: pp?.a ?? 0,
+      cep: c.cep ?? null, endereco: c.endereco, uf: c.uf ?? "RJ", cidadeOrig: c.cidade ?? "",
+      lat: c.lat ?? null, lng: c.lng ?? null, geoFonte: c.geo_fonte ?? null,
     };
   });
-  const d = { clientes, semBairro: Array.from(new Set(semBairro)).slice(0, 12), perfilOk, carregadoEm: Date.now() };
+  const d = { clientes, semBairro: Array.from(new Set(semBairro)).slice(0, 12), perfilOk, geoOk, carregadoEm: Date.now() };
   cache = { t: Date.now(), d };
   return d;
 }

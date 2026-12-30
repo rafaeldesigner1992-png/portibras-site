@@ -72,3 +72,9 @@ export const POSICAO_MAPA: Record<Zona, { x: number; y: number; w: number; h: nu
   "Outros estados": { x: 0, y: 0, w: 3, h: 1 },
   "Sem localização": { x: 0, y: 7, w: 3, h: 1 },
 };
+
+export type Colorir = "zona" | "valor" | "contrato";
+export const COR_ZONA: Record<string, string> = {
+  "Centro": "#f59e0b", "Zona Sul": "#0ea5e9", "Zona Norte": "#ef4444", "Barra e Jacarepaguá": "#16a34a", "Zona Oeste": "#8b5cf6",
+  "Niterói e São Gonçalo": "#ec4899", "Baixada Fluminense": "#14b8a6", "Interior e Lagos (RJ)": "#84cc16", "Outros estados": "#64748b", "Sem localização": "#94a3b8",
+};

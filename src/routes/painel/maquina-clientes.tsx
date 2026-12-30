@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Crosshair, FileSignature, Loader2, MapPin, RefreshCw, Star, TriangleAlert, Users, Wallet, Repeat } from "lucide-react";
-import { agruparRegioes, atributos, carregarDados, montarIdeal, type ClienteInt, type Dados, type Ideal, type Regiao } from "@/lib/inteligencia";
-import { POSICAO_MAPA, ZONAS_CAPITAL, type Zona } from "@/lib/zonas";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Crosshair, FileSignature, Loader2, Navigation, MapPin, RefreshCw, Star, TriangleAlert, Users, Wallet, Repeat } from "lucide-react";
+import { agruparRegioes, atributos, carregarDados, invalidarCache, montarIdeal, type ClienteInt, type Dados, type Ideal, type Regiao } from "@/lib/inteligencia";
+import { COR_ZONA, POSICAO_MAPA, ZONAS_CAPITAL, type Colorir, type Zona } from "@/lib/zonas";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
+import { geocodificar } from "@/lib/geocodificar";
+
+const MapaReal = lazy(() => import("@/components/painel/MapaReal"));
 
 export const Route = createFileRoute("/painel/maquina-clientes")({ component: MaquinaClientes });
 
@@ -45,7 +49,7 @@ function MapaZonas({ regioes, metrica, sel, onSel }: { regioes: Map<string, Regi
           <button
             key={z} onClick={() => onSel(z)}
             className={cn("absolute flex flex-col items-center justify-center overflow-hidden rounded-lg border p-0.5 text-center transition", sel === z ? "border-gray-900 ring-2 ring-gray-900/30" : "border-white/70")}
-            style={{ left: `${(p.x / 12) * 100}%`, top: `${(p.y / 8) * 100}%`, width: `${(p.w / 12) * 100}%`, height: `${(p.h / 8) * 100}%`, background: `rgba(26,107,47,${0.12 + 0.78 * k})`, color: k > 0.45 ? "#fff" : "#14532d" }}
+            style={{ left: `${(p.x / 12) * 100}%`, top: `${(p.y / 8) * 100}%`, width: `${(p.w / 12) * 100}%`, height: `${(p.h / 8) * 100}%`, background: `rgba(21,128,61,${0.4 + 0.55 * k})`, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}
           >
             <span className="w-full truncate text-[9px] font-bold leading-tight sm:text-xs">{z}</span>
             <span className="text-[10px] font-semibold leading-tight sm:text-sm">{r ? fmt(v) : "—"}</span>
@@ -146,12 +150,70 @@ function QuadroIdeal({ titulo, icone: I, ideal, cor }: { titulo: string; icone: 
   );
 }
 
+const SQL_GEO = `alter table public.clientes add column if not exists lat double precision;
+alter table public.clientes add column if not exists lng double precision;
+alter table public.clientes add column if not exists geo_fonte text;
+alter table public.clientes add column if not exists geo_em timestamptz;`;
+
+function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
+  const [rod, setRod] = useState(false);
+  const [feito, setFeito] = useState(0);
+  const [falhou, setFalhou] = useState(0);
+  const [copiado, setCopiado] = useState(false);
+  const parar = useRef(false);
+  const cs = dados.clientes;
+  const ok = cs.filter((c) => c.lat != null).length;
+  const falhas = cs.filter((c) => c.lat == null && c.geoFonte === "falhou").length;
+  const pend = cs.filter((c) => c.lat == null && c.geoFonte !== "falhou");
+  if (!dados.geoOk) {
+    return (
+      <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="font-bold">Falta um passo único para ligar o mapa</p>
+        <p>No <b>Supabase → SQL Editor → New query</b>, cole o texto abaixo e clique em <b>Run</b>. Isso cria as colunas onde ficará a posição de cada cliente.</p>
+        <pre className="overflow-x-auto rounded-lg bg-white p-2 text-[11px] text-gray-800">{SQL_GEO}</pre>
+        <button onClick={() => { navigator.clipboard?.writeText(SQL_GEO); setCopiado(true); }} className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">{copiado ? "Copiado" : "Copiar texto"}</button>
+        <span className="ml-2">Depois toque em <b>Atualizar</b> no topo da página.</span>
+      </div>
+    );
+  }
+  const rodar = async (incluirFalhas: boolean) => {
+    const fila = cs.filter((c) => c.lat == null && (incluirFalhas || c.geoFonte !== "falhou"));
+    parar.current = false; setRod(true); setFeito(0); setFalhou(0);
+    const memo = new Map<string, Awaited<ReturnType<typeof geocodificar>>>();
+    let f = 0;
+    for (let i = 0; i < fila.length && !parar.current; i++) {
+      const c = fila[i];
+      const chave = `${c.cep ?? ""}|${c.endereco ?? ""}|${c.bairro}|${c.cidadeOrig}`;
+      let g = memo.get(chave);
+      if (g === undefined) { g = await geocodificar({ cep: c.cep, endereco: c.endereco, bairro: c.bairro, cidade: c.cidadeOrig, uf: c.uf }); memo.set(chave, g); }
+      if (g) await supabase.from("clientes").update({ lat: g.lat, lng: g.lng, geo_fonte: g.fonte, geo_em: new Date().toISOString() }).eq("id", c.id);
+      else { f++; setFalhou(f); await supabase.from("clientes").update({ geo_fonte: "falhou", geo_em: new Date().toISOString() }).eq("id", c.id); }
+      setFeito(i + 1);
+    }
+    setRod(false); onFim();
+  };
+  if (!rod && pend.length === 0 && falhas === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-900">
+      <Navigation className="h-4 w-4 shrink-0" />
+      {rod ? <span className="font-semibold">Localizando… {feito} de {pend.length + feito > 0 ? Math.max(pend.length, feito) : 0}{falhou ? ` · ${falhou} sem endereço achado` : ""}. Pode deixar esta página aberta.</span>
+        : <span><b>{ok}</b> clientes no mapa{pend.length ? <> · <b>{pend.length}</b> ainda sem posição</> : null}{falhas ? <> · {falhas} não encontrados</> : null}.</span>}
+      {!rod && pend.length > 0 && <button onClick={() => rodar(false)} className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white">Localizar clientes</button>}
+      {!rod && pend.length === 0 && falhas > 0 && <button onClick={() => rodar(true)} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Tentar de novo os {falhas} não encontrados</button>}
+      {rod && <button onClick={() => { parar.current = true; }} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Pausar</button>}
+      {!rod && pend.length > 0 && <span className="text-[11px] text-green-800/80">Leva cerca de 1 segundo por cliente, uma vez só; o resultado fica salvo.</span>}
+    </div>
+  );
+}
+
 function MaquinaClientes() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<"mapa" | "ideal">("mapa");
   const [metrica, setMetrica] = useState<Metrica>("receita");
   const [sel, setSel] = useState<string | null>(null);
+  const [vista, setVista] = useState<"real" | "zonas">("real");
+  const [colorir, setColorir] = useState<Colorir>("zona");
 
   const carregar = (forcar = false) => { setErro(null); if (forcar) setDados(null); carregarDados(forcar).then(setDados).catch((e) => setErro(String(e?.message ?? e))); };
   useEffect(() => { carregar(); }, []);
@@ -205,11 +267,36 @@ function MaquinaClientes() {
           <div className="grid gap-4 lg:grid-cols-5">
             <div className="space-y-2 lg:col-span-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                {METRICAS.map((m) => <button key={m.id} onClick={() => setMetrica(m.id)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", metrica === m.id ? "bg-green-700 text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{m.label}</button>)}
-                <span className="ml-auto flex items-center gap-1 text-[11px] text-gray-500"><Star className="h-3 w-3 text-amber-500" />contratos ativos</span>
+                {([["real", "Mapa real"], ["zonas", "Resumo por zona"]] as const).map(([k, l]) => <button key={k} onClick={() => setVista(k)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", vista === k ? "bg-green-700 text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{l}</button>)}
+                {vista === "real" ? (
+                  <span className="ml-auto flex items-center gap-1">
+                    {([["zona", "Por zona"], ["valor", "Por faturamento"], ["contrato", "Contratos"]] as const).map(([k, l]) => <button key={k} onClick={() => setColorir(k)} className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", colorir === k ? "bg-gray-800 text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{l}</button>)}
+                  </span>
+                ) : (
+                  <span className="ml-auto flex flex-wrap items-center gap-1.5">
+                    {METRICAS.map((m) => <button key={m.id} onClick={() => setMetrica(m.id)} className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", metrica === m.id ? "bg-gray-800 text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{m.label}</button>)}
+                  </span>
+                )}
               </div>
-              <MapaZonas regioes={info.mapa} metrica={metrica} sel={sel} onSel={setSel} />
-              <p className="text-[11px] text-gray-400">Mapa-resumo por zona (posição aproximada). Toque numa zona para ver os bairros e os contratos.</p>
+              {vista === "real" ? (
+                <>
+                  <Suspense fallback={<div className="flex h-[420px] items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-500 sm:h-[520px]"><Loader2 className="h-4 w-4 animate-spin" />Abrindo o mapa…</div>}>
+                    <MapaReal clientes={info.cs} colorir={colorir} zonaSel={sel} />
+                  </Suspense>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-600">
+                    {colorir === "zona" ? ZONAS_CAPITAL.concat(["Niterói e São Gonçalo", "Baixada Fluminense", "Interior e Lagos (RJ)", "Outros estados"] as never).filter((z) => info.mapa.get(z)).map((z) => (
+                      <button key={z} onClick={() => setSel(sel === z ? null : z)} className={cn("flex items-center gap-1 rounded-full px-1.5 py-0.5", sel === z && "bg-gray-200 font-semibold")}><span className="h-2.5 w-2.5 rounded-full" style={{ background: COR_ZONA[z] }} />{z}</button>
+                    )) : <span>Tamanho do ponto = faturamento. Ponto com contorno marrom e ★ = contrato ativo.</span>}
+                    {sel && <button onClick={() => setSel(null)} className="font-semibold text-green-700">Ver todas</button>}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <MapaZonas regioes={info.mapa} metrica={metrica} sel={sel} onSel={setSel} />
+                  <p className="text-[11px] text-gray-400">Resumo por zona (posição aproximada). Toque numa zona para ver os bairros e os contratos.</p>
+                </>
+              )}
+              <PainelGeo dados={dados!} onFim={() => { invalidarCache(); carregar(true); }} />
             </div>
             <div className="space-y-3 lg:col-span-2">
               <section className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm">

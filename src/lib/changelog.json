@@ -1,5 +1,17 @@
 [
   {
+    "numero": 275,
+    "data": "2026-12-30",
+    "titulo": "Máquina de Clientes: mapa real dos clientes",
+    "hash": "",
+    "itens": [
+      "Mapa real (OpenStreetMap) com todos os clientes: cor por zona, por faturamento ou por contrato; contratos ativos em destaque com contorno e tamanho maior",
+      "Botão Localizar clientes: acha a posição de cada cliente pelo CEP/endereço, uma vez só, e salva",
+      "Mapa carrega só ao abrir a aba (não pesa no resto do sistema); pontos desenhados em canvas",
+      "Resumo por zona com texto legível no tema escuro"
+    ]
+  },
+  {
     "numero": 274,
     "data": "2026-12-30",
     "titulo": "Máquina de Clientes: mapa por zonas e cliente ideal",
