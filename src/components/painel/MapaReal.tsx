@@ -69,6 +69,12 @@ export default function MapaReal({ clientes, colorir, zonaSel, onAjustar }: { cl
     return () => { vivo = false; };
   }, [clientes, colorir, zonaSel]);
 
+  // cursor de mira no modo de ajuste (direto no elemento: mexer na className do contêiner apagaria as classes do Leaflet)
+  useEffect(() => {
+    const m = mapa.current as import("leaflet").Map | null;
+    if (m) m.getContainer().style.cursor = ajustando ? "crosshair" : "";
+  }, [ajustando]);
+
   useEffect(() => () => { (mapa.current as import("leaflet").Map | null)?.remove(); mapa.current = null; }, []);
 
   return (
@@ -79,7 +85,7 @@ export default function MapaReal({ clientes, colorir, zonaSel, onAjustar }: { cl
           <button onClick={() => setAjustando(null)} className="rounded bg-white/20 px-2 py-0.5">Cancelar</button>
         </div>
       )}
-      <div ref={el} className={"h-[420px] w-full rounded-xl border border-gray-200 sm:h-[520px]" + (ajustando ? " cursor-crosshair" : "")} style={{ zIndex: 0, cursor: ajustando ? "crosshair" : undefined }} />
+      <div ref={el} className="h-[420px] w-full rounded-xl border border-gray-200 sm:h-[520px]" style={{ zIndex: 0 }} />
     </div>
   );
 }

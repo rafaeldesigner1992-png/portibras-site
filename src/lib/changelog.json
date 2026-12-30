@@ -1,5 +1,14 @@
 [
   {
+    "numero": 279,
+    "data": "2026-12-30",
+    "titulo": "Corrige mapa sumindo ao ajustar posição",
+    "hash": "",
+    "itens": [
+      "Ao clicar em Ajustar posição, o fundo do mapa não some mais (a mira agora é aplicada sem mexer nas classes do mapa)"
+    ]
+  },
+  {
     "numero": 278,
     "data": "2026-12-30",
     "titulo": "Mapa preciso: porta exata, satélite e ajuste manual",
