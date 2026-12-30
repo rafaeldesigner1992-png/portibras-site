@@ -45,6 +45,8 @@ export type LinhaLtv = {
   primeira: string | null;
   ultima: string | null;
   porAno: Record<string, number>;
+  datas: string[];
+  tipos: string[];
   classe: "A" | "B" | "C" | "-";
 };
 
@@ -99,7 +101,8 @@ export function montarLinha(
     receitaCA, receitaManual, receita, custoDeslocamento, custoManual, custo, margem,
     margemPct: receita > 0 ? (margem / receita) * 100 : null,
     nServicos: n, nCA: ca.length, nManual: manuais.length, ticket: n ? receita / n : 0,
-    primeira: datas[0] ?? null, ultima: datas[datas.length - 1] ?? null, porAno, classe: "-",
+    primeira: datas[0] ?? null, ultima: datas[datas.length - 1] ?? null, porAno, datas,
+    tipos: manuais.map((m) => m.tipo ?? "").filter(Boolean), classe: "-",
   };
 }
 

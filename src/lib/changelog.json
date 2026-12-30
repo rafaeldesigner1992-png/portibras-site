@@ -1,5 +1,17 @@
 [
   {
+    "numero": 274,
+    "data": "2026-12-30",
+    "titulo": "Máquina de Clientes: mapa por zonas e cliente ideal",
+    "hash": "",
+    "itens": [
+      "Nova página Comercial → Máquina de Clientes: faturamento, pedidos, clientes e contratos por zona do Rio (Centro, Zona Sul, Zona Norte, Barra e Jacarepaguá, Zona Oeste) e por região fora da capital",
+      "Rankings: onde mais compram e onde há muitos pedidos com ticket baixo; contratos ativos em destaque (★)",
+      "Quadro de Cliente ideal para fechar pedido e para contrato, com fatores, perfil e clientes mais parecidos",
+      "Cálculo local e rápido (cache de 5 min); testado com 10 mil clientes em 0,1 s"
+    ]
+  },
+  {
     "numero": 273,
     "data": "2026-12-30",
     "titulo": "Clientes: cadastro do cliente em tela inteira",

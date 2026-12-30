@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  LayoutDashboard,
+  LayoutDashboard, Crosshair,
   Users,
   FileText,
   Calculator,
@@ -52,6 +52,7 @@ const MENU_ITENS = [
   { modulo: "crm",         label: "CRM",     href: "/painel/crm",           icon: Users },
   { modulo: "hunter",      label: "Hunter",            href: "/painel/hunter",        icon: Target },
   { modulo: "crm",         label: "Clientes",          href: "/painel/clientes",      icon: Building2 },
+  { modulo: "crm",         label: "Máquina de Clientes", href: "/painel/maquina-clientes", icon: Crosshair },
   { modulo: "contratos",   label: "Contratos",         href: "/painel/contratos",     icon: FileText },
   { modulo: "orcamentos",  label: "Orçamentos",        href: "/painel/orcamentos",    icon: Calculator },
   { modulo: "logistica",   label: "Logística",         href: "/painel/logistica",     icon: Package },

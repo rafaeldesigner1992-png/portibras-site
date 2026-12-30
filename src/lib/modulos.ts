@@ -16,7 +16,7 @@ export const MODULOS: { id: string; label: string; detalhe: string }[] = [
 // Página -> módulo exigido. Páginas fora da lista (ex.: /painel) são livres; Cargos e Configurações são só do admin.
 export const ROTA_MODULO: [string, string][] = [
   ["/painel/metas", "dashboard"], ["/painel/crm", "crm"], ["/painel/clientes", "crm"], ["/painel/fluxo", "crm"], ["/painel/script-vendas", "crm"],
-  ["/painel/hunter", "hunter"], ["/painel/contratos", "contratos"], ["/painel/orcamentos", "orcamentos"], ["/painel/logistica", "logistica"],
+  ["/painel/hunter", "hunter"], ["/painel/maquina-clientes", "crm"], ["/painel/contratos", "contratos"], ["/painel/orcamentos", "orcamentos"], ["/painel/logistica", "logistica"],
   ["/painel/financeiro", "financeiro"], ["/painel/marketing", "marketing"], ["/painel/portal", "portal"],
   ["/painel/planejamento", "organograma"], ["/painel/pessoas", "organograma"], ["/painel/mapa", "organograma"], ["/painel/organograma", "organograma"],
   ["/painel/ranking", "meritos"], ["/painel/premiacao", "meritos"], ["/painel/versoes", "versoes"],

@@ -40,6 +40,7 @@ import { Route as PainelOrganogramaRouteImport } from './routes/painel/organogra
 import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
 import { Route as PainelMetasRouteImport } from './routes/painel/metas'
 import { Route as PainelMarketingRouteImport } from './routes/painel/marketing'
+import { Route as PainelMaquinaClientesRouteImport } from './routes/painel/maquina-clientes'
 import { Route as PainelMapaRouteImport } from './routes/painel/mapa'
 import { Route as PainelLogisticaRouteImport } from './routes/painel/logistica'
 import { Route as PainelJuridicoRouteImport } from './routes/painel/juridico'
@@ -212,6 +213,11 @@ const PainelMarketingRoute = PainelMarketingRouteImport.update({
   path: '/marketing',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelMaquinaClientesRoute = PainelMaquinaClientesRouteImport.update({
+  id: '/maquina-clientes',
+  path: '/maquina-clientes',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelMapaRoute = PainelMapaRouteImport.update({
   id: '/mapa',
   path: '/mapa',
@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/painel/juridico': typeof PainelJuridicoRoute
   '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/mapa': typeof PainelMapaRoute
+  '/painel/maquina-clientes': typeof PainelMaquinaClientesRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
@@ -363,6 +370,7 @@ export interface FileRoutesByTo {
   '/painel/juridico': typeof PainelJuridicoRoute
   '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/mapa': typeof PainelMapaRoute
+  '/painel/maquina-clientes': typeof PainelMaquinaClientesRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
@@ -413,6 +421,7 @@ export interface FileRoutesById {
   '/painel/juridico': typeof PainelJuridicoRoute
   '/painel/logistica': typeof PainelLogisticaRoute
   '/painel/mapa': typeof PainelMapaRoute
+  '/painel/maquina-clientes': typeof PainelMaquinaClientesRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/painel/juridico'
     | '/painel/logistica'
     | '/painel/mapa'
+    | '/painel/maquina-clientes'
     | '/painel/marketing'
     | '/painel/metas'
     | '/painel/orcamentos'
@@ -511,6 +521,7 @@ export interface FileRouteTypes {
     | '/painel/juridico'
     | '/painel/logistica'
     | '/painel/mapa'
+    | '/painel/maquina-clientes'
     | '/painel/marketing'
     | '/painel/metas'
     | '/painel/orcamentos'
@@ -560,6 +571,7 @@ export interface FileRouteTypes {
     | '/painel/juridico'
     | '/painel/logistica'
     | '/painel/mapa'
+    | '/painel/maquina-clientes'
     | '/painel/marketing'
     | '/painel/metas'
     | '/painel/orcamentos'
@@ -816,6 +828,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelMarketingRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/maquina-clientes': {
+      id: '/painel/maquina-clientes'
+      path: '/maquina-clientes'
+      fullPath: '/painel/maquina-clientes'
+      preLoaderRoute: typeof PainelMaquinaClientesRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/mapa': {
       id: '/painel/mapa'
       path: '/mapa'
@@ -947,6 +966,7 @@ interface PainelRouteChildren {
   PainelJuridicoRoute: typeof PainelJuridicoRoute
   PainelLogisticaRoute: typeof PainelLogisticaRoute
   PainelMapaRoute: typeof PainelMapaRoute
+  PainelMaquinaClientesRoute: typeof PainelMaquinaClientesRoute
   PainelMarketingRoute: typeof PainelMarketingRoute
   PainelMetasRoute: typeof PainelMetasRoute
   PainelOrcamentosRoute: typeof PainelOrcamentosRoute
@@ -979,6 +999,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelJuridicoRoute: PainelJuridicoRoute,
   PainelLogisticaRoute: PainelLogisticaRoute,
   PainelMapaRoute: PainelMapaRoute,
+  PainelMaquinaClientesRoute: PainelMaquinaClientesRoute,
   PainelMarketingRoute: PainelMarketingRoute,
   PainelMetasRoute: PainelMetasRoute,
   PainelOrcamentosRoute: PainelOrcamentosRoute,
