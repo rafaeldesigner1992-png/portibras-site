@@ -1,5 +1,14 @@
 [
   {
+    "numero": 284,
+    "data": "2026-12-30",
+    "titulo": "Radar: permissão da seleção diária",
+    "hash": "",
+    "itens": [
+      "A seleção dos melhores prédios da Receita passa a rodar com direitos do banco (conferindo antes quem pode chamar), corrigindo o erro de permissão no registro do robô"
+    ]
+  },
+  {
     "numero": 283,
     "data": "2026-12-30",
     "titulo": "Radar: correção ao sincronizar zonas",

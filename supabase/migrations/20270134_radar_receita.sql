@@ -135,9 +135,16 @@ end $$;
 
 -- 3) Promoção: os melhores da base viram candidatos no Hunter (CNPJ, endereço e contatos da Receita já vêm prontos) ----
 create or replace function public.radar_promover(p_qtd int default null)
-returns int language plpgsql as $$
-declare v_qtd int; v_n int := 0; t0 timestamptz := clock_timestamp();
+returns int language plpgsql security definer set search_path = public as $$
+declare v_qtd int; v_n int := 0; t0 timestamptz := clock_timestamp(); v_ok boolean := false;
 begin
+  -- roda com os direitos do dono (precisa gravar no Hunter e no log), então confere aqui quem pode chamar
+  if session_user <> 'authenticator' then v_ok := true;                       -- agendador interno do banco / SQL Editor
+  elsif to_regprocedure('public.tem_modulo(text)') is not null then
+    execute 'select public.tem_modulo(''hunter'') or public.tem_modulo(''crm'')' into v_ok;
+  else v_ok := coalesce(auth.role() = 'authenticated', false);
+  end if;
+  if not coalesce(v_ok, false) then raise exception 'sem permissão para selecionar candidatos do Radar'; end if;
   v_qtd := coalesce(p_qtd, (select (valor #>> '{}')::int from public.radar_config where chave = 'promover_por_dia'), 30);
   with top as (select * from public.radar_ranking(v_qtd)),
   esc as (
@@ -187,6 +194,7 @@ language sql stable as $$
          (select count(*) from public.receita_condominios r where r.uf = s.uf)::bigint
     from public.receita_resumo s group by s.uf order by 3 desc
 $$;
+revoke all on function public.radar_promover(int) from public, anon;
 grant execute on function public.radar_ranking(int), public.radar_promover(int), public.radar_pares_zona(int), public.radar_resumo_ufs() to authenticated;
 
 -- 4) Agenda -------------------------------------------------------------------
