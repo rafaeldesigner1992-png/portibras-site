@@ -40,7 +40,7 @@ export default function MapaReal({ clientes, colorir, zonaSel }: { clientes: Cli
         const mk = Lf.circleMarker([lat, lng], { radius: raio, color: c.contrato ? "#78350f" : "#ffffff", weight: c.contrato ? 2.5 : 1, fillColor: cor, fillOpacity: c.contrato ? 0.95 : 0.75 });
         mk.bindPopup(
           `<b>${esc(c.nome)}</b>${c.contrato ? ' <span style="color:#b45309">★ contrato</span>' : ""}<br>${esc(c.bairro || c.cidade)} · ${esc(c.zona)}<br>` +
-          `${brl(c.receita)} · ${c.nServicos} serviço${c.nServicos === 1 ? "" : "s"}${c.geoFonte === "bairro" ? "<br><i>posição aproximada (bairro)</i>" : ""}`,
+          `${brl(c.receita)} · ${c.nServicos} serviço${c.nServicos === 1 ? "" : "s"}${c.geoEndereco ? `<br><small>${esc(c.geoEndereco)}${c.geoFonte === "cnpj" ? " (CNPJ)" : ""}</small>` : ""}${c.geoFonte === "bairro" ? "<br><i>posição aproximada (bairro)</i>" : ""}<br><a href="/painel/clientes?cliente=${encodeURIComponent(c.id)}" style="font-weight:600;text-decoration:underline">Abrir cadastro</a>`,
         );
         grupo.addLayer(mk);
       });

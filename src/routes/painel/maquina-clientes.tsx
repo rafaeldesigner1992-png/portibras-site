@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, FileSignature, Loader2, Navigation, MapPin, RefreshCw, Star, TriangleAlert, Users, Wallet, Repeat } from "lucide-react";
 import { agruparRegioes, atributos, carregarDados, invalidarCache, montarIdeal, type ClienteInt, type Dados, type Ideal, type Regiao } from "@/lib/inteligencia";
-import { COR_ZONA, POSICAO_MAPA, ZONAS_CAPITAL, type Colorir, type Zona } from "@/lib/zonas";
+import { COR_ZONA, POSICAO_MAPA, ZONAS_CAPITAL, localizar, type Colorir, type Zona } from "@/lib/zonas";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { geocodificar } from "@/lib/geocodificar";
@@ -153,23 +153,27 @@ function QuadroIdeal({ titulo, icone: I, ideal, cor }: { titulo: string; icone: 
 const SQL_GEO = `alter table public.clientes add column if not exists lat double precision;
 alter table public.clientes add column if not exists lng double precision;
 alter table public.clientes add column if not exists geo_fonte text;
-alter table public.clientes add column if not exists geo_em timestamptz;`;
+alter table public.clientes add column if not exists geo_em timestamptz;
+alter table public.clientes add column if not exists geo_versao int;
+alter table public.clientes add column if not exists geo_endereco text;
+alter table public.clientes add column if not exists geo_bairro text;`;
 
 function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
   const [rod, setRod] = useState(false);
   const [feito, setFeito] = useState(0);
+  const [total, setTotal] = useState(0);
   const [falhou, setFalhou] = useState(0);
   const [copiado, setCopiado] = useState(false);
   const parar = useRef(false);
   const cs = dados.clientes;
-  const ok = cs.filter((c) => c.lat != null).length;
-  const falhas = cs.filter((c) => c.lat == null && c.geoFonte === "falhou").length;
-  const pend = cs.filter((c) => c.lat == null && c.geoFonte !== "falhou");
-  if (!dados.geoOk) {
+  const conferidos = cs.filter((c) => c.geoVersao === 2 && c.lat != null).length;
+  const falhas = cs.filter((c) => c.geoVersao === 2 && c.lat == null).length;
+  const aFazer = cs.filter((c) => c.geoVersao !== 2);
+  if (!dados.geoV2) {
     return (
       <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-        <p className="font-bold">Falta um passo único para ligar o mapa</p>
-        <p>No <b>Supabase → SQL Editor → New query</b>, cole o texto abaixo e clique em <b>Run</b>. Isso cria as colunas onde ficará a posição de cada cliente.</p>
+        <p className="font-bold">Falta um passo único para ligar a conferência pelo CNPJ</p>
+        <p>No <b>Supabase → SQL Editor → New query</b>, cole o texto abaixo e clique em <b>Run</b>. Ele cria as colunas onde ficam a posição e o endereço usado de cada cliente (as que já existem são mantidas).</p>
         <pre className="overflow-x-auto rounded-lg bg-white p-2 text-[11px] text-gray-800">{SQL_GEO}</pre>
         <button onClick={() => { navigator.clipboard?.writeText(SQL_GEO); setCopiado(true); }} className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">{copiado ? "Copiado" : "Copiar texto"}</button>
         <span className="ml-2">Depois toque em <b>Atualizar</b> no topo da página.</span>
@@ -177,31 +181,36 @@ function PainelGeo({ dados, onFim }: { dados: Dados; onFim: () => void }) {
     );
   }
   const rodar = async (incluirFalhas: boolean) => {
-    const fila = cs.filter((c) => c.lat == null && (incluirFalhas || c.geoFonte !== "falhou"));
-    parar.current = false; setRod(true); setFeito(0); setFalhou(0);
+    const fila = cs.filter((c) => c.geoVersao !== 2 || (incluirFalhas && c.lat == null));
+    parar.current = false; setRod(true); setFeito(0); setFalhou(0); setTotal(fila.length);
     const memo = new Map<string, Awaited<ReturnType<typeof geocodificar>>>();
-    let f = 0;
+    let f = 0, erroGravar = "";
     for (let i = 0; i < fila.length && !parar.current; i++) {
       const c = fila[i];
-      const chave = `${c.cep ?? ""}|${c.endereco ?? ""}|${c.bairro}|${c.cidadeOrig}`;
+      const chave = `${c.cnpj ?? ""}|${c.endereco ?? ""}|${c.bairro}|${c.cidadeOrig}`;
       let g = memo.get(chave);
-      if (g === undefined) { g = await geocodificar({ cep: c.cep, endereco: c.endereco, bairro: c.bairro, cidade: c.cidadeOrig, uf: c.uf }); memo.set(chave, g); }
-      if (g) await supabase.from("clientes").update({ lat: g.lat, lng: g.lng, geo_fonte: g.fonte, geo_em: new Date().toISOString() }).eq("id", c.id);
-      else { f++; setFalhou(f); await supabase.from("clientes").update({ geo_fonte: "falhou", geo_em: new Date().toISOString() }).eq("id", c.id); }
+      if (g === undefined) { g = await geocodificar({ cnpj: c.cnpj, cep: c.cep, endereco: c.endereco, bairro: c.bairro, cidade: c.cidadeOrig, uf: c.uf }); memo.set(chave, g); }
+      const agora = new Date().toISOString();
+      const { error } = g
+        ? await supabase.from("clientes").update({ lat: g.lat, lng: g.lng, geo_fonte: g.fonte, geo_em: agora, geo_versao: 2, geo_endereco: g.endereco, geo_bairro: g.bairro }).eq("id", c.id)
+        : await supabase.from("clientes").update({ lat: null, lng: null, geo_fonte: "falhou", geo_em: agora, geo_versao: 2 }).eq("id", c.id);
+      if (!g) { f++; setFalhou(f); }
+      if (error) { erroGravar = error.message; break; }
       setFeito(i + 1);
     }
-    setRod(false); onFim();
+    setRod(false);
+    if (erroGravar) alert("Não consegui salvar a posição: " + erroGravar);
+    onFim();
   };
-  if (!rod && pend.length === 0 && falhas === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-900">
       <Navigation className="h-4 w-4 shrink-0" />
-      {rod ? <span className="font-semibold">Localizando… {feito} de {pend.length + feito > 0 ? Math.max(pend.length, feito) : 0}{falhou ? ` · ${falhou} sem endereço achado` : ""}. Pode deixar esta página aberta.</span>
-        : <span><b>{ok}</b> clientes no mapa{pend.length ? <> · <b>{pend.length}</b> ainda sem posição</> : null}{falhas ? <> · {falhas} não encontrados</> : null}.</span>}
-      {!rod && pend.length > 0 && <button onClick={() => rodar(false)} className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white">Localizar clientes</button>}
-      {!rod && pend.length === 0 && falhas > 0 && <button onClick={() => rodar(true)} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Tentar de novo os {falhas} não encontrados</button>}
+      {rod ? <span className="font-semibold">Conferindo pelo CNPJ… {feito} de {total}{falhou ? ` · ${falhou} sem endereço achado` : ""}. Pode deixar esta página aberta.</span>
+        : <span><b>{conferidos}</b> clientes no mapa, conferidos pelo CNPJ{aFazer.length ? <> · <b>{aFazer.length}</b> a localizar ou revisar</> : null}{falhas ? <> · {falhas} não encontrados</> : null}.</span>}
+      {!rod && aFazer.length > 0 && <button onClick={() => rodar(false)} className="rounded-lg bg-green-700 px-3 py-1.5 font-semibold text-white">Localizar e revisar pelo CNPJ</button>}
+      {!rod && aFazer.length === 0 && falhas > 0 && <button onClick={() => rodar(true)} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Tentar de novo os {falhas} não encontrados</button>}
       {rod && <button onClick={() => { parar.current = true; }} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-green-800 ring-1 ring-green-300">Pausar</button>}
-      {!rod && pend.length > 0 && <span className="text-[11px] text-green-800/80">Leva cerca de 1 segundo por cliente, uma vez só; o resultado fica salvo.</span>}
+      {!rod && aFazer.length > 0 && <span className="text-[11px] text-green-800/80">Leva uns 2 a 3 segundos por cliente, uma vez só; o resultado fica salvo.</span>}
     </div>
   );
 }
@@ -230,7 +239,8 @@ function MaquinaClientes() {
     const maisCompram = [...comVenda].sort((a, b) => b.receita - a.receita);
     const muitosPedidosBaixoTicket = [...comVenda].filter((r) => r.ticket < ticketGeral * 0.9).sort((a, b) => b.servicos - a.servicos);
     const semLoc = mapa.get("Sem localização");
-    return { cs, regs, mapa, receita, servicos, contratos, ticketGeral, maisCompram, muitosPedidosBaixoTicket, semLoc };
+    const diverg = cs.filter((c) => c.geoBairro && localizar({ bairro: c.geoBairro, cidade: c.cidadeOrig, uf: c.uf }).zona !== c.zona && c.zona !== "Sem localização");
+    return { cs, regs, mapa, receita, servicos, contratos, ticketGeral, maisCompram, muitosPedidosBaixoTicket, semLoc, diverg };
   }, [dados]);
 
   const ideais = useMemo(() => (dados && aba === "ideal" ? { contrato: montarIdeal(dados.clientes, "contrato"), pedido: montarIdeal(dados.clientes, "pedido") } : null), [dados, aba]);
@@ -339,8 +349,23 @@ function MaquinaClientes() {
             </section>
           )}
 
+          {info.diverg.length > 0 && (
+            <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="mb-1 font-bold">{info.diverg.length} cliente{info.diverg.length > 1 ? "s" : ""} com bairro do cadastro diferente do CNPJ</p>
+              <p className="mb-1.5 text-[11px]">O mapa já usa o endereço do CNPJ. Os números por zona ainda seguem o bairro do cadastro; corrija o cadastro se o CNPJ estiver certo.</p>
+              <ul className="space-y-0.5">{info.diverg.slice(0, 10).map((c) => <li key={c.id}><Link to="/painel/clientes" search={{ cliente: c.id, editar: "1" } as never} className="block truncate rounded px-1 py-0.5 hover:bg-amber-100"><b>{c.nome}</b>: cadastro “{c.bairro || "—"}” · CNPJ “{c.geoBairro}” <span className="font-semibold underline">abrir</span></Link></li>)}</ul>
+              {info.diverg.length > 10 && <p className="mt-1 text-[11px]">e mais {info.diverg.length - 10}.</p>}
+            </section>
+          )}
           {(info.semLoc?.clientes ?? 0) > 0 && (
-            <p className="flex gap-1.5 rounded-xl bg-amber-50 p-3 text-xs text-amber-900"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span><b>{info.semLoc!.clientes} clientes sem bairro reconhecido</b> ({brl(info.semLoc!.receita)}). Preencha o bairro no cadastro para entrarem no mapa.{dados!.semBairro.length > 0 && <> Bairros não reconhecidos: {dados!.semBairro.join(", ")}.</>}</span></p>
+            <section className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="flex gap-1.5"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span><b>{info.semLoc!.clientes} clientes sem bairro reconhecido</b> ({brl(info.semLoc!.receita)}). Toque no cliente para abrir o cadastro já na edição e corrigir o bairro.</span></p>
+              <ul className="mt-2 space-y-0.5">
+                {info.cs.filter((c) => c.zona === "Sem localização").sort((a, b) => b.receita - a.receita).slice(0, 15).map((c) => (
+                  <li key={c.id}><Link to="/painel/clientes" search={{ cliente: c.id, editar: "1" } as never} className="flex items-center justify-between gap-2 rounded px-1 py-1 hover:bg-amber-100"><span className="truncate"><b>{c.nome}</b> · bairro “{c.bairro || "vazio"}”</span><span className="shrink-0 font-semibold underline">{brl(c.receita)} · abrir</span></Link></li>
+                ))}
+              </ul>
+            </section>
           )}
           <p className="flex items-center gap-1 text-[11px] text-gray-400"><MapPin className="h-3 w-3" />Zonas da capital: {ZONAS_CAPITAL.join(" · ")}. Fora da capital aparece por região.</p>
         </>

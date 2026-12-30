@@ -19,6 +19,11 @@ import { carregarRankingLtv } from "@/lib/ltv";
 import { detectarDuplicados, ModalDuplicados, type InfoDuplicado, type ClienteDup } from "@/components/painel/DuplicadosClientes";
 
 export const Route = createFileRoute("/painel/clientes")({
+  // ?cliente=<id> abre o cadastro; &editar=1 já abre direto no formulário de edição (usado pela Máquina de Clientes)
+  validateSearch: (s: Record<string, unknown>) => ({
+    cliente: typeof s.cliente === "string" ? s.cliente : undefined,
+    editar: s.editar === "1" || s.editar === 1 ? "1" : undefined,
+  }),
   component: ClientesPage,
 });
 
@@ -1219,6 +1224,19 @@ function ClientesPage() {
 
   const abrirNovo = () => { setEditando(null); setModalAberto(true); };
   const abrirEditar = (c: Cliente) => { setEditando(c); setModalAberto(true); };
+
+  // Chegou por link da Máquina de Clientes: abre o cliente indicado (uma vez)
+  const busca0 = Route.useSearch();
+  const abriuLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (!busca0.cliente || abriuLink.current === busca0.cliente || clientes.length === 0) return;
+    const c = clientes.find((x) => x.id === busca0.cliente);
+    abriuLink.current = busca0.cliente;
+    if (!c) return;
+    setAbaInicial("dados");
+    setClienteSelecionado(c);
+    if (busca0.editar) abrirEditar(c);
+  }, [busca0.cliente, busca0.editar, clientes]);
   const fecharModal = () => { setModalAberto(false); setEditando(null); };
 
   return (

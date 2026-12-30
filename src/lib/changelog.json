@@ -1,5 +1,18 @@
 [
   {
+    "numero": 277,
+    "data": "2026-12-30",
+    "titulo": "Mapa conferido pelo CNPJ e atalhos para os clientes",
+    "hash": "",
+    "itens": [
+      "Máquina de Clientes: posição no mapa agora vem do endereço oficial do CNPJ (Receita), conferida pelo bairro/zona; o que não bate é descartado",
+      "Aviso de clientes sem bairro e de divergência cadastro x CNPJ: cada cliente é um link que abre o cadastro já em edição",
+      "Pino do mapa ganhou o link 'Abrir cadastro' e mostra o endereço usado",
+      "Reconhece Vasco da Gama, Cidade Universitária e Santa Teresa/Tereza",
+      "Clientes aceita ?cliente=ID&editar=1 para abrir direto um cliente"
+    ]
+  },
+  {
     "numero": 276,
     "data": "2026-12-30",
     "titulo": "Mapa: corrige fundo do mapa",
