@@ -1,5 +1,15 @@
 [
   {
+    "numero": 272,
+    "data": "2026-12-30",
+    "titulo": "Clientes: tempo sem serviço pela data do último serviço/nota",
+    "hash": "",
+    "itens": [
+      "Cada cliente mostra \"Sem serviço há X meses\" (verde até 6 meses, âmbar até 1 ano, vermelho acima), pela data do último serviço: Conta Azul + notas fiscais importadas",
+      "Notas importadas de clientes já cadastrados contam como serviço executado e entram no LTV"
+    ]
+  },
+  {
     "numero": 271,
     "data": "2026-12-30",
     "titulo": "Clientes: selos Ativo, Drive e LTV alinhados",

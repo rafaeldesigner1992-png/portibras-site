@@ -330,7 +330,7 @@ function FormCliente({
 
 // ── Card de Cliente (linha na lista) ──────────────────────────────────────────
 
-function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver, classe }: {
+function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver, classe, ultima, ltvCarregado }: {
   cliente: Cliente;
   duplicado?: InfoDuplicado;
   onResolver?: () => void;
@@ -338,7 +338,23 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver,
   onDelete: () => void;
   onClick: () => void;
   classe?: "A" | "B" | "C" | "-";
+  ultima?: string | null;
+  ltvCarregado?: boolean;
 }) {
+  // Tempo sem serviço: pela data do último serviço (nota fiscal / Conta Azul / serviços anteriores)
+  const semServico = (() => {
+    if (!ltvCarregado) return null;
+    if (!ultima) return { txt: "Sem serviço registrado", cor: "text-gray-400" };
+    const d = new Date(ultima.slice(0, 10) + "T12:00:00");
+    const hoje = new Date();
+    let meses = (hoje.getFullYear() - d.getFullYear()) * 12 + (hoje.getMonth() - d.getMonth());
+    if (hoje.getDate() < d.getDate()) meses -= 1;
+    const dias = Math.floor((hoje.getTime() - d.getTime()) / 86400000);
+    const txt = meses < 1 ? `Último serviço há ${Math.max(dias, 0)} dia${dias === 1 ? "" : "s"}`
+      : meses < 12 ? `Sem serviço há ${meses} ${meses === 1 ? "mês" : "meses"}`
+      : `Sem serviço há ${Math.floor(meses / 12)} ano${Math.floor(meses / 12) > 1 ? "s" : ""}${meses % 12 ? ` e ${meses % 12} ${meses % 12 === 1 ? "mês" : "meses"}` : ""}`;
+    return { txt: `${txt} · ${d.toLocaleDateString("pt-BR")}`, cor: meses < 6 ? "text-emerald-700" : meses < 12 ? "text-amber-700" : "text-red-600" };
+  })();
   const st = STATUS_CLIENTE[cliente.status];
   const seloLtv = classe && classe !== "-" ? (
     <span title={`Classe ${classe} no LTV (curva ABC por receita)`}
@@ -359,6 +375,7 @@ function ClienteRow({ cliente, onEdit, onDelete, onClick, duplicado, onResolver,
           {[cliente.bairro, cliente.cidade].filter(Boolean).join(" · ")}
           {cliente.tipo_edificio && ` · ${cliente.tipo_edificio}`}
         </p>
+        {semServico && <p className={cn("truncate text-[11px] font-medium", semServico.cor)}>{semServico.txt}</p>}
         <span className="mt-1 flex flex-wrap items-center gap-1 sm:hidden">
           <span className={cn("inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium", st.cor)}>{st.label}</span>
           <SeloDrive vinculado={!!cliente.drive_pasta_id} pasta={cliente.drive_pasta_id} />
@@ -1046,7 +1063,7 @@ function ClientesPage() {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<string>("todos");
   // Clientes com contrato ativo: ids (contratos do sistema) e nomes normalizados (contratos do Conta Azul)
-  const [classeLtv, setClasseLtv] = useState<Record<string, "A" | "B" | "C" | "-">>({});
+  const [classeLtv, setClasseLtv] = useState<Record<string, { classe: "A" | "B" | "C" | "-"; ultima: string | null }>>({});
   const [contrAtivos, setContrAtivos] = useState<{ ids: Set<string>; nomes: Set<string> }>({ ids: new Set(), nomes: new Set() });
 
   const [modalAberto, setModalAberto] = useState(false);
@@ -1071,8 +1088,8 @@ function ClientesPage() {
     setCarregando(false);
     // Classe LTV (A/B/C) de cada cliente, em segundo plano
     if (data?.length) carregarRankingLtv(data as never).then(r => {
-      const m: Record<string, "A" | "B" | "C" | "-"> = {};
-      r.linhas.forEach(l => { m[l.cliente_id] = l.classe; });
+      const m: Record<string, { classe: "A" | "B" | "C" | "-"; ultima: string | null }> = {};
+      r.linhas.forEach(l => { m[l.cliente_id] = { classe: l.classe, ultima: l.ultima }; });
       setClasseLtv(m);
     }).catch(() => {});
     // Contratos ativos (mesma regra da aba Contratos da Logística: não desativado e não encerrado/cancelado)
@@ -1304,7 +1321,9 @@ function ClientesPage() {
                   onEdit={() => abrirEditar(c)}
                   onDelete={() => excluir(c.id)}
                   duplicado={duplicados.get(c.id)}
-                  classe={classeLtv[c.id]}
+                  classe={classeLtv[c.id]?.classe}
+                  ultima={classeLtv[c.id]?.ultima}
+                  ltvCarregado={c.id in classeLtv}
                   onResolver={() => setResolvendo(duplicados.get(c.id)!)}
                   onClick={() => { setAbaInicial("dados"); setClienteSelecionado(clienteSelecionado?.id === c.id ? null : c); }}
                 />
