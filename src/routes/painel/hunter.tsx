@@ -381,35 +381,35 @@ export default function HunterPage() {
   return (
     <div className="flex flex-col h-full bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-4 py-4 md:px-8 md:py-5 flex flex-wrap items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f]/10">
+      <div className="bg-white border-b border-gray-200 px-3 py-2 sm:px-4 sm:py-4 md:px-8 md:py-5 flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg bg-[#1a6b2f]/10">
           <Target className="h-5 w-5 text-[#1a6b2f]" />
         </div>
         <div className="min-w-0 flex-1 basis-40">
-          <h1 className="text-xl font-bold text-gray-900">Hunter</h1>
-          <p className="text-sm text-gray-500">Prospecção inteligente via Google Maps</p>
+          <h1 className="text-lg sm:text-xl font-bold text-gray-900">Hunter</h1>
+          <p className="hidden sm:block text-sm text-gray-500">Prospecção inteligente via Google Maps</p>
         </div>
         <ApifyUsageBadge />
-        <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
+        <div className="grid w-full grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg sm:flex sm:w-auto">
           <button onClick={() => setAba("buscar")}
-            className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+            className={cn("flex items-center justify-center gap-1 whitespace-nowrap px-1 py-2 rounded-md text-xs font-medium transition-colors sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm",
               aba === "buscar" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
-            <Search className="h-4 w-4" /> Nova Busca
+            <Search className="hidden min-[390px]:block h-3.5 w-3.5 sm:h-4 sm:w-4" /> Nova Busca
           </button>
           <button onClick={() => setAba("campanhas")}
-            className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+            className={cn("flex items-center justify-center gap-1 whitespace-nowrap px-1 py-2 rounded-md text-xs font-medium transition-colors sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm",
               aba === "campanhas" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
-            <List className="h-4 w-4" /> Campanhas
+            <List className="hidden min-[390px]:block h-3.5 w-3.5 sm:h-4 sm:w-4" /> Campanhas
           </button>
           <button onClick={() => setAba("radar")}
-            className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+            className={cn("flex items-center justify-center gap-1 whitespace-nowrap px-1 py-2 rounded-md text-xs font-medium transition-colors sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-sm",
               aba === "radar" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700")}>
-            <Target className="h-4 w-4" /> Novos clientes
+            <Target className="hidden min-[390px]:block h-3.5 w-3.5 sm:h-4 sm:w-4" /> Novos clientes
           </button>
         </div>
       </div>
 
-      <div className={cn("flex-1 overflow-y-auto px-4 sm:px-8 py-6 mx-auto w-full", aba === "radar" ? "max-w-5xl" : "max-w-3xl")}>
+      <div className={cn("flex-1 overflow-y-auto px-3 py-3 sm:px-8 sm:py-6 mx-auto w-full", aba === "radar" ? "max-w-5xl" : "max-w-3xl")}>
 
         {aba === "radar" && <RadarClientes />}
 

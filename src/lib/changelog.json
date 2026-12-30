@@ -1,5 +1,16 @@
 [
   {
+    "numero": 287,
+    "data": "2026-12-30",
+    "titulo": "Hunter: layout para telefone",
+    "hash": "",
+    "itens": [
+      "Cabeçalho menor e abas em uma linha só",
+      "Filtros recolhidos no botão \"Filtros\" e números em faixa deslizante",
+      "Cartão com botões Mapa, Ligar e WhatsApp, e ações maiores ao abrir"
+    ]
+  },
+  {
     "numero": 286,
     "data": "2026-12-30",
     "titulo": "Radar: endereço exato e botão de mapa",
