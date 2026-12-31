@@ -1,5 +1,17 @@
 [
   {
+    "numero": 289,
+    "data": "2026-12-31",
+    "titulo": "Versões e melhorias: aba Grande implantação",
+    "hash": "",
+    "itens": [
+      "Nova aba \"Grande implantação\" com o cronograma de 14 semanas em quadro visual (Radar, caixa de entrada, WhatsApp, robôs SDR, marketing autônomo, agentes C-level e Zona de TI)",
+      "Cada etapa tem caixinhas de tarefas, prazo editável, quem executa, onde clicar e a porta \"Para liberar a próxima etapa\"",
+      "Etapas dependentes aparecem como \"Aguardando\" até a porta da anterior estar cumprida; progresso geral e próximos passos por prazo no topo",
+      "Requer o SQL \"Grande implantacao - quadro de etapas\" (supabase/migrations/20270139_grande_implantacao.sql)"
+    ]
+  },
+  {
     "numero": 288,
     "data": "2026-12-31",
     "titulo": "Radar: região (município) entra no cliente ideal",

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import changelog from "@/lib/changelog.json";
 import versaoAtual from "@/versao.json";
+import { GrandeImplantacao } from "@/components/painel/GrandeImplantacao";
 
 export const Route = createFileRoute("/painel/versoes")({ component: VersoesPage });
 
@@ -27,7 +28,7 @@ const dt = (d: string) => d.split("-").reverse().join("/");
 function VersoesPage() {
   const { usuario } = useAuth();
   const admin = usuario?.perfil === "admin";
-  const [aba, setAba] = useState<"versoes" | "melhorias">("melhorias");
+  const [aba, setAba] = useState<"versoes" | "melhorias" | "implantacao">("melhorias");
   const [lista, setLista] = useState<Melhoria[]>([]);
   const [semTabela, setSemTabela] = useState(false);
   const [carregando, setCarregando] = useState(true);
@@ -73,10 +74,13 @@ function VersoesPage() {
           <p className="mt-1 text-sm text-gray-500">Versão atual do sistema: <b className="text-gray-800">v{versaoAtual.numero}</b> · {versoes.length} versões registradas · {lista.filter(m => m.status !== "concluido").length} melhorias na fila</p>
         </div>
         <div className="btn-pilula-grupo">
+          <button onClick={() => setAba("implantacao")} className={aba === "implantacao" ? "on" : ""}>🏗️ Grande implantação</button>
           <button onClick={() => setAba("melhorias")} className={aba === "melhorias" ? "on" : ""}>🚀 Próximas melhorias</button>
           <button onClick={() => setAba("versoes")} className={aba === "versoes" ? "on" : ""}>📜 Versões</button>
         </div>
       </div>
+
+      {aba === "implantacao" && <GrandeImplantacao />}
 
       {aba === "versoes" && (
         <ol className="relative space-y-3 border-l border-gray-200 pl-5">
