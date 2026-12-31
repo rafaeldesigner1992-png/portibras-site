@@ -1,5 +1,5 @@
 // Ranking de enquadramento: quanto cada candidato se parece com o cliente ideal (calculado dos seus clientes) e quão quente está a oportunidade.
-import { localizar, norm } from "@/lib/zonas";
+import { bairroRotulo, localizar, municipioRotulo, norm } from "@/lib/zonas";
 import type { Ideal } from "@/lib/inteligencia";
 
 export type Contato = { valor: string; tipo: "telefone" | "email"; fonte: string };
@@ -30,7 +30,8 @@ function atributosDe(p: Prospecto): Record<string, string | null> {
   const zona = localizar({ bairro: p.bairro, cidade: p.cidade, uf: p.uf, endereco: p.endereco }).zona;
   return {
     "Zona": zona === "Sem localização" ? null : zona,
-    "Bairro": p.bairro || null,
+    "Município": municipioRotulo(p.cidade, p.uf),
+    "Bairro": bairroRotulo(p.bairro, p.cidade, p.uf),
     "Tipo de prédio": p.tipo === "condominio" ? "Residencial" : p.tipo === "comercial" ? "Comercial" : null,
     "Andares": faixa(p.andares, [[5, "até 5 andares"], [12, "6 a 12 andares"], [20, "13 a 20 andares"]], "mais de 20 andares"),
     "Idade do prédio": faixa(idade, [[10, "até 10 anos"], [25, "10 a 25 anos"], [40, "25 a 40 anos"]], "mais de 40 anos"),

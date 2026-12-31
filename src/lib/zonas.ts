@@ -78,3 +78,22 @@ export const COR_ZONA: Record<string, string> = {
   "Centro": "#f59e0b", "Zona Sul": "#0ea5e9", "Zona Norte": "#ef4444", "Barra e Jacarepaguá": "#16a34a", "Zona Oeste": "#8b5cf6",
   "Niterói e São Gonçalo": "#ec4899", "Baixada Fluminense": "#14b8a6", "Interior e Lagos (RJ)": "#84cc16", "Outros estados": "#64748b", "Sem localização": "#94a3b8",
 };
+
+// Município e bairro "escopados": o mesmo rótulo vale para o cliente (inteligencia.ts), o candidato (radar.ts) e o banco (radar_ranking).
+// "Centro" existe em toda cidade; fora da capital o bairro só vale junto com o município.
+export function ehCapital(cidade?: string | null, uf?: string | null): boolean {
+  const c = norm(cidade); const u = (uf ?? "").toUpperCase().trim();
+  return (!c || c === "rio de janeiro" || c === "rio") && (!u || u === "RJ");
+}
+export function municipioRotulo(cidade?: string | null, uf?: string | null): string | null {
+  const u = (uf ?? "").toUpperCase().trim() || "RJ";
+  if (ehCapital(cidade, uf)) return "Rio de Janeiro/RJ";
+  const c = (cidade ?? "").replace(/\/[A-Za-z]{2}$/, "").trim();
+  return c ? `${c}/${u}` : null;
+}
+export function bairroRotulo(bairro?: string | null, cidade?: string | null, uf?: string | null): string | null {
+  const b = (bairro ?? "").trim(); if (!b) return null;
+  if (ehCapital(cidade, uf)) return b;
+  const m = municipioRotulo(cidade, uf);
+  return m ? `${b} · ${m.replace(/\/[A-Z]{2}$/, "")}` : b;
+}

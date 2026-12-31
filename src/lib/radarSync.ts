@@ -5,7 +5,7 @@ import { carregarDados, montarIdeal, type Ideal } from "@/lib/inteligencia";
 import { localizar, norm } from "@/lib/zonas";
 
 // Só estas dimensões existem na base da Receita (zona/bairro pelo endereço, tipo pelo nome, idade pela abertura do CNPJ).
-const DIMS = ["Zona", "Bairro", "Tipo de prédio", "Idade do prédio"];
+const DIMS = ["Zona", "Município", "Bairro", "Tipo de prédio", "Idade do prédio"];
 
 type Peso = { modo: string; dim: string; valor_norm: string; rotulo: string; lift: number; ln_l: number; n: number };
 export type ResultadoSync = { pesos: number; zonas: number; em: string };

@@ -2,7 +2,7 @@
 // Tudo é calculado no navegador a partir de poucas consultas (cache de 5 min) e de agregações simples.
 import { supabase } from "@/lib/supabase";
 import { carregarRankingLtv, normNome, soDigitos, type LinhaLtv } from "@/lib/ltv";
-import { localizar, norm, type Zona } from "@/lib/zonas";
+import { bairroRotulo, localizar, municipioRotulo, norm, type Zona } from "@/lib/zonas";
 
 export type Perfil = {
   ano_construcao: number | null; qtd_unidades: number | null; administradora: string | null;
@@ -166,7 +166,8 @@ export function atributos(c: ClienteInt): Record<string, string | null> {
   const p = c.perfil;
   return {
     "Zona": c.zona === "Sem localização" ? null : c.zona,
-    "Bairro": c.bairro || null,
+    "Município": municipioRotulo(c.cidadeOrig, c.uf),
+    "Bairro": bairroRotulo(c.bairro, c.cidadeOrig, c.uf),
     "Tipo de prédio": c.tipo || null,
     "Portas corta-fogo": faixa(c.portas, [[10, "até 10 portas"], [30, "11 a 30 portas"], [60, "31 a 60 portas"]], "mais de 60 portas"),
     "Andares": faixa(c.andares, [[5, "até 5 andares"], [12, "6 a 12 andares"], [20, "13 a 20 andares"]], "mais de 20 andares"),

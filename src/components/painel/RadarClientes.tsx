@@ -6,6 +6,7 @@ import { fmtCnpj, pontuar, soDig, type Pontuacao, type Prospecto } from "@/lib/r
 import { inserirLeadComOrigem } from "@/lib/origemLead";
 import { cn } from "@/lib/utils";
 import BaseReceita from "@/components/painel/BaseReceita";
+import ViesGeografico from "@/components/painel/ViesGeografico";
 
 type Log = { id: number; em: string; modo: string; item: string | null; novos: number; enriquecidos: number; fontes: Record<string, { ok: boolean; n?: number; erro?: string }>; ms: number };
 const CBMERJ_URL = "https://dgst.cbmerj.rj.gov.br/cbmerj/consultaAutoInfracao";
@@ -110,6 +111,7 @@ export default function RadarClientes() {
       {erro && <p className="rounded-xl bg-red-50 p-3 text-xs text-red-800">{erro}</p>}
 
       <BaseReceita onMudou={carregar} />
+      <ViesGeografico />
 
       <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible sm:pb-0">
         {[["Candidatos", k.total], ["Novos hoje", k.hoje], ["Com CNPJ", k.cnpj], ["Com contato", k.contato], ["Autos na CBMERJ", k.autos]].map(([l, v]) => (

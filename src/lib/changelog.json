@@ -1,5 +1,17 @@
 [
   {
+    "numero": 288,
+    "data": "2026-12-31",
+    "titulo": "Radar: região (município) entra no cliente ideal",
+    "hash": "",
+    "itens": [
+      "Nova dimensão \"Município\" no cliente ideal: o peso vem de onde você tem contratos e fecha serviços",
+      "O bairro agora vale junto com o município (o \"Centro\" de uma cidade não herda mais o peso do \"Centro\" de outra)",
+      "Novo quadro \"A região pesa no cliente ideal?\": clientes por 1.000 condomínios em cada município, teste estatístico e municípios com muito prédio e pouco cliente seu",
+      "Requer o SQL \"Radar sem custo - peso por municipio\" e, depois, \"Atualizar cliente ideal do robô\""
+    ]
+  },
+  {
     "numero": 287,
     "data": "2026-12-30",
     "titulo": "Hunter: layout para telefone",
