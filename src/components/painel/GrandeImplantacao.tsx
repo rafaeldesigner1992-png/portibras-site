@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, KeyRound, Loader2, Lock, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronDown, KeyRound, Loader2, Lock, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-interface Etapa { id: string; ordem: number; titulo: string; resumo: string | null; inicio: string; fim: string; depende_ids: string[]; cor: string }
-interface Item { id: string; etapa_id: string; ordem: number; tipo: "tarefa" | "porta"; titulo: string; quem: string; caminho: string | null; prazo: string | null; feito: boolean; feito_em: string | null }
+interface Projeto { id: string; titulo: string; status: "ativo" | "concluido"; concluido_em: string | null; horas_dia: number[] }
+interface Dia { projeto_id: string; data: string; horas: number }
+interface Etapa { projeto_id?: string | null; id: string; ordem: number; titulo: string; resumo: string | null; inicio: string; fim: string; depende_ids: string[]; cor: string }
+interface Item { id: string; etapa_id: string; ordem: number; tipo: "tarefa" | "porta"; titulo: string; quem: string; caminho: string | null; prazo: string | null; feito: boolean; feito_em: string | null; horas?: number }
 
 const DIA = 864e5;
 const CORES: Record<string, { barra: string; suave: string; texto: string; borda: string }> = {
@@ -22,26 +24,96 @@ const QUEM: Record<string, string> = { Rafael: "bg-violet-500/15 text-violet-600
 
 const parse = (s: string) => new Date(`${s}T12:00:00`);
 const curto = (s: string | null) => (s ? s.split("-").reverse().slice(0, 2).join("/") : "—");
-const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const hojeISO = () => isoDe(new Date());
+const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const longo = (s: string) => parse(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 export function GrandeImplantacao() {
-  const [etapas, setEtapas] = useState<Etapa[]>([]);
-  const [itens, setItens] = useState<Item[]>([]);
+  const [todasEtapas, setTodasEtapas] = useState<Etapa[]>([]);
+  const [todosItens, setTodosItens] = useState<Item[]>([]);
+  const [projetos, setProjetos] = useState<Projeto[]>([]);
+  const [dias, setDias] = useState<Dia[]>([]);
+  const [projetoId, setProjetoId] = useState<string>("grande-1");
+  const [v2, setV2] = useState(true);
+  const [novoDia, setNovoDia] = useState({ data: "", horas: "4" });
   const [carregando, setCarregando] = useState(true);
   const [semTabela, setSemTabela] = useState(false);
   const [fechadas, setFechadas] = useState<Record<string, boolean>>({});
   const [novos, setNovos] = useState<Record<string, string>>({});
 
   const carregar = useCallback(async () => {
-    const [e, i] = await Promise.all([
+    const [e, i, pj, dd] = await Promise.all([
       supabase.from("implantacao_etapas").select("*").order("ordem"),
       supabase.from("implantacao_itens").select("*").order("ordem").order("criado_em"),
+      supabase.from("implantacao_projetos").select("*").order("criado_em"),
+      supabase.from("implantacao_dias").select("*"),
     ]);
     if (e.error || i.error) setSemTabela(true);
-    else { setSemTabela(false); setEtapas((e.data ?? []) as Etapa[]); setItens((i.data ?? []) as Item[]); }
+    else {
+      setSemTabela(false);
+      setTodasEtapas((e.data ?? []) as Etapa[]);
+      setTodosItens((i.data ?? []) as Item[]);
+      if (pj.error || dd.error) setV2(false);
+      else { setV2(true); setProjetos((pj.data ?? []) as Projeto[]); setDias((dd.data ?? []) as Dia[]); }
+    }
     setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
+
+  const projeto = projetos.find(p => p.id === projetoId) ?? projetos[0] ?? null;
+  const etapas = useMemo(() => (v2 && projeto ? todasEtapas.filter(x => x.projeto_id === projeto.id) : todasEtapas), [todasEtapas, projeto, v2]);
+  const itens = useMemo(() => { const ids = new Set(etapas.map(x => x.id)); return todosItens.filter(x => ids.has(x.etapa_id)); }, [todosItens, etapas]);
+  const setEtapas = (fn: (l: Etapa[]) => Etapa[]) => setTodasEtapas(l => { const ids = new Set(etapas.map(x => x.id)); const mine = fn(l.filter(x => ids.has(x.id))); return [...l.filter(x => !ids.has(x.id)), ...mine]; });
+  const setItens = (fn: (l: Item[]) => Item[]) => setTodosItens(l => { const ids = new Set(etapas.map(x => x.id)); const mine = fn(l.filter(x => ids.has(x.etapa_id))); return [...l.filter(x => !ids.has(x.etapa_id)), ...mine]; });
+
+  async function salvarHorasDia(idx: number, valor: string) {
+    if (!projeto) return;
+    const n = Math.max(0, Math.min(16, Number(valor.replace(",", ".")) || 0));
+    const horas_dia = projeto.horas_dia.map((h, i) => (i === idx ? n : h));
+    setProjetos(l => l.map(p => (p.id === projeto.id ? { ...p, horas_dia } : p)));
+    await supabase.from("implantacao_projetos").update({ horas_dia }).eq("id", projeto.id);
+  }
+  async function addDia() {
+    if (!projeto || !novoDia.data) return;
+    const horas = Math.max(0, Number(novoDia.horas.replace(",", ".")) || 0);
+    setDias(l => [...l.filter(d => !(d.projeto_id === projeto.id && d.data === novoDia.data)), { projeto_id: projeto.id, data: novoDia.data, horas }]);
+    await supabase.from("implantacao_dias").upsert({ projeto_id: projeto.id, data: novoDia.data, horas });
+    setNovoDia({ data: "", horas: "4" });
+  }
+  async function delDia(d: Dia) {
+    setDias(l => l.filter(x => !(x.projeto_id === d.projeto_id && x.data === d.data)));
+    await supabase.from("implantacao_dias").delete().eq("projeto_id", d.projeto_id).eq("data", d.data);
+  }
+  async function mudarHoras(it: Item, v: string) {
+    const horas = Math.max(0, Number(v.replace(",", ".")) || 0);
+    setItens(l => l.map(x => (x.id === it.id ? { ...x, horas } : x)));
+    await supabase.from("implantacao_itens").update({ horas }).eq("id", it.id);
+  }
+  async function novaImplantacao() {
+    const titulo = window.prompt("Nome da nova grande implantação:");
+    if (!titulo?.trim()) return;
+    const id = `grande-${Date.now()}`;
+    const { data } = await supabase.from("implantacao_projetos").insert({ id, titulo: titulo.trim() }).select().single();
+    if (data) { setProjetos(l => [...l, data as Projeto]); setProjetoId(id); }
+  }
+  async function concluirImplantacao() {
+    if (!projeto) return;
+    const volta = projeto.status === "concluido";
+    if (!window.confirm(volta ? "Reabrir esta implantação?" : "Marcar esta grande implantação como concluída? Ela fica guardada como aba.")) return;
+    const patch = { status: volta ? "ativo" : "concluido", concluido_em: volta ? null : hojeISO() };
+    setProjetos(l => l.map(p => (p.id === projeto.id ? { ...p, ...patch } as Projeto : p)));
+    await supabase.from("implantacao_projetos").update(patch).eq("id", projeto.id);
+  }
+  async function novaEtapa() {
+    if (!projeto) return;
+    const titulo = window.prompt("Nome da nova etapa:");
+    if (!titulo?.trim()) return;
+    const hoje0 = hojeISO();
+    const row = { id: `${projeto.id}-${Date.now()}`, ordem: etapas.length + 1, titulo: titulo.trim(), resumo: "", inicio: hoje0, fim: isoDe(new Date(Date.now() + 14 * DIA)), depende_ids: [] as string[], cor: "violet", projeto_id: projeto.id };
+    const { data } = await supabase.from("implantacao_etapas").insert(row).select().single();
+    if (data) setTodasEtapas(l => [...l, data as Etapa]);
+  }
 
   async function alternar(it: Item) {
     const feito = !it.feito;
@@ -62,7 +134,7 @@ export function GrandeImplantacao() {
     const titulo = (novos[e.id] ?? "").trim();
     if (!titulo) return;
     const ordem = (itens.filter(x => x.etapa_id === e.id).at(-1)?.ordem ?? 0) + 1;
-    const { data } = await supabase.from("implantacao_itens").insert({ etapa_id: e.id, ordem, tipo: "tarefa", titulo, quem: "Rafael", prazo: e.fim }).select().single();
+    const { data } = await supabase.from("implantacao_itens").insert({ etapa_id: e.id, ordem, tipo: "tarefa", titulo, quem: "Rafael", prazo: e.fim, horas: 1 }).select().single();
     if (data) setItens(l => [...l, data as Item]);
     setNovos(n => ({ ...n, [e.id]: "" }));
   }
@@ -112,11 +184,69 @@ export function GrandeImplantacao() {
       .sort((a, b) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999")).slice(0, 6);
   }, [etapas, itens, resumo]);
 
+  const previsao = useMemo(() => {
+    if (!projeto || !v2) return null;
+    const restante = itens.filter(i => !i.feito && i.tipo === "tarefa" && i.quem === "Rafael").reduce((a, i) => a + (i.horas ?? 0), 0);
+    const extras = new Map(dias.filter(d => d.projeto_id === projeto.id).map(d => [d.data, d.horas]));
+    const horasDe = (d: Date) => extras.get(isoDe(d)) ?? projeto.horas_dia[d.getDay()] ?? 0;
+    const semana = projeto.horas_dia.reduce((a, b) => a + b, 0);
+    let falta = restante; let diasUsados = 0; let ultimo: Date | null = null;
+    const d = new Date(`${hoje}T12:00:00`);
+    for (let n = 0; n < 800 && falta > 0; n++) {
+      const h = horasDe(d);
+      if (h > 0) { falta -= h; diasUsados++; ultimo = new Date(d); }
+      d.setDate(d.getDate() + 1);
+    }
+    const piso = etapas.length ? etapas.map(e => e.fim).sort().at(-1)! : null;
+    const porHoras = ultimo ? isoDe(ultimo) : hoje;
+    const entrega = piso && piso > porHoras ? piso : porHoras;
+    return { restante, semana, diasUsados, porHoras, piso, entrega, limitaPor: piso && piso > porHoras ? "espera" : "horas" };
+  }, [projeto, v2, itens, dias, etapas, hoje]);
+
   if (carregando) return <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-gray-300" />;
   if (semTabela) return <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Para ativar este quadro, rode uma vez o arquivo <code>supabase/migrations/20270139_grande_implantacao.sql</code> no Supabase (SQL Editor → New query → colar → Run).</p>;
 
   return (
     <div className="space-y-4">
+      {!v2 && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Para ligar abas de implantações, horas e cálculo de prazo, rode também <code>supabase/migrations/20270140_implantacao_agenda_projetos.sql</code> (SQL Editor → New query → colar → Run).</p>}
+      {v2 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {projetos.map(p => (
+            <button key={p.id} onClick={() => setProjetoId(p.id)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", projeto?.id === p.id ? "border-violet-600 bg-violet-600 text-white" : "border-gray-200 bg-white text-gray-600")}>
+              {p.status === "concluido" ? "✅ " : "🏗️ "}{p.titulo}
+            </button>
+          ))}
+          <button onClick={novaImplantacao} className="flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-3 py-1 text-xs text-gray-500 hover:border-violet-400"><Plus className="h-3 w-3" />Nova grande implantação</button>
+          {projeto && <button onClick={concluirImplantacao} className="ml-auto rounded-full border border-emerald-300 px-3 py-1 text-xs font-semibold text-emerald-700">{projeto.status === "concluido" ? "Reabrir" : "Concluir esta implantação"}</button>}
+        </div>
+      )}
+      {previsao && projeto && (
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-500"><CalendarClock className="h-4 w-4" />Meus dias de trabalho e previsão de entrega</p>
+          <div className="mt-2 grid grid-cols-7 gap-1.5">
+            {SEMANA.map((n, i) => (
+              <label key={n} className="text-center text-[11px] text-gray-500">{n}
+                <input className="input-field mt-0.5 !px-1 !py-1 text-center text-xs" inputMode="decimal" value={String(projeto.horas_dia[i] ?? 0)} onChange={ev => salvarHorasDia(i, ev.target.value)} />
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-[11px] text-gray-400">Horas que você consegue trabalhar em cada dia da semana (0 = não trabalha). Total: {previsao.semana} h por semana.</p>
+          <div className="mt-2 flex flex-wrap items-end gap-2 text-[11px] text-gray-500">
+            <label>Dia específico <input type="date" className="input-field !py-0.5 text-xs" value={novoDia.data} onChange={ev => setNovoDia(n => ({ ...n, data: ev.target.value }))} /></label>
+            <label>Horas <input className="input-field !w-16 !py-0.5 text-center text-xs" value={novoDia.horas} onChange={ev => setNovoDia(n => ({ ...n, horas: ev.target.value }))} /></label>
+            <button onClick={addDia} disabled={!novoDia.data} className="rounded-lg bg-violet-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-40">Marcar dia</button>
+            {dias.filter(d => d.projeto_id === projeto.id).sort((a, b) => a.data.localeCompare(b.data)).map(d => (
+              <span key={d.data} className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5">{curto(d.data)} · {d.horas} h<button onClick={() => delDia(d)} className="text-gray-400 hover:text-red-500" aria-label="Remover">×</button></span>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="rounded-xl bg-violet-500/10 p-2.5"><p className="text-[10px] uppercase text-gray-500">Suas horas que faltam</p><p className="text-xl font-bold text-violet-700">{previsao.restante} h</p><p className="text-[11px] text-gray-500">≈ {previsao.diasUsados} dias de trabalho</p></div>
+            <div className="rounded-xl bg-sky-500/10 p-2.5"><p className="text-[10px] uppercase text-gray-500">Pelas suas horas</p><p className="text-xl font-bold text-sky-700">{longo(previsao.porHoras)}</p></div>
+            <div className="rounded-xl bg-emerald-500/10 p-2.5"><p className="text-[10px] uppercase text-gray-500">Entrega estimada</p><p className="text-xl font-bold text-emerald-700">{longo(previsao.entrega)}</p><p className="text-[11px] text-gray-500">{previsao.limitaPor === "espera" ? "limitada por aprovações e janelas de espera" : "limitada pelas suas horas"}</p></div>
+          </div>
+          <p className="mt-2 text-[11px] text-gray-400">Conta só as horas de tarefas "Rafael" ainda não feitas (edite as horas de cada item abaixo). A data mínima vem do fim da última etapa, que reflete aprovações externas (Google, Meta) e observação das portas.</p>
+        </div>
+      )}
       <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Progresso geral</p>
@@ -218,6 +348,7 @@ export function GrandeImplantacao() {
                             {it.feito && it.feito_em && <p className="mt-0.5 text-[10px] text-emerald-600">Feito em {curto(it.feito_em)}</p>}
                           </div>
                           <span className={cn("flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", QUEM[it.quem] ?? QUEM.Externo)}>{it.quem}</span>
+                          {v2 && it.tipo === "tarefa" && it.quem === "Rafael" && <input className="input-field !w-12 flex-shrink-0 !px-1 !py-0.5 text-center text-[11px]" value={String(it.horas ?? 0)} onChange={ev => mudarHoras(it, ev.target.value)} aria-label="Horas estimadas" title="Horas estimadas" />}
                           <input type="date" className="input-field !w-[7.2rem] flex-shrink-0 !py-0.5 text-[11px]" value={it.prazo ?? ""} onChange={ev => mudarPrazo(it, ev.target.value)} aria-label="Prazo" />
                           <button onClick={() => excluir(it)} className="flex-shrink-0 text-gray-300 hover:text-red-500" aria-label="Excluir"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
@@ -234,6 +365,7 @@ export function GrandeImplantacao() {
           );
         })}
       </div>
+      {v2 && projeto && <button onClick={novaEtapa} className="flex items-center gap-1 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-xs text-gray-500 hover:border-violet-400"><Plus className="h-3.5 w-3.5" />Adicionar etapa</button>}
     </div>
   );
 }

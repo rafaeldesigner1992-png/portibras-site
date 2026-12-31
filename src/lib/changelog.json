@@ -1,5 +1,18 @@
 [
   {
+    "numero": 290,
+    "data": "2026-12-31",
+    "titulo": "Grande implantação: dias de trabalho, previsão de entrega e abas por implantação",
+    "hash": "",
+    "itens": [
+      "Você marca as horas que trabalha em cada dia da semana (e dias específicos) e o painel calcula quantos dias faltam e a data estimada de entrega",
+      "Cada tarefa sua tem horas estimadas editáveis; a entrega considera também as janelas de espera de Google e Meta",
+      "Cada grande implantação vira uma aba guardada; ao concluir, fica no histórico e dá para criar a próxima",
+      "Nova etapa no plano: Painel do cliente automático (PWA) com chat Comercial/Logística/Financeiro, nota, boleto, DTS/DTE e agente de normas",
+      "Requer o SQL 20270140_implantacao_agenda_projetos.sql (depois do 20270139)"
+    ]
+  },
+  {
     "numero": 289,
     "data": "2026-12-31",
     "titulo": "Versões e melhorias: aba Grande implantação",
