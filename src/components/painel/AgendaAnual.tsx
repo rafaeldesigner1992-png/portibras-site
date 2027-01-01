@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 
 // Agenda do ano: a meta de vendas com peças cai sozinha conforme os contratos aumentam.
 // Nenhum valor financeiro fica no código: tudo vem das tabelas plano_agenda_* (restritas ao admin).
-type Premissas = { ano: number; margem_pecas: number; imposto: number; margem_inclui_imposto: boolean; ticket: number; fechamento: number; avulsa: number; margem_avulsa: number; contrato_valor: number; custo_contrato: number; contratos_base: number; valor_base: number; prosp_dia: number };
-type Mes = { ano: number; mes: number; casa: number; dividas: number; tecnico: number; reserva: number; contratos_meta: number; contratos_real: number | null; vendido: number | null; das_valor: number | null; das_pago: boolean };
+export type Premissas = { ano: number; margem_pecas: number; imposto: number; margem_inclui_imposto: boolean; ticket: number; fechamento: number; avulsa: number; margem_avulsa: number; contrato_valor: number; custo_contrato: number; contratos_base: number; valor_base: number; prosp_dia: number };
+export type Mes = { ano: number; mes: number; casa: number; dividas: number; tecnico: number; reserva: number; contratos_meta: number; contratos_real: number | null; vendido: number | null; das_valor: number | null; das_pago: boolean };
 type Dia = { data: string; voce: string | null; comercial: string | null; marco: string | null; feito: boolean; vistorias: number | null; prospeccoes: number | null };
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -16,7 +16,7 @@ const ler = (t: string) => { const s = t.trim(); if (!s) return null; const v = 
 const diaSemana = (iso: string) => new Date(`${iso}T12:00:00`).getDay();
 const hojeIso = () => new Date().toLocaleDateString("en-CA");
 
-function calcular(p: Premissas, m: Mes) {
+export function calcular(p: Premissas, m: Mes) {
   const contratos = m.contratos_real ?? m.contratos_meta;
   const liquidoNovo = p.contrato_valor * (1 - p.imposto) - p.custo_contrato;
   const liquidoContratos = p.valor_base * (1 - p.imposto) - p.contratos_base * p.custo_contrato + (contratos - p.contratos_base) * liquidoNovo;

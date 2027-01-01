@@ -13,7 +13,7 @@ export const SETORES: { id: Setor; label: string }[] = [
 ];
 
 const SETOR_DA_ROTA: Record<string, Setor> = {
-  "/painel": "inicio", "/painel/metas": "inicio", "/painel/ranking": "inicio", "/painel/premiacao": "inicio",
+  "/painel": "inicio", "/painel/meu-dia": "inicio", "/painel/metas": "inicio", "/painel/ranking": "inicio", "/painel/premiacao": "inicio",
   "/painel/crm": "comercial", "/painel/clientes": "comercial", "/painel/fluxo": "comercial", "/painel/hunter": "comercial", "/painel/maquina-clientes": "comercial",
   "/painel/script-vendas": "comercial", "/painel/orcamentos": "comercial", "/painel/contratos": "comercial",
   "/painel/logistica": "operacoes", "/campo": "operacoes",

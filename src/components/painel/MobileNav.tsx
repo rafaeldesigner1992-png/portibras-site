@@ -35,16 +35,18 @@ import { VISAO_DO_PERFIL } from "@/lib/visoes";
 // Candidatos para a barra de baixo, em ordem de prioridade.
 // Mostramos os 4 primeiros que o perfil do usuário pode acessar.
 const BARRA_ITENS = [
+  { modulo: "dashboard",  label: "Meu Dia",    href: "/painel/meu-dia",    icon: LayoutDashboard },
   { modulo: "dashboard",  label: "Início",     href: "/painel",            icon: LayoutDashboard },
+  { modulo: "logistica",  label: "Logística",  href: "/painel/logistica",  icon: Package },
   { modulo: "crm",        label: "CRM",        href: "/painel/crm",        icon: Users },
   { modulo: "contratos",  label: "Contratos",  href: "/painel/contratos",  icon: FileText },
-  { modulo: "logistica",  label: "Logística",  href: "/painel/logistica",  icon: Package },
   { modulo: "financeiro", label: "Financeiro", href: "/painel/financeiro", icon: DollarSign },
   { modulo: "orcamentos", label: "Orçamentos", href: "/painel/orcamentos", icon: Calculator },
 ];
 
 // Menu completo (mesmos itens da sidebar do computador)
 const MENU_ITENS = [
+  { modulo: "dashboard",   label: "Meu Dia",           href: "/painel/meu-dia",       icon: LayoutDashboard },
   { modulo: "dashboard",   label: "Dashboard",         href: "/painel",               icon: LayoutDashboard },
   { modulo: "meritos",     label: "Ranking",           href: "/painel/ranking",       icon: Trophy },
   { modulo: "meritos",     label: "Premiação",         href: "/painel/premiacao",     icon: Award },

@@ -38,6 +38,7 @@ import { Route as PainelPessoasRouteImport } from './routes/painel/pessoas'
 import { Route as PainelPerfilRouteImport } from './routes/painel/perfil'
 import { Route as PainelOrganogramaRouteImport } from './routes/painel/organograma'
 import { Route as PainelOrcamentosRouteImport } from './routes/painel/orcamentos'
+import { Route as PainelMeuDiaRouteImport } from './routes/painel/meu-dia'
 import { Route as PainelMetasRouteImport } from './routes/painel/metas'
 import { Route as PainelMarketingRouteImport } from './routes/painel/marketing'
 import { Route as PainelMaquinaClientesRouteImport } from './routes/painel/maquina-clientes'
@@ -203,6 +204,11 @@ const PainelOrcamentosRoute = PainelOrcamentosRouteImport.update({
   path: '/orcamentos',
   getParentRoute: () => PainelRoute,
 } as any)
+const PainelMeuDiaRoute = PainelMeuDiaRouteImport.update({
+  id: '/meu-dia',
+  path: '/meu-dia',
+  getParentRoute: () => PainelRoute,
+} as any)
 const PainelMetasRoute = PainelMetasRouteImport.update({
   id: '/metas',
   path: '/metas',
@@ -325,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/painel/maquina-clientes': typeof PainelMaquinaClientesRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
+  '/painel/meu-dia': typeof PainelMeuDiaRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/perfil': typeof PainelPerfilRoute
@@ -373,6 +380,7 @@ export interface FileRoutesByTo {
   '/painel/maquina-clientes': typeof PainelMaquinaClientesRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
+  '/painel/meu-dia': typeof PainelMeuDiaRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/perfil': typeof PainelPerfilRoute
@@ -424,6 +432,7 @@ export interface FileRoutesById {
   '/painel/maquina-clientes': typeof PainelMaquinaClientesRoute
   '/painel/marketing': typeof PainelMarketingRoute
   '/painel/metas': typeof PainelMetasRoute
+  '/painel/meu-dia': typeof PainelMeuDiaRoute
   '/painel/orcamentos': typeof PainelOrcamentosRoute
   '/painel/organograma': typeof PainelOrganogramaRoute
   '/painel/perfil': typeof PainelPerfilRoute
@@ -476,6 +485,7 @@ export interface FileRouteTypes {
     | '/painel/maquina-clientes'
     | '/painel/marketing'
     | '/painel/metas'
+    | '/painel/meu-dia'
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/perfil'
@@ -524,6 +534,7 @@ export interface FileRouteTypes {
     | '/painel/maquina-clientes'
     | '/painel/marketing'
     | '/painel/metas'
+    | '/painel/meu-dia'
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/perfil'
@@ -574,6 +585,7 @@ export interface FileRouteTypes {
     | '/painel/maquina-clientes'
     | '/painel/marketing'
     | '/painel/metas'
+    | '/painel/meu-dia'
     | '/painel/orcamentos'
     | '/painel/organograma'
     | '/painel/perfil'
@@ -814,6 +826,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelOrcamentosRouteImport
       parentRoute: typeof PainelRoute
     }
+    '/painel/meu-dia': {
+      id: '/painel/meu-dia'
+      path: '/meu-dia'
+      fullPath: '/painel/meu-dia'
+      preLoaderRoute: typeof PainelMeuDiaRouteImport
+      parentRoute: typeof PainelRoute
+    }
     '/painel/metas': {
       id: '/painel/metas'
       path: '/metas'
@@ -969,6 +988,7 @@ interface PainelRouteChildren {
   PainelMaquinaClientesRoute: typeof PainelMaquinaClientesRoute
   PainelMarketingRoute: typeof PainelMarketingRoute
   PainelMetasRoute: typeof PainelMetasRoute
+  PainelMeuDiaRoute: typeof PainelMeuDiaRoute
   PainelOrcamentosRoute: typeof PainelOrcamentosRoute
   PainelOrganogramaRoute: typeof PainelOrganogramaRoute
   PainelPerfilRoute: typeof PainelPerfilRoute
@@ -1002,6 +1022,7 @@ const PainelRouteChildren: PainelRouteChildren = {
   PainelMaquinaClientesRoute: PainelMaquinaClientesRoute,
   PainelMarketingRoute: PainelMarketingRoute,
   PainelMetasRoute: PainelMetasRoute,
+  PainelMeuDiaRoute: PainelMeuDiaRoute,
   PainelOrcamentosRoute: PainelOrcamentosRoute,
   PainelOrganogramaRoute: PainelOrganogramaRoute,
   PainelPerfilRoute: PainelPerfilRoute,

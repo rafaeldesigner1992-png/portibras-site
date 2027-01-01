@@ -152,6 +152,9 @@
   "functions": {
     "api/agente-logistica.ts": {
       "maxDuration": 60
+    },
+    "api/agente-problema.ts": {
+      "maxDuration": 60
     }
   }
 }
