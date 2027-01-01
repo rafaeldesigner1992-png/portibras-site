@@ -1,5 +1,17 @@
 [
   {
+    "numero": 291,
+    "data": "2027-01-01",
+    "titulo": "Planejamento: aba Agenda do ano",
+    "hash": "",
+    "itens": [
+      "Agenda dia a dia com marcos, tarefas e marcação do que foi feito",
+      "Meta de vendas com peças calculada conforme os contratos ativos, com imposto",
+      "Premissas editáveis na própria tela",
+      "Requer o SQL da agenda (supabase/migrations/20270141_plano_agenda.sql) e os dados do ano"
+    ]
+  },
+  {
     "numero": 290,
     "data": "2026-12-31",
     "titulo": "Grande implantação: dias de trabalho, previsão de entrega e abas por implantação",
