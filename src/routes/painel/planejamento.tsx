@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Compass, Megaphone, Handshake, Truck, DollarSign, Plus, Pencil, Trash2, X, Loader2, Target, Flag, AlertTriangle, LayoutGrid, Lightbulb } from "lucide-react";
+import { Compass, Megaphone, Handshake, Truck, DollarSign, Plus, Pencil, Trash2, X, Loader2, Target, Flag, AlertTriangle, LayoutGrid, Lightbulb, CalendarCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { PainelVarredura } from "@/components/painel/MetasSetor";
 import { QuadroMetas } from "@/components/painel/QuadroMetas";
+import { AgendaAnual } from "@/components/painel/AgendaAnual";
 import { OrcamentoPlanejamento } from "@/components/painel/OrcamentoPlanejamento";
 import { MarketingInvestimento, CrescimentoContratos, SlaEntrega } from "@/components/painel/PlanejamentoModelos";
 
@@ -62,7 +63,7 @@ const num = (s: string) => { const t = s.trim(); if (!t) return null; const v = 
 function PlanejamentoPage() {
   const { usuario } = useAuth();
   const [ano, setAno] = useState(2027);
-  const [aba, setAba] = useState<"geral" | Area>("geral");
+  const [aba, setAba] = useState<"geral" | "agenda" | Area>("geral");
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [semTabela, setSemTabela] = useState(false);
@@ -140,10 +141,11 @@ function PlanejamentoPage() {
 
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1">
         <Aba ativo={aba === "geral"} onClick={() => setAba("geral")} icon={LayoutGrid} nome="Visão geral" />
+        <Aba ativo={aba === "agenda"} onClick={() => setAba("agenda")} icon={CalendarCheck} nome="Agenda do ano" />
         {AREAS.map((a) => <Aba key={a.id} ativo={aba === a.id} onClick={() => setAba(a.id)} icon={a.icon} nome={a.nome} />)}
       </div>
 
-      {carregando ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div> : aba === "geral" ? (
+      {carregando ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div> : aba === "agenda" ? <AgendaAnual ano={ano} /> : aba === "geral" ? (
         <VisaoGeral resumo={resumo} abrir={setAba} quadro={<><PainelVarredura /><QuadroMetas ano={ano} itens={itens} abrir={setAba} /></>} />
       ) : (
         <PaginaArea ano={ano} membros={membros} area={AREAS.find((a) => a.id === aba)!} itens={itens.filter((i) => i.area === aba)} novo={(tipo) => setEdicao({ area: aba, tipo, status: "planejado", unidade: tipo === "meta" ? "brl" : null })} editar={setEdicao} apagar={apagar} mudarStatus={mudarStatus} desabilitado={semTabela} />
