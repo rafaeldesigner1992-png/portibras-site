@@ -1323,7 +1323,6 @@ function LogisticaPage() {
   const [tecnicoNome, setTecnicoNome] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [uploadingDts, setUploadingDts] = useState<string | null>(null);
-  const [concluindoId, setConcluindoId] = useState<string | null>(null);
   const [filtroVistoria, setFiltroVistoria] = useState<string>("ativas");
 
   // ── Materiais legado (mantido para compatibilidade) ───────────────────────
@@ -1886,36 +1885,6 @@ function LogisticaPage() {
     }
   }
 
-  async function concluirVistoria(v: Vistoria) {
-    if (!confirm(`Confirmar conclusão da vistoria de "${v.cliente_nome}"?`)) return;
-    setConcluindoId(v.id);
-    try {
-      await supabase.from("vistorias").update({
-        status: "concluida",
-        concluida_em: new Date().toISOString(),
-      }).eq("id", v.id);
-
-      // Notifica Marilia por email
-      await supabase.functions.invoke("notify-vistoria", {
-        body: {
-          evento: "concluida",
-          vistoria: {
-            id: v.id,
-            cliente_nome: v.cliente_nome,
-            cliente_endereco: v.cliente_endereco,
-            cliente_telefone: v.cliente_telefone,
-            cliente_email: v.cliente_email,
-            dts_resumo_ia: v.dts_resumo_ia,
-          },
-        },
-      });
-
-      await carregarVistorias();
-    } finally {
-      setConcluindoId(null);
-    }
-  }
-
   async function carregarAtendimentos(): Promise<Atendimento[]> {
     setCarregandoAtend(true);
     const [{ data }, { data: tickets }] = await Promise.all([
@@ -2001,7 +1970,7 @@ function LogisticaPage() {
           supabase.from("logistica_tarefas").select("pedido_id, concluida").in("pedido_id", ids),
           supabase.from("logistica_checks").select("pedido_id, aba, checked, checked_em").in("pedido_id", ids).order("checked_em", { ascending: false }),
         ]);
-        const prog: Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean }> = {};
+        const prog: Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }> = {};
         for (const id of ids) {
           const aqItens = (aqData ?? []).filter((a: { pedido_id: string }) => a.pedido_id === id);
           const tItens  = (tData  ?? []).filter((t: { pedido_id: string }) => t.pedido_id === id);
@@ -2072,6 +2041,8 @@ function LogisticaPage() {
         info:      p[pedidoId]?.info ?? false,
         aquisicao: aItens.length > 0,
         tarefas:   tItens.length > 0,
+        tarefasTotal: tItens.length,
+        tarefasConcluidas: tItens.filter(t => t.concluida).length,
       },
     }));
   }
@@ -2106,6 +2077,8 @@ function LogisticaPage() {
           info:      aba === "info"      ? novoEstado : (p[pedidoAberto.id]?.info ?? false),
           aquisicao: aba === "aquisicao" ? novoEstado : (p[pedidoAberto.id]?.aquisicao ?? false),
           tarefas:   aba === "tarefas"   ? novoEstado : (p[pedidoAberto.id]?.tarefas ?? false),
+          tarefasTotal: p[pedidoAberto.id]?.tarefasTotal ?? 0,
+          tarefasConcluidas: p[pedidoAberto.id]?.tarefasConcluidas ?? 0,
         },
       }));
     }
@@ -2237,7 +2210,12 @@ function LogisticaPage() {
     const updates: Partial<PedidoLogistico> = { etapa: novaEtapa };
     if (novaEtapa === "concluido" && !pedido.entregue_em) updates.entregue_em = hojeISO();
     if (novaEtapa === "aguard_cobranca") updates.tipo_cobranca = "apos";
-    await supabase.from("logistica_pedidos").update(updates).eq("id", pedido.id);
+    const { error: erroMover } = await supabase.from("logistica_pedidos").update(updates).eq("id", pedido.id);
+    if (erroMover) {
+      setAtualizandoEtapa(null);
+      alert(`Não consegui mover o card: ${erroMover.message}\n\nSe a etapa for "Contrato aguard. execução", falta rodar o SQL 20270147_etapa_contrato_aguardando.sql no Supabase.`);
+      return;
+    }
     setPedidosLog(ps => ps.map(p => p.id === pedido.id ? { ...p, ...updates } : p));
     if (pedidoAberto?.id === pedido.id) setPedidoAberto(p => p ? { ...p, ...updates } : p);
     // Se for ticket e movido para concluido/cancelado, remove da lista de tickets em aberto

@@ -6,7 +6,8 @@ import { baixarPorCaminho, type RelatorioArquivado } from "@/lib/campoRelatorio"
 import { type Item, type Servico } from "@/lib/campoOffline";
 
 // Banco de Execuções: todos os roteiros (DTE e DTS) feitos em campo, para consulta. Abrir/baixar o PDF arquivado e ver a validade (garantia).
-const somarMeses = (iso: string, n: number) => { const d = new Date(iso.slice(0, 10) + "T00:00:00"); d.setMonth(d.getMonth() + n); return d; };
+// Mesma regra do PDF e da página /verificar: soma n meses sem estourar o mês (31/08 + 6 = 28/02) e vale até o fim do último dia.
+const somarMeses = (iso: string, n: number) => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); const t = new Date(y, m - 1 + n, 1); const ult = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return new Date(t.getFullYear(), t.getMonth(), Math.min(d, ult), 23, 59, 59); };
 const br = (d: Date) => d.toLocaleDateString("pt-BR");
 
 export function ExecucoesAba() {
