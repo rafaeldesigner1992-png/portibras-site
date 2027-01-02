@@ -123,7 +123,23 @@ export function PainelSidebar() {
   // No iPad o menu fica em trilho de ícones e abre por cima do conteúdo (sem empurrar a tela)
   const [aberto, setAberto] = useState(false);
   const recolhido = compacto ? !aberto : recolhidoManual;
-  const alternar = () => (compacto ? setAberto((a) => !a) : setRecolhido((r) => !r));
+  // Durante a animação do menu, desliga o desfoque ("vidro") dos cards para não travar (volta sozinho)
+  const animTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alternar = () => {
+    try {
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const el = document.documentElement;
+        el.classList.add("sb-animando");
+        if (animTimer.current) clearTimeout(animTimer.current);
+        animTimer.current = setTimeout(() => { el.classList.remove("sb-animando"); animTimer.current = null; }, 340);
+      }
+    } catch { /* sem efeito visual: segue */ }
+    return compacto ? setAberto((a) => !a) : setRecolhido((r) => !r);
+  };
+  useEffect(() => () => {
+    if (animTimer.current) clearTimeout(animTimer.current);
+    document.documentElement.classList.remove("sb-animando");
+  }, []);
   useEffect(() => { setAberto(false); }, [pathname]);
   useEffect(() => {
     if (!aberto) return;
@@ -416,10 +432,10 @@ export function PainelSidebar() {
   return (
     <>
       {compacto && aberto && <div className="fixed inset-0 z-30 bg-black/40" onClick={() => setAberto(false)} />}
-      <div className={cn("relative z-30 h-full flex-shrink-0 p-3 pr-0", compacto && "w-[84px]")}>
+      <div className={cn("relative z-30 h-full flex-shrink-0 p-3 pr-0", compacto ? "w-[84px]" : recolhido ? "w-[calc(72px+0.75rem)]" : "w-[calc(17rem+0.75rem)]")}>
       <aside
         className={cn(
-          "sb relative flex h-full flex-col rounded-[28px] p-3 transition-[width] duration-300 ease-in-out flex-shrink-0",
+          "sb relative flex h-full flex-col rounded-[28px] p-3 transition-[width] duration-300 ease-in-out motion-reduce:transition-none flex-shrink-0",
           compacto && "absolute left-3 top-3 z-40 h-[calc(100%-1.5rem)]",
           compacto && aberto && "shadow-2xl",
           recolhido ? "w-[72px]" : "w-[17rem]"

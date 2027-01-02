@@ -370,6 +370,13 @@
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
 }
+/* Enquanto o menu lateral anima: sem desfoque nos cards (evita travar); volta sozinho */
+html.sb-animando .painel-dark .bg-white[class*="rounded-xl"],
+html.sb-animando .painel-dark .bg-white[class*="rounded-2xl"],
+html.sb-animando .painel-dark .bg-white[class*="rounded-3xl"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* Janelas e painéis laterais: vidro sólido (legibilidade) */
 .painel-dark .fixed > .bg-white,
 .painel-dark .fixed .bg-white[class*="max-w-"] {

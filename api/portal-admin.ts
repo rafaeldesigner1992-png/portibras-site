@@ -90,6 +90,7 @@ const ETAPA_CLIENTE: Record<string, { rotulo: string; base: number }> = {
   tratamento: { rotulo: "Em análise", base: 10 },
   aguard_material: { rotulo: "Separando material", base: 35 },
   aguard_cobranca: { rotulo: "Aguardando aprovação", base: 50 },
+  aguard_execucao: { rotulo: "Aguardando execução do serviço", base: 60 },
   em_execucao: { rotulo: "Em execução", base: 75 },
 };
 
