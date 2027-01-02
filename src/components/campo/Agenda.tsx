@@ -71,7 +71,7 @@ export function Cartao({ c, servicos, meuNome, onIniciar }: { c: Compromisso; se
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold leading-tight text-gray-900">{c.cliente}</p>
-          <p className="text-xs text-gray-500">{c.titulo}</p>
+          <p className="text-xs font-semibold text-gray-700">{c.titulo}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-gray-400">
             {c.hora && <span>{c.hora}</span>}
             {c.data && <span>{c.data.split("-").reverse().slice(0, 2).join("/")}</span>}
@@ -128,7 +128,7 @@ function LinhaTempo({ c, servicos, meuNome, onIniciar, ultimo }: { c: Compromiss
             <p className="text-xs text-white/50">{c.hora ?? "sem hora"}{fim ? ` – ${fim}` : ""}{atrasado ? " · atrasada" : ""}</p>
             {portasDe(c) ? <span className="mb-0.5 inline-block rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">{portasDe(c)} portas · ≈ {fmtMin(estimarMin(portasDe(c)))}</span> : null}
             <p className={cn("text-base font-semibold leading-snug", concluido ? "text-white/40 line-through" : "text-white")}>{c.cliente}</p>
-            <p className="text-xs text-white/50">{c.titulo}{c.responsaveis.length ? ` · ${c.responsaveis.join(", ")}` : ""}</p>
+            <p className="text-sm font-medium text-white/80">{c.titulo}{c.responsaveis.length ? ` · ${c.responsaveis.join(", ")}` : ""}</p>
           </div>
           <span className={cn("mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2", concluido ? "border-[#4fae6c] bg-[#4fae6c] text-white" : vist ? "border-[#5b8fd6]" : "border-[#4fae6c]")}>{concluido && <Check className="h-3.5 w-3.5" />}</span>
         </div>

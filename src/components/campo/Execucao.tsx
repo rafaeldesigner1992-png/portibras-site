@@ -58,7 +58,8 @@ export function Execucao({ online, usuarioNome, abrirId, onAbrirConsumido, onMud
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 truncate text-sm font-bold text-gray-900">{s.cliente_nome}<span className={cn("rounded px-1.5 py-0.5 text-[9px] font-bold uppercase", s.tipo === "vistoria" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700")}>{s.tipo === "vistoria" ? "Vistoria" : "Serviço"}</span></p>
               <p className="truncate text-xs text-gray-500">{s.endereco || "sem endereço"}</p>
-              <p className="mt-0.5 text-[11px] text-gray-400">{fmtData(s.data_servico)} · {s.descricao || "Serviço"}</p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-emerald-800">{s.descricao || "Serviço"}</p>
+              <p className="text-[11px] text-gray-400">{fmtData(s.data_servico)}</p>
             </div>
             {s._dirty && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">no aparelho</span>}
           </button>
@@ -250,7 +251,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
         <p className="text-base font-bold text-gray-900">{s.cliente_nome}<span className={cn("ml-2 rounded px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase", s.tipo === "vistoria" ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700")}>{s.tipo === "vistoria" ? "Vistoria" : "Serviço"}</span></p>
         <p className="text-xs text-gray-500">{s.endereco}</p>
         <p className="mt-1 text-xs text-gray-400">{fmtData(s.data_servico)} · {s.hora_inicio || "—"}{s.hora_termino ? ` – ${s.hora_termino}` : ""} · {s.tecnico_nome || "—"}{s.nome_acompanhante ? ` · acomp.: ${s.nome_acompanhante}` : ""}</p>
-        <p className="text-xs text-gray-400">{s.descricao}</p>
+        {s.descricao && <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900"><span className="block text-[10px] font-bold uppercase tracking-wide text-emerald-700">Atividade</span>{s.descricao}</p>}
         <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
           {(vistoria
             ? [["Portas", resumo.portas], ["Conform.", sit("Conforme")], ["Ressalva", sit("Com ressalva")], ["Não conf.", sit("Não conforme")], ["Cond.", resumo.condenacoes]]

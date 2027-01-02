@@ -9,7 +9,12 @@ export const ehVistoria = (a: AtendimentoCache) => /vistoria/i.test(a.classifica
 
 export async function iniciarAtendimento(a: AtendimentoCache, tecnico: string | null): Promise<string> {
   const ex = await servicoDoVinculo("atendimento_id", a.id);
-  if (ex) return ex.id;
+  if (ex) {
+    // Serviço ainda aberto: acompanha mudanças do campo Atividade feitas no painel
+    const nova = a.atividade || a.titulo;
+    if (ex.status === "em_andamento" && nova && ex.descricao !== nova) await salvarServicoLocal({ ...ex, descricao: nova });
+    return ex.id;
+  }
   const vist = ehVistoria(a);
   let nome = a.cliente_nome || "";
   if (!nome && a.cliente_id) nome = (await clientesLocais()).find(c => c.id === a.cliente_id)?.nome ?? "";
