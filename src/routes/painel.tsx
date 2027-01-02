@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PainelSidebar } from "@/components/painel/PainelSidebar";
 import { MobileNav } from "@/components/painel/MobileNav";
+import { BarraDoDia } from "@/components/painel/BarraDoDia";
 import { TopoPainel } from "@/components/painel/TopoPainel";
 import { useTema, aplicarTemaRemoto, varsDoEsquema, fundoDoEsquema } from "@/lib/tema";
 import { registrarPreferenciasRemotas, reiniciarPreferencias } from "@/lib/preferencias";
@@ -107,6 +108,8 @@ function PainelLayout() {
         </div>
         {/* painel-main: base das regras responsivas em styles.css */}
         <div className="flex min-w-0 flex-1 flex-col">
+          {/* Tarefas de hoje sempre à mão (só para quem está vinculado no Meu Dia) */}
+          {pathname !== "/painel/meu-dia" && <BarraDoDia />}
           <main ref={mainRef} className="painel-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
             {bloqueada ? null : <Outlet />}
           </main>
