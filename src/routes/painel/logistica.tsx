@@ -1,3 +1,6 @@
+import { AFazerAba } from "@/components/painel/AFazerAba";
+import { LogicaEntregaCard } from "@/components/painel/LogicaEntregaCard";
+import { avisoAoMover } from "@/lib/logisticaEntrega";
 import { ExecucoesAba } from "@/components/painel/ExecucoesAba";
 import { RoteirosDoPedido } from "@/components/painel/RoteirosDoPedido";
 import { LancarServicoNoPedido } from "@/components/painel/ServicosCatalogo";
@@ -490,6 +493,8 @@ interface PedidoLogistico {
   contrato_ref?: string | null;
   contrato_visita?: number | null;
   atendimento_id?: string | null;
+  prazo_comercial?: string | null; data_entrega?: string | null; prazo_cobranca?: string | null; cobranca_feita_em?: string | null; nf_emitida_em?: string | null;
+  prazo_compra?: string | null; compra_feita_em?: string | null; material_separado_em?: string | null; agendado_em?: string | null; entregue_em?: string | null;
 }
 
 interface ItemAquisicao {
@@ -962,7 +967,7 @@ function GanttView({ atendimentos, carregando }: { atendimentos: Atendimento[]; 
 }
 
 function LogisticaPage() {
-  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis" | "contratos" | "execucoes">("pedidos");
+  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis" | "contratos" | "execucoes" | "afazer">("pedidos");
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -1079,7 +1084,7 @@ function LogisticaPage() {
   const searchAba = Route.useSearch().aba;
   const navegarLog = Route.useNavigate();
   useEffect(() => {
-    if (searchAba && searchAba !== aba && ["pedidos", "compras", "entregas", "entregaveis", "contratos", "atendimentos", "execucoes", "gantt", "estoque", "suprimentos", "equipe", "tecnico"].includes(searchAba)) setAba(searchAba as typeof aba);
+    if (searchAba && searchAba !== aba && ["pedidos", "afazer", "compras", "entregas", "entregaveis", "contratos", "atendimentos", "execucoes", "gantt", "estoque", "suprimentos", "equipe", "tecnico"].includes(searchAba)) setAba(searchAba as typeof aba);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchAba]);
   useEffect(() => {
@@ -2221,9 +2226,21 @@ function LogisticaPage() {
     } catch { /* regras ainda não criadas */ }
   }
 
+  async function salvarCamposPedido(pedido: PedidoLogistico, patch: Partial<PedidoLogistico>) {
+    const { error } = await supabase.from("logistica_pedidos").update(patch).eq("id", pedido.id);
+    if (error) { alert(`Não consegui salvar: ${error.message}\n\nSe a mensagem falar de coluna inexistente, falta rodar o SQL 20270144_logistica_entrega.sql no Supabase.`); return; }
+    setPedidosLog(ps => ps.map(p => p.id === pedido.id ? { ...p, ...patch } : p));
+    if (pedidoAberto?.id === pedido.id) setPedidoAberto(p => p ? { ...p, ...patch } : p);
+  }
+
   async function moverEtapa(pedido: PedidoLogistico, novaEtapa: EtapaLogistica) {
+    if (!pedido.is_ticket) {
+      const falta = avisoAoMover(pedido, novaEtapa, atendimentos.find(a => a.id === pedido.atendimento_id)?.data_agendada ?? null);
+      if (falta.length && !window.confirm(`Atenção: ainda não foi feito(a):\n• ${falta.join("\n• ")}\n\nMover o card mesmo assim?`)) return;
+    }
     setAtualizandoEtapa(pedido.id);
     const updates: Partial<PedidoLogistico> = { etapa: novaEtapa };
+    if (novaEtapa === "concluido" && !pedido.entregue_em) updates.entregue_em = hojeISO();
     if (novaEtapa === "aguard_cobranca") updates.tipo_cobranca = "apos";
     await supabase.from("logistica_pedidos").update(updates).eq("id", pedido.id);
     setPedidosLog(ps => ps.map(p => p.id === pedido.id ? { ...p, ...updates } : p));
@@ -3027,13 +3044,14 @@ function LogisticaPage() {
       <div className="mb-3"><MetasDoSetor area="logistica" lateral={ehCelular ? <PainelTempoAtendimento relogio compacto /> : undefined} /></div>
       {/* Cabeçalho compacto: título + abas em botões */}
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", execucoes: "Execuções", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
+        <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", afazer: "A fazer", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", execucoes: "Execuções", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
         {!ehCelular && <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>}
         {ehCelular && (
           <div className="order-last -mx-3 w-[calc(100%+1.5rem)] overflow-x-auto px-3 pb-1 scrollbar-none">
             <div className="logi-abas inline-flex gap-1.5 rounded-full p-1">
               {([
                 { key: "pedidos", label: "Pedidos", icon: FileCheck },
+                { key: "afazer", label: "A fazer", icon: ClipboardList },
                 { key: "compras", label: "Compras", icon: ShoppingBag },
                 { key: "entregas", label: "Entregas", icon: Truck },
                 { key: "entregaveis", label: "Entregáveis", icon: PackageCheck },
@@ -3393,7 +3411,7 @@ function LogisticaPage() {
 
                             {/* Footer: prazo de entrega (dias úteis) + avançar */}
                             {(() => {
-                              const prazo = p.etapa !== "concluido" ? p.prazo_entrega : null;
+                              const prazo = p.etapa !== "concluido" ? (p.data_entrega || p.prazo_entrega) : null;
                               const du = prazo ? diasUteisEntre(hojeISO(), prazo) : null;
                               const cor = du === null ? "" : du < 0 ? "bg-red-100 text-red-700" : du <= 3 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700";
                               return (
@@ -3822,6 +3840,7 @@ function LogisticaPage() {
                             <TileDado titulo="Tarefas" valor={tarefas.length ? `${tFeitas}/${tarefas.length}` : "—"} sub="executadas" onClick={() => setAbaPedido("tarefas")} />
                             <TileDado titulo="Valor" valor={pedidoAberto.valor_venda ? fmtBRL(pedidoAberto.valor_venda) : "—"} sub="do pedido" onClick={() => setAbaPedido("info")} />
                           </div>
+                          {!pedidoAberto.is_ticket && <LogicaEntregaCard pedido={pedidoAberto} agendadoAuto={atendimentos.find(a => a.id === pedidoAberto.atendimento_id)?.data_agendada ?? null} onSalvar={patch => salvarCamposPedido(pedidoAberto, patch)} />}
                           <div className="rounded-3xl border border-gray-100 bg-gray-50 p-4">
                             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Etapas · o que falta e o que já foi feito</p>
                             <EtapasEntrega passos={passos} onAbrir={aba => setAbaPedido(aba as typeof abaPedido)} />
@@ -6948,6 +6967,7 @@ function LogisticaPage() {
       {aba === "entregas" && <EntregasAba />}
       {aba === "entregaveis" && <EntregaveisAba />}
       {aba === "execucoes" && <ExecucoesAba />}
+      {aba === "afazer" && <div className="mx-auto max-w-3xl p-3"><AFazerAba pedidos={pedidosLog as any} agendadoDe={id => atendimentos.find(a => a.id === id)?.data_agendada ?? null} onAbrir={id => { const ped = pedidosLog.find(x => x.id === id); if (ped) { setAba("pedidos"); void abrirPedido(ped); } }} /></div>}
       {aba === "contratos" && (
         <ContratosLogistica
           atendimentos={atendimentos}

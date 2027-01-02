@@ -83,6 +83,7 @@ const STORAGE_KEY = "portibras_sidebar_collapsed";
 // Abas da Logística: aparecem dentro do menu (pasta "Logística")
 const LOGISTICA_ABAS = [
   { key: "pedidos", label: "Pedidos", icon: FileCheck },
+  { key: "afazer", label: "A fazer", icon: ClipboardList },
   { key: "compras", label: "Compras", icon: ShoppingBag },
   { key: "entregas", label: "Entregas", icon: Truck },
   { key: "entregaveis", label: "Entregáveis", icon: PackageCheck },
