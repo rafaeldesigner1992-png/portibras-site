@@ -485,12 +485,13 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
           <div><label className="text-xs font-semibold text-gray-500">Bloco / Ala</label><input value={i.bloco_ala ?? ""} onChange={e => set("bloco_ala", e.target.value || null)} className={campoTxt} /></div>
           <div><label className="text-xs font-semibold text-gray-500">Andar / Coluna</label><input value={i.andar_coluna ?? ""} onChange={e => set("andar_coluna", e.target.value || null)} className={campoTxt} /></div>
         </div>
-        <div><label className="text-xs font-semibold text-gray-500">Informativo da porta</label>
+        <div><label className="text-xs font-semibold text-gray-500">Informativo da porta <span className="font-normal text-gray-400">· pode marcar mais de um</span></label>
           <div className="mt-1 flex flex-wrap gap-2">{INFORMATIVO_PORTA.map(t => {
-            const sel = (i.informativo_porta ?? "").split(", ").filter(Boolean);
+            const sel = (i.informativo_porta ?? "").split(",").map(x => x.trim()).filter(Boolean);
             const on = sel.includes(t);
-            return <button key={t} type="button" onClick={() => set("informativo_porta", (on ? sel.filter(x => x !== t) : INFORMATIVO_PORTA.filter(x => x === t || sel.includes(x))).join(", ") || null)}
-              className={cn("h-10 rounded-full px-4 text-sm font-semibold", on ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>;
+            const prox = INFORMATIVO_PORTA.filter(x => (x === t ? !on : sel.includes(x)));
+            return <button key={t} type="button" onClick={() => set("informativo_porta", prox.join(", ") || null)}
+              className={cn("h-10 rounded-full px-4 text-sm font-semibold", on ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{on ? "✓ " : ""}{t}</button>;
           })}</div>
         </div>
         <div><label className="text-xs font-semibold text-gray-500">Tipo da porta</label>
@@ -621,10 +622,34 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
 function SelMedida({ rotulo, campo, valor, onChange, className }: { rotulo: string; campo: "medida_largura" | "medida_altura" | "medida_espessura"; valor: number | null; onChange: (v: number | null) => void; className: string }) {
   const f = lerMedidas()[campo.replace("medida_", "") as "largura" | "altura" | "espessura"];
   const ops = useMemo(() => { const v = valoresFaixa(f); if (valor != null && !v.some(x => Math.abs(x - valor) < 1e-9)) v.unshift(valor); return v; }, [f.min, f.max, f.passo, valor]);
+  const [aberto, setAberto] = useState(false);
+  const [busca, setBusca] = useState("");
+  const txt = (v: number) => fmtMedida(v, f.passo);
+  // busca por trecho dos dígitos: "81", "0,81", "0.813" encontram 0,813 m
+  const q = busca.trim().replace(".", ",").replace(/\s*m$/i, "");
+  const filtradas = useMemo(() => (q ? ops.filter(v => txt(v).replace(" m", "").includes(q) || txt(v).replace(" m", "").replace("0,", ",").includes(q)) : ops), [q, ops]);
+  function escolher(v: number | null) { onChange(v); setAberto(false); setBusca(""); }
   return (
-    <select value={valor ?? ""} onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))} className={className}>
-      <option value="">{rotulo}</option>
-      {ops.map(v => <option key={v} value={v}>{fmtMedida(v, f.passo)}</option>)}
-    </select>
+    <div className="relative">
+      <input
+        inputMode="decimal" autoComplete="off" placeholder={rotulo}
+        value={aberto ? busca : valor != null ? txt(valor) : ""}
+        onFocus={e => { setAberto(true); setBusca(""); e.currentTarget.select(); }}
+        onChange={e => setBusca(e.target.value)}
+        onBlur={() => { if (aberto && q && filtradas.length === 1) onChange(filtradas[0]); setAberto(false); setBusca(""); }}
+        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); if (filtradas.length >= 1) escolher(filtradas[0]); } }}
+        className={className} />
+      {aberto && (
+        <div className="absolute left-0 right-0 z-30 mt-1 max-h-56 min-w-[7rem] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg">
+          {valor != null && <button type="button" onMouseDown={e => { e.preventDefault(); escolher(null); }} className="block w-full border-b border-gray-100 px-3 py-2 text-left text-xs text-gray-400">Limpar</button>}
+          {filtradas.length === 0 && <p className="px-3 py-2 text-xs text-gray-400">Nenhuma medida assim na lista</p>}
+          {filtradas.slice(0, 60).map(v => (
+            <button key={v} type="button" onMouseDown={e => { e.preventDefault(); escolher(v); }}
+              className={cn("block w-full px-3 py-2.5 text-left text-sm", valor != null && Math.abs(v - valor) < 1e-9 ? "bg-emerald-50 font-bold text-emerald-800" : "text-gray-800 active:bg-gray-100")}>{txt(v)}</button>
+          ))}
+          {filtradas.length > 60 && <p className="px-3 py-2 text-[11px] text-gray-400">Digite mais números para filtrar ({filtradas.length} opções)</p>}
+        </div>
+      )}
+    </div>
   );
 }
