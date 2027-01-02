@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
 import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
+import { BANDEIRA_BR } from "@/lib/campoBandeiras";
 
 const SAFE_URL = "https://transparencyreport.google.com/safe-browsing/search?url=portibras.com.br&hl=pt_BR";
 
@@ -77,11 +78,34 @@ function Verificar() {
         <p className="mt-1">Se alguma empresa disser que é associada ou filial da PORTIBRAS, confira aqui o código do documento que ela emitiu. Sem consulta válida, desconfie.</p>
       </section>
 
-      <section className="mt-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Materiais com certificação do fabricante (Mocelin)</p>
-        <div className="mt-2 flex items-center gap-4">
-          <img src={SELO_ISO} alt="Selo ISO do fabricante" className="h-16 w-auto rounded" />
-          <img src={SELO_ROTARY} alt="Selo Rotary do fabricante" className="h-16 w-auto rounded" />
+      <section className="mt-6 rounded-2xl bg-[#0f3d36] p-5 text-white">
+        <div className="flex items-start gap-4">
+          <div className="rounded-xl bg-white p-2"><img src="/logo-portibras.png" alt="PORTIBRAS" className="h-10 w-auto" /></div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#7fe0c7]">Autorização para execução de serviços</p>
+            <p className="mt-1 text-lg font-bold">Empresa autorizada pela MOCELIN</p>
+          </div>
+          <div className="flex-shrink-0 rounded-xl border border-[#7fe0c7]/60 bg-[#0f6b5b] px-3 py-2 text-center">
+            <p className="text-2xl font-extrabold leading-none">38+</p>
+            <p className="mt-1 text-[8px] font-bold leading-tight text-[#cff5ea]">ANOS DE MERCADO<br />MOCELIN</p>
+          </div>
+        </div>
+        <p className="mt-3 text-sm text-[#cff5ea]">A PORTIBRAS é autorizada pela MOCELIN, fabricante de portas corta-fogo com mais de 38 anos de mercado, a executar a instalação e a manutenção de portas corta-fogo.</p>
+      </section>
+
+      <section className="mt-4 rounded-2xl bg-slate-100 p-4">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-[#0f6b5b]">Certificações do fabricante Mocelin</p>
+        <div className="mt-2 flex items-center justify-center gap-4">
+          <img src={SELO_ISO} alt="Selo ISO do fabricante" className="h-20 w-auto" />
+          <img src={SELO_ROTARY} alt="Selo Rotary do fabricante" className="h-20 w-auto" />
+        </div>
+      </section>
+
+      <section className="mt-4 flex items-center gap-4 rounded-2xl bg-slate-100 p-4">
+        <img src={BANDEIRA_BR} alt="Bandeira do Brasil" className="h-14 w-20 flex-shrink-0 border border-slate-300 object-cover" />
+        <div>
+          <p className="font-bold text-[#0f3d36]">Atendimento em todo o território nacional</p>
+          <p className="text-xs text-slate-500">Portas corta-fogo em qualquer estado do Brasil</p>
         </div>
       </section>
 
