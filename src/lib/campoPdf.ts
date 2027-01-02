@@ -238,15 +238,14 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       const totPecas = resumoCond.reduce((a, r) => a + r.total, 0);
       const nPortasCond = itens.filter(temCond).length, nTotal = itens.filter(condTotal).length;
       doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-      const quadro = resumoCond.length ? resumoCond.map(r => `• ${r.l}: ${r.total} un`).join("   ") : "Nenhuma peça condenada nesta execução.";
-      const lq = doc.splitTextToSize(quadro, LARG - 10) as string[];
-      const hq = 13 + lq.length * 4.4; garantir(hq + 4);
+      const lq: string[] = resumoCond.length ? resumoCond.map(r => `• ${r.l}: ${r.total} un`) : ["Nenhuma peça condenada nesta execução."];
+      const hq = (resumoCond.length ? 19 : 13) + lq.length * 4.4; garantir(hq + 4);
       doc.setFillColor(...FUNDO_VERM); doc.setDrawColor(...VERM); doc.setLineWidth(0.3); doc.roundedRect(M, y, LARG, hq, 2.5, 2.5, "FD");
       doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...VERM); doc.text("RESUMO DE TROCAS PARA ORÇAMENTO", M + 5, y + 5.5);
       doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(60, 60, 60);
       const sub = resumoCond.length ? `${totPecas} peça(s) condenada(s) em ${nPortasCond} porta(s)${nTotal ? ` · ${nTotal} porta(s) com condenação total da estrutura` : ""}` : "";
-      if (sub) doc.text(sub, W - M - 5, y + 5.5, { align: "right" });
-      doc.setFontSize(9); doc.setTextColor(20, 20, 20); lq.forEach((l, i) => doc.text(l, M + 5, y + 11.5 + i * 4.4));
+      if (sub) doc.text(sub, M + 5, y + 10.8);
+      doc.setFontSize(9); doc.setTextColor(20, 20, 20); lq.forEach((l, i) => doc.text(l, M + 5, y + (sub ? 17.5 : 11.5) + i * 4.4));
       y += hq + 6;
 
       const estTab = { startY: y, margin: { left: M, right: M, bottom: 18 }, theme: "grid" as const, styles: { fontSize: 8.5, cellPadding: 2, lineColor: [150, 150, 150] as [number, number, number], lineWidth: 0.2, textColor: [20, 20, 20] as [number, number, number], valign: "middle" as const }, headStyles: { fillColor: VERM, textColor: 255, fontStyle: "bold" as const }, alternateRowStyles: { fillColor: FUNDO_VERM } };
@@ -280,11 +279,12 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     y += 3;
     const cw = LARG / 3, FH = 56;
     for (const [n, it] of itens.entries()) {
-      const c1: [string, string][] = [["Bloco / Ala:", it.bloco_ala ?? ""], ["Andar / Col:", it.andar_coluna ?? ""], ["Tipo:", it.tipo_referencia ?? ""], ...(it.informativo_porta ? [["Informativo:", it.informativo_porta] as [string, string]] : []), ["Foi possível Executar o serviço:", it.execucao_possivel ? "Sim" : "Não"]];
+      const tp = tipoPorta(it), fol = (it.tipo_referencia ?? "").trim();
+      const c1: [string, string][] = [["BLOCO", it.bloco_ala ?? ""], ["ANDAR/COL", it.andar_coluna ?? ""], ["TIPO", tp], ...(it.informativo_porta && fol && fol.toLowerCase() !== tp.toLowerCase() ? [["FOLHAS", fol] as [string, string]] : [])];
       const ok = (it.teste_funcionamento ?? "") === "OK";
       const c2: [string, string, ([number, number, number] | undefined)?][] = it.execucao_possivel
         ? [["Serviço:", it.tipo_servico === "instalacao" ? "Instalação" : "Manutenção"], ["Teste Funcionamento:", it.teste_funcionamento ?? "", ok ? VERDE : VERM], ["Motivo Falha:", it.motivo_falha ?? ""], ["Solução:", it.solucao_proposta ?? ""]]
-        : [["Serviço:", it.tipo_servico === "instalacao" ? "Instalação" : "Manutenção"], ["Status Visita:", "Não"]];
+        : [["Serviço:", it.tipo_servico === "instalacao" ? "Instalação" : "Manutenção"]];
       const c3: [string, string, ([number, number, number] | undefined)?][] = [];
       if (it.execucao_possivel) c3.push(["Confirmação:", ok ? "Confirmo que todos os testes mecânicos e de fechamento automático foram realizados com sucesso." : "Informo que ainda há problemas a serem resolvidos nesta porta"]);
       else c3.push(["Motivo:", it.motivo_inviabilidade ?? ""]);
@@ -295,7 +295,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       if (!condBlocos.length) c3.push(["Condenados:", "Nenhum", undefined]);
       const hCond = condBlocos.length ? 4.6 + condBlocos.reduce((a, l) => a + l.length * 4.1 + 0.8, 0) : 0;
       const hCol = (lista: { r: string; v: string }[], w: number) => lista.reduce((a, x) => a + alturaRot(w - 4, x.r, x.v), 0);
-      const h1 = hCol(c1.map(([r, v]) => ({ r, v })), cw), h2 = hCol(c2.map(([r, v]) => ({ r, v })), cw), h3 = hCol(c3.map(([r, v]) => ({ r, v })), cw);
+      const h1 = 6 + c1.length * 5.2 + 3 + 5 + ITENS_NORMA.length * 7.4 + 2, h2 = hCol(c2.map(([r, v]) => ({ r, v })), cw), h3 = hCol(c3.map(([r, v]) => ({ r, v })), cw);
       const hCorpo = Math.max(h1, h2, h3 + hCond) + 3;
       garantir(7 + hCorpo + 6 + FH + 4);
       // cabeçalho
@@ -304,10 +304,27 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       ["IDENTIFICAÇÃO DA PORTA", "DIAGNÓSTICO / SOLUÇÃO", "EXECUTADO / CONDENADO"].forEach((t, i) => doc.text(t, M + cw * i + cw / 2, y + 4, { align: "center" }));
       y += 6;
       // corpo
-      doc.setFillColor(...AZUL_CLARO); doc.rect(M, y, cw, hCorpo, "F");
+      doc.setFillColor(...P1); doc.rect(M, y, cw, hCorpo, "F");
       if (temCondPorta) { doc.setFillColor(253, 240, 238); doc.rect(M + 2 * cw, y, cw, hCorpo, "F"); }
       doc.setDrawColor(0); doc.setLineWidth(0.2); doc.rect(M, y, LARG, hCorpo); doc.line(M + cw, y, M + cw, y + hCorpo); doc.line(M + 2 * cw, y, M + 2 * cw, y + hCorpo);
-      let a = y + 4.5; for (const [r, v] of c1) a = rot(M + 2, a, cw - 4, r, v);
+      { let yy = y + 6.5;
+        for (const [r2, v] of c1) {
+          doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(...P4); doc.text(r2, M + 4, yy);
+          doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255, 255, 255); doc.text(doc.splitTextToSize(v || "—", cw - 26)[0] ?? "—", M + 22, yy); yy += 5.2;
+        }
+        doc.setDrawColor(...P2); doc.setLineWidth(0.3); doc.line(M + 4, yy - 2, M + cw - 4, yy - 2);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P4); doc.text("ITENS OBRIGATÓRIOS", M + 4, yy + 3);
+        const compl = !normaIncompleta(it.itens_norma); let qy = yy + 8.5;
+        for (const x of ITENS_NORMA) {
+          const okN = compl ? it.itens_norma?.[x.k] !== false : null;
+          const corN: [number, number, number] = okN === null ? [170, 180, 176] : okN ? P4 : [255, 128, 108];
+          doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(255, 255, 255); doc.text(doc.splitTextToSize(x.l, cw - 8)[0] ?? x.l, M + 4, qy);
+          doc.setFillColor(...corN); doc.circle(M + 5, qy + 2.6, 0.9, "F");
+          doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...corN); doc.text(okN === null ? "Não avaliado" : okN ? "Conforme" : "Não conforme", M + 7.5, qy + 3.4);
+          qy += 7.4;
+        }
+      }
+      let a = y + 4.5;
       a = y + 4.5; for (const [r, v, cor] of c2) a = rot(M + cw + 2, a, cw - 4, r, v, cor);
       a = y + 4.5; for (const [r, v] of c3) a = rot(M + 2 * cw + 2, a, cw - 4, r, v, r === "Condenados:" && v !== "Nenhum" ? VERM : undefined, r === "Condenados:" && v !== "Nenhum" ? VERM : NAVY);
       if (condBlocos.length) {

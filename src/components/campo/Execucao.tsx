@@ -156,6 +156,14 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     });
   }
 
+  async function renomearBloco(atual: string) {
+    const novo = (window.prompt("Novo nome do bloco / ala (vale para todas as portas dele):", atual) ?? "").trim();
+    if (!novo || novo === atual) return;
+    for (const it of itens.filter(x => x.bloco_ala === atual)) await salvarItemLocal({ ...it, bloco_ala: novo });
+    gravarBlocos(Array.from(new Set(blocosSalvos.map(b => (b === atual ? novo : b)))));
+    await salvarServicoLocal(s); await carregar(); onMudou();
+  }
+
   const [erroFinal, setErroFinal] = useState("");
   const [avisos, setAvisos] = useState<string[]>([]);
   async function marcar(id: string) {
@@ -312,7 +320,7 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
           const doBloco = itens.filter(i => i.bloco_ala === nome);
           return (
             <div key={nome} className="rounded-2xl border border-[#1a6b2f]/30 bg-[#1a6b2f]/5 p-3">
-              <div className="mb-2 flex items-baseline gap-2"><h3 className="text-base font-bold text-[#1a6b2f]">Bloco {nome}</h3><span className="text-xs text-gray-500">{doBloco.length} porta{doBloco.length !== 1 ? "s" : ""}</span></div>
+              <div className="mb-2 flex items-baseline gap-2"><h3 className="text-base font-bold text-[#1a6b2f]">{/^bloco\b/i.test(nome) ? nome : `Bloco ${nome}`}</h3><span className="text-xs text-gray-500">{doBloco.length} porta{doBloco.length !== 1 ? "s" : ""}</span>{s.status !== "finalizado" && <button type="button" onClick={() => renomearBloco(nome)} className="ml-auto rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#1a6b2f] ring-1 ring-[#1a6b2f]/30">Renomear</button>}</div>
               <div className="space-y-2">{doBloco.map(linhaPorta)}</div>
               {s.status === "em_andamento" && <button onClick={() => novaPorta(nome)} className="mt-2 flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-[#1a6b2f] text-sm font-bold text-white"><Plus className="h-4 w-4" />Adicionar porta</button>}
             </div>
@@ -399,6 +407,25 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   const [extraAbertas, setExtraAbertas] = useState(0);
   const defeitos = useMemo(() => listaDefeitos(vistoria ? "vistoria" : "servico"), [vistoria]);
   const ex = exigenciasVistoria(i);
+  const blocoNorma = (
+    <div className="rounded-xl border border-gray-200 bg-white p-3">
+      <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Itens obrigatórios · NBR 11.742/26</p>
+      {ITENS_NORMA.map(it => (
+        <div key={it.k} className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="w-full text-sm font-medium text-gray-800 sm:w-auto sm:min-w-0 sm:flex-1">{it.l}</span>
+          {([[true, "Conforme"], [false, "Não conforme"]] as const).map(([v, r]) => (
+            <button key={r} type="button" disabled={somenteLeitura} onClick={() => setI(x => ({ ...x, itens_norma: { ...(x.itens_norma ?? {}), [it.k]: v } }))}
+              className={cn("h-10 flex-1 rounded-full px-3 text-xs font-bold sm:flex-none", i.itens_norma?.[it.k] === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-gray-50 text-gray-500 ring-1 ring-gray-200")}>{r}</button>
+          ))}
+        </div>
+      ))}
+      {normaIncompleta(i.itens_norma)
+        ? <p className="mt-2 text-xs font-medium text-amber-700">Confira os quatro itens.</p>
+        : faltamNorma(i.itens_norma).length
+          ? <p className="mt-2 text-xs font-semibold text-red-600">Não atende à norma. Não conforme: {faltamNorma(i.itens_norma).join(", ")}.</p>
+          : <p className="mt-2 text-xs font-semibold text-[#1a6b2f]">Todos os itens obrigatórios conformes.</p>}
+    </div>
+  );
   // Condenação exige foto para fechar a porta
   const [tentou, setTentou] = useState(false);
   const temF = (t: TipoFoto) => !!fotos[t] || !!(t === "antes" ? i.foto_antes : t === "depois" ? i.foto_depois : i.fotos_extra?.[t]);
@@ -499,23 +526,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         </div>
         {vistoria ? (
           <>
-            <div className="rounded-xl border border-gray-200 bg-white p-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Itens obrigatórios · NBR 11.742/26</p>
-              {ITENS_NORMA.map(it => (
-                <div key={it.k} className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="w-full text-sm font-medium text-gray-800 sm:w-auto sm:min-w-0 sm:flex-1">{it.l}</span>
-                  {([[true, "Conforme"], [false, "Não conforme"]] as const).map(([v, r]) => (
-                    <button key={r} type="button" disabled={somenteLeitura} onClick={() => setI(x => ({ ...x, itens_norma: { ...(x.itens_norma ?? {}), [it.k]: v } }))}
-                      className={cn("h-10 flex-1 rounded-full px-3 text-xs font-bold sm:flex-none", i.itens_norma?.[it.k] === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-gray-50 text-gray-500 ring-1 ring-gray-200")}>{r}</button>
-                  ))}
-                </div>
-              ))}
-              {normaIncompleta(i.itens_norma)
-                ? <p className="mt-2 text-xs font-medium text-amber-700">Confira os quatro itens.</p>
-                : faltamNorma(i.itens_norma).length
-                  ? <p className="mt-2 text-xs font-semibold text-red-600">Não atende à norma. Não conforme: {faltamNorma(i.itens_norma).join(", ")}.</p>
-                  : <p className="mt-2 text-xs font-semibold text-[#1a6b2f]">Todos os itens obrigatórios conformes.</p>}
-            </div>
+            {blocoNorma}
             <div><label className="text-xs font-semibold text-gray-500">Situação da porta</label>
               <div className="flex gap-1.5">{SITUACOES_VISTORIA.map(t => <button key={t} onClick={() => set("teste_funcionamento", t)} className={cn("flex-1 rounded-xl py-3 text-sm font-bold", i.teste_funcionamento === t ? (t === "Conforme" ? "bg-[#1a6b2f] text-white" : t === "Com ressalva" ? "bg-amber-500 text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div></div>
             {i.teste_funcionamento === "Conforme" && <p className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">Porta conforme: não precisa de foto (economiza tempo e espaço no documento).</p>}
@@ -529,6 +540,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
           </>
         ) : (
           <>
+        {blocoNorma}
         <div><label className="text-xs font-semibold text-gray-500">Foi possível executar?</label>
           <div className="flex gap-2">{([[true, "Sim"], [false, "Não"]] as const).map(([v, r]) => <button key={r} onClick={() => set("execucao_possivel", v)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-bold", i.execucao_possivel === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r}</button>)}</div>
         </div>
