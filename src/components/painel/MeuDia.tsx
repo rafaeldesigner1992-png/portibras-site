@@ -44,7 +44,14 @@ export function MeuDia() {
       supabase.from("plano_agenda_premissas").select("*").eq("ano", ano).maybeSingle(),
       supabase.from("plano_agenda_meses").select("*").eq("ano", ano).order("mes"),
     ]);
-    if (modelos.error || !cfg.data) { setEstado("falta"); if (modelos.error && !/meu_dia|schema cache/i.test(modelos.error.message)) setErro(modelos.error.message); return; }
+    const falha = cfg.error ?? modelos.error;
+    if (falha || !cfg.data) {
+      setEstado("falta");
+      // sem erro e sem linha = tabelas existem, mas este usuário não tem acesso liberado
+      if (!falha) setErro("Seu usuário ainda não foi liberado no Meu Dia. Peça ao Rafael para abrir Meu Dia → Ajustes e escolher o seu usuário.");
+      else if (!/meu_dia|schema cache/i.test(falha.message)) setErro(falha.message);
+      return;
+    }
     const num = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v])) as T;
     const prem = p.data ? num(p.data as Premissas) : null;
     const lm = ((m.data ?? []) as Mes[]).map(num);

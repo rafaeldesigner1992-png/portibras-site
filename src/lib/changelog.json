@@ -1,4 +1,5 @@
 [
+  {"numero": 293, "data": "2027-01-01", "titulo": "Meu Dia: liberação da Marília e aviso correto de acesso", "hash": "", "itens": ["O aviso agora diz se falta preparar o banco ou liberar o usuário", "O SQL meu dia libera a Marília automaticamente"]},
   {"numero": 292, "data": "2027-01-01", "titulo": "Meu Dia: agenda, checklist, projeção e problemas em uma tela", "hash": "", "itens": ["Quadro do Rafael e da Marília com checklist, peso e o efeito do que ficou sem fazer", "Serviços e vistorias da agenda aparecem no dia; avisa quando o dia está cheio", "Projeção para 30, 60 e 90 dias pelo ritmo registrado", "Quadro de problemas com três soluções sugeridas por IA", "Requer o SQL meu dia (supabase/migrations/20270142_meu_dia.sql)"]},
   {
     "numero": 291,
