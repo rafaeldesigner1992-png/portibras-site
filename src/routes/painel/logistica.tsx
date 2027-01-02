@@ -1,17 +1,12 @@
 import { KanbanRolagem } from "@/components/painel/KanbanRolagem";
-import { AFazerAba } from "@/components/painel/AFazerAba";
 import { LogicaEntregaCard } from "@/components/painel/LogicaEntregaCard";
 import { avisoAoMover } from "@/lib/logisticaEntrega";
-import { ExecucoesAba } from "@/components/painel/ExecucoesAba";
 import { RoteirosDoPedido } from "@/components/painel/RoteirosDoPedido";
 import { LancarServicoNoPedido } from "@/components/painel/ServicosCatalogo";
 import { diasUteisEntre, hojeISO } from "@/lib/planoEntrega";
-import { GanttEntregas } from "@/components/painel/GanttEntregas";
-import { MateriaisServico } from "@/components/painel/MateriaisServico";
 import { PainelTempoAtendimento } from "@/components/painel/TempoAtendimento";
 import { createFileRoute } from "@tanstack/react-router";
 import { AtendimentoCard } from "@/components/painel/AtendimentoCard";
-import { AgenteLogistica } from "@/components/painel/AgenteLogistica";
 import { useSinaisConversa, SinalConversa, PilulaProgresso, MedidorEntrega, EtapasEntrega, TileDado, corDaEntrega, type PassoEntrega } from "@/components/painel/LogisticaVisual";
 import { useState, useEffect, useMemo } from "react";
 import { MATERIAIS } from "@/lib/campoOffline";
@@ -26,8 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { carregarRegras, calcularConsumo, type LinhaConsumo } from "@/lib/consumoAuto";
 import type { Extracao } from "@/lib/planoEntrega";
-import { ConsumiveisCompras } from "@/components/painel/ConsumiveisCompras";
-import { CompraRateio, ItensCompra, PagamentoCompra, sincronizarComprasAvulsas } from "@/components/painel/CompraRateio";
+import { AFazerAba, ExecucoesAba, GanttEntregas, MateriaisServico, AgenteLogistica, ConsumiveisCompras, CompraRateio, ItensCompra, PagamentoCompra } from "@/components/painel/LogisticaLazy";
 import { BadgePortas, ViabilidadeDia } from "@/components/painel/ViabilidadeDia";
 import { MetasDoSetor } from "@/components/painel/MetasSetor";
 import { AgendarEntrega, EntregasAba } from "@/components/entregas/EntregasUI";
@@ -1619,7 +1613,7 @@ function LogisticaPage() {
 
   async function carregarCompras(atendimentosParam?: Atendimento[]) {
     setCarregandoCompras(true);
-    try { await sincronizarComprasAvulsas(); } catch { /* migração 20270123 ainda não rodou */ }
+    try { await (await import("@/components/painel/CompraRateio")).sincronizarComprasAvulsas(); } catch { /* migração 20270123 ainda não rodou */ }
     const { data, error } = await supabase
       .from("logistica_compras")
       .select("*")
