@@ -1329,7 +1329,6 @@ function LogisticaPage() {
   const [tecnicoNome, setTecnicoNome] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [uploadingDts, setUploadingDts] = useState<string | null>(null);
-  const [concluindoId, setConcluindoId] = useState<string | null>(null);
   const [filtroVistoria, setFiltroVistoria] = useState<string>("ativas");
 
   // ── Materiais legado (mantido para compatibilidade) ───────────────────────
@@ -1889,36 +1888,6 @@ function LogisticaPage() {
       alert("Erro ao fazer upload: " + e.message);
     } finally {
       setUploadingDts(null);
-    }
-  }
-
-  async function concluirVistoria(v: Vistoria) {
-    if (!confirm(`Confirmar conclusão da vistoria de "${v.cliente_nome}"?`)) return;
-    setConcluindoId(v.id);
-    try {
-      await supabase.from("vistorias").update({
-        status: "concluida",
-        concluida_em: new Date().toISOString(),
-      }).eq("id", v.id);
-
-      // Notifica Marilia por email
-      await supabase.functions.invoke("notify-vistoria", {
-        body: {
-          evento: "concluida",
-          vistoria: {
-            id: v.id,
-            cliente_nome: v.cliente_nome,
-            cliente_endereco: v.cliente_endereco,
-            cliente_telefone: v.cliente_telefone,
-            cliente_email: v.cliente_email,
-            dts_resumo_ia: v.dts_resumo_ia,
-          },
-        },
-      });
-
-      await carregarVistorias();
-    } finally {
-      setConcluindoId(null);
     }
   }
 
