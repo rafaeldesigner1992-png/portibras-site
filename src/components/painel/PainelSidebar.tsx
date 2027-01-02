@@ -53,6 +53,7 @@ import { VISAO_DO_PERFIL } from "@/lib/visoes";
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 
 const MENU = [
+  { modulo: "dashboard",   label: "Meu Dia",          href: "/painel/meu-dia",       icon: LayoutDashboard },
   { modulo: "dashboard",   label: "Dashboard",        href: "/painel",               icon: LayoutDashboard },
   { modulo: "meritos",     label: "Ranking",          href: "/painel/ranking",       icon: Trophy },
   { modulo: "meritos",     label: "Premiação",        href: "/painel/premiacao",     icon: Award },
