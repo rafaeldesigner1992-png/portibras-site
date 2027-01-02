@@ -78,3 +78,11 @@ insert into meu_dia_tarefas (modelo_id, pessoa, data, titulo, porque, tipo, peso
 ('u-organizar','marilia','2027-01-29','Organizar a mudança: transporte, água, luz e internet','Para fevereiro começar trabalhando','mudanca',3),
 ('u-chaves','rafael','2027-02-01','Receber o imóvel da Taquara (confirmar data)','Início da rotina no Rio','mudanca',3)
 on conflict (modelo_id, data) do nothing;
+
+-- Libera a Marília automaticamente (pode trocar depois em Meu Dia → Ajustes)
+insert into meu_dia_pessoas (usuario_id, pessoa)
+select u.id, 'marilia' from usuarios u
+where u.nome ilike 'mar_lia%' and coalesce(u.ativo, true)
+  and not exists (select 1 from meu_dia_pessoas where pessoa = 'marilia')
+limit 1
+on conflict (usuario_id) do nothing;
