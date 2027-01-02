@@ -1105,8 +1105,6 @@ function LogisticaPage() {
   const [selAtend, setSelAtend] = useState<Atendimento | null>(null);
   const [formAtend, setFormAtend] = useState<typeof EMPTY_ATEND>({ ...EMPTY_ATEND });
   const [salvandoAtend, setSalvandoAtend] = useState(false);
-  const [gerandoAppSheet, setGerandoAppSheet] = useState<"servico" | "vistoria" | null>(null);
-  const [appSheetStatus, setAppSheetStatus] = useState<{ tipo: "servico" | "vistoria"; ok: boolean; msg: string } | null>(null);
   const [filtroStatusAtend, setFiltroStatusAtend] = useState<string>("todos");
   const [filtroClassAtend, setFiltroClassAtend] = useState<string>("todos");
   const [buscaVinculo, setBuscaVinculo] = useState("");
@@ -2335,7 +2333,6 @@ function LogisticaPage() {
 
   function abrirModalAtend(atend?: Atendimento) {
     setBuscaVinculo("");
-    setAppSheetStatus(null);
     setPedidoVinculadoId(null);
     setTarefasPedidoVinculado([]);
     setTarefasSelecionadas([]);
@@ -2365,6 +2362,7 @@ function LogisticaPage() {
 
   async function salvarAtend() {
     if (!formAtend.titulo.trim()) return;
+    if (!formAtend.data_agendada && !window.confirm("Este atendimento está SEM DATA, então não vai aparecer no calendário (só na lista).\n\nSalvar mesmo assim?")) return;
     setSalvandoAtend(true);
     const payload = {
       titulo: formAtend.titulo.trim(),
@@ -2471,77 +2469,10 @@ function LogisticaPage() {
     await carregarAtendimentos();
     void carregarAgendaLeve();
     setSalvandoAtend(false);
+    if (formAtend.data_agendada) { const [aa, mm] = formAtend.data_agendada.split("-").map(Number); if (aa && mm) setCalMes({ ano: aa, mes: mm - 1 }); }
     if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); }
   }
 
-  async function gerarAppSheet(tipo: "servico" | "vistoria") {
-    setGerandoAppSheet(tipo);
-    setAppSheetStatus(null);
-    try {
-      // Tenta encontrar o cliente_id e razão social pelo título/nome
-      const nomeCliente = formAtend.titulo || formAtend.cliente_nome || "";
-      let idCliente: string | null = null;
-      let razaoSocial: string | null = null;
-      if (nomeCliente) {
-        const { data: clienteMatch } = await supabase
-          .from("clientes")
-          .select("id, razao_social, nome")
-          .ilike("nome", `%${nomeCliente.split("—")[0].trim()}%`)
-          .limit(1)
-          .maybeSingle();
-        idCliente = formAtend.cliente_id || clienteMatch?.id || null;
-        razaoSocial = clienteMatch?.razao_social || clienteMatch?.nome || null;
-      }
-
-      // Monta título: "Vistoria — [Razão Social ou Nome]"
-      const nomeParaUsar = razaoSocial || nomeCliente.split("—").pop()?.trim() || nomeCliente;
-      const tituloVistoria = tipo === "vistoria"
-        ? `Vistoria — ${nomeParaUsar}`
-        : formAtend.titulo;
-
-      const payload = {
-        tipo,
-        data        : formAtend.data_agendada || null,
-        hora_inicio : formAtend.hora_inicio || null,
-        endereco    : formAtend.endereco || null,
-        titulo      : tituloVistoria,
-        id_cliente  : idCliente,
-        cliente_nome: razaoSocial || nomeCliente.split("—").pop()?.trim() || nomeCliente || null,
-        tecnico     : formAtend.responsaveis[0] ?? null,
-        tecnico_nome: formAtend.responsaveis?.join(", ") || null,
-        descricao   : formAtend.atividade || formAtend.descricao || null,
-        atendimento_id: selAtend?.id ?? "novo",
-      };
-
-      const fnUrl = `https://odmuutijqikhzlgzjnwv.supabase.co/functions/v1/appsheet-criar-atividade`;
-      const { data: { session: _sess } } = await supabase.auth.getSession();
-      const res = await fetch(fnUrl, {
-        method : "POST",
-        headers: {
-          "Content-Type"  : "application/json",
-          "Authorization" : `Bearer ${_sess?.access_token ?? ""}`,
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Erro ${res.status}: ${errText}`);
-      }
-      const json = await res.json();
-
-      setAppSheetStatus({
-        tipo,
-        ok : true,
-        msg: tipo === "servico"
-          ? `Serviço criado no AppSheet (ID: ${json.id_gerado})${json.aviso ? ` — ATENÇÃO: ${json.aviso}` : ""}`
-          : `Vistoria criada no AppSheet (ID: ${json.id_gerado})${json.aviso ? ` — ATENÇÃO: ${json.aviso}` : ""}`,
-      });
-    } catch (err) {
-      setAppSheetStatus({ tipo, ok: false, msg: String(err) });
-    } finally {
-      setGerandoAppSheet(null);
-    }
-  }
 
   function enviarEmailStatusAtend(
     evento: "reagendamento" | "cancelamento" | "conclusao_total" | "conclusao_parcial",
@@ -5306,7 +5237,6 @@ function LogisticaPage() {
                           onClick={() => {
                             // Abre o modal de agendamento de atendimento pré-preenchido com dados do ticket
                             setBuscaVinculo("");
-                            setAppSheetStatus(null);
                             setPedidoVinculadoId(null);
                             setTarefasPedidoVinculado([]);
                             setTarefasSelecionadas([]);
@@ -5571,10 +5501,16 @@ function LogisticaPage() {
                             <div key={di}
                               onClick={() => {
                                 // No celular os chips são pequenos: tocar no dia abre a lista completa do dia
-                                if (!fechada && eventos.length > 0 && window.matchMedia("(max-width: 767px)").matches) setCalDiaPopup(dia);
+                                if (fechada) return;
+                                if (window.matchMedia("(max-width: 767px)").matches) { if (eventos.length > 0) setCalDiaPopup(dia); return; }
+                                // Computador: clicar no espaço vazio do dia abre "Novo Atendimento" já com a data do dia
+                                const iso = dia.getFullYear() + "-" + String(dia.getMonth() + 1).padStart(2, "0") + "-" + String(dia.getDate()).padStart(2, "0");
+                                abrirModalAtend();
+                                setFormAtend(f => ({ ...f, data_agendada: iso }));
                               }}
+                              title="Clique no dia para agendar"
                               className={cn(
-                              "min-h-[80px] p-1.5 border-r border-gray-100 last:border-r-0",
+                              "min-h-[80px] p-1.5 border-r border-gray-100 last:border-r-0 md:cursor-pointer md:hover:bg-green-50/60",
                               !eMes && "bg-gray-50/60",
                               eHoje && "bg-green-50",
                               feriado && "bg-red-50/40",
@@ -6937,37 +6873,8 @@ function LogisticaPage() {
                     </div>
                   )}
                 </div>
-                {/* ── Gerar no AppSheet ── */}
-                <details className="shrink-0 border-t border-gray-100 px-6 pt-3 pb-2 max-md:border-0 max-md:px-5" open={!ehCelular}>
-                  <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wide text-gray-400 md:mb-2">Gerar no AppSheet (opcional)</summary>
-                  <div className="mt-2 flex gap-2 flex-wrap max-md:[&>button]:w-full max-md:[&>button]:justify-center max-md:[&>button]:py-3">
-                    <button
-                      type="button"
-                      onClick={() => gerarAppSheet("servico")}
-                      disabled={!!gerandoAppSheet || !formAtend.titulo.trim()}
-                      className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 transition-colors"
-                    >
-                      {gerandoAppSheet === "servico" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span>🔧</span>}
-                      Gerar Serviço (DTE)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => gerarAppSheet("vistoria")}
-                      disabled={!!gerandoAppSheet || !formAtend.titulo.trim()}
-                      className="flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors"
-                    >
-                      {gerandoAppSheet === "vistoria" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span>🔍</span>}
-                      Gerar Vistoria (DTS)
-                    </button>
-                  </div>
-                  {appSheetStatus && (
-                    <p className={cn("mt-2 text-xs font-medium", appSheetStatus.ok ? "text-emerald-700" : "text-red-600")}>
-                      {appSheetStatus.ok ? "✓" : "✗"} {appSheetStatus.msg}
-                    </p>
-                  )}
-                </details>
                 <div className="flex shrink-0 justify-end gap-3 border-t border-gray-100 px-6 py-4 max-md:grid max-md:grid-cols-2 max-md:border-0 max-md:px-5 max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-2 max-md:[&>button]:h-12 max-md:[&>button]:justify-center max-md:[&>button]:rounded-xl max-md:[&>button:first-child]:bg-gray-500/15">
-                  <button onClick={() => { setModalAtend(false); setAppSheetStatus(null); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
+                  <button onClick={() => { setModalAtend(false); if (voltarContratos) { setVoltarContratos(false); setAba("contratos"); } }} className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
                   <button onClick={salvarAtend} disabled={salvandoAtend || !formAtend.titulo.trim()}
                     className="flex items-center gap-2 rounded-lg bg-[#1a6b2f] px-5 py-2 text-sm font-semibold text-white hover:bg-[#155824] disabled:opacity-50">
                     {salvandoAtend ? <><Loader2 className="h-4 w-4 animate-spin" /> Salvando...</> : "Salvar"}
@@ -7038,7 +6945,7 @@ function LogisticaPage() {
           atendimentos={atendimentos}
           onAtualizar={() => { void carregarAtendimentos(); }}
           onAgendar={(p) => {
-            setBuscaVinculo(""); setAppSheetStatus(null); setPedidoVinculadoId(null); setTarefasPedidoVinculado([]); setTarefasSelecionadas([]);
+            setBuscaVinculo(""); setPedidoVinculadoId(null); setTarefasPedidoVinculado([]); setTarefasSelecionadas([]);
             setSelAtend(null);
             setFormAtend({ ...EMPTY_ATEND, titulo: p.titulo, classificacao: "Serviço", cliente_nome: p.cliente_nome, cliente_email: p.cliente_email, endereco: p.endereco, cliente_id: p.cliente_id, contrato_visita: p.contrato_visita, responsaveis: p.responsaveis, atividade: p.atividade, descricao: p.descricao, contrato_ref: p.contrato_ref });
             setVoltarContratos(true); setAba("atendimentos"); setModalAtend(true);
