@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFotoUsuario } from "@/lib/fotoUsuario";
 import { useClimaHoje, diasParaFimDoAno } from "@/lib/clima";
 import { usePresenca } from "@/lib/presenca";
-import { enviarAvisosPendentes, ponte } from "@/lib/portalPonte";
+import { enviarAvisosPendentes, ponte, ponteCaixaCompartilhada } from "@/lib/portalPonte";
 import { cn } from "@/lib/utils";
 import { tocarAlerta } from "@/lib/somAlerta";
 
@@ -29,7 +29,7 @@ export function TopoPainel() {
   const [novo, setNovo] = useState(false);
 
   const carregar = useCallback(async () => {
-    const { data, error, status } = await ponte("caixa");
+    const { data, error, status } = await ponteCaixaCompartilhada();
     if (error) { if (status === 403 || status === 503) setPermitido(false); return; }
     const l = ((data as Conversa[]) ?? []).filter((c) => c.status === "aguardando");
     setLista(l);

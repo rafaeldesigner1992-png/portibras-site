@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, Circle, MessageCircle } from "lucide-react";
-import { ponte } from "@/lib/portalPonte";
+import { ponteCaixaCompartilhada } from "@/lib/portalPonte";
 import { cn } from "@/lib/utils";
 
 // ─── Sinal de conversa ativa nos cards ────────────────────────────────────────
@@ -14,7 +14,7 @@ export function useSinaisConversa(ativo: boolean) {
   const vivo = useRef(true);
 
   const recarregar = useCallback(async () => {
-    const { data, error } = await ponte("caixa");
+    const { data, error } = await ponteCaixaCompartilhada();
     if (!vivo.current || error) return; // não-admin ou portal fora do ar: simplesmente sem sinal
     setConvs(((data as ConvCaixa[]) ?? []).filter(c => c.status !== "encerrada"));
   }, []);

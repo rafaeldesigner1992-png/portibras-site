@@ -1887,30 +1887,28 @@ function LogisticaPage() {
 
   async function carregarAtendimentos(): Promise<Atendimento[]> {
     setCarregandoAtend(true);
-    const [{ data }, { data: tickets }] = await Promise.all([
+    // clientes (bairros) vai junto na mesma rodada — antes esperava as outras duas terminarem
+    const [{ data }, { data: tickets }, cliRes] = await Promise.all([
       supabase.from("atendimentos").select("*").order("data_agendada", { ascending: false }),
       supabase.from("logistica_pedidos")
         .select("*")
         .eq("is_ticket", true)
         .not("etapa", "in", "(concluido,cancelado)")
         .order("criado_em", { ascending: false }),
+      Promise.resolve(supabase.from("clientes").select("id, bairro, endereco")).catch(() => ({ data: null, error: true })),
     ]);
     if (data) setAtendimentos(data as Atendimento[]);
     if (tickets) setTicketsAbertos(tickets as PedidoLogistico[]);
 
-    // Buscar bairros de todos os clientes, indexando por id
-    try {
-      const { data: clientes, error: errCli } = await supabase
-        .from("clientes")
-        .select("id, bairro, endereco");
-      if (!errCli && clientes) {
-        const mapa: Record<string, { bairro: string; logradouro: string }> = {};
-        for (const c of clientes) {
-          mapa[c.id] = { bairro: c.bairro ?? "", logradouro: c.endereco ?? "" };
-        }
-        setClientesBairros(mapa);
+    // Bairros de todos os clientes, indexando por id (silencioso se falhar — painel de bairros fica vazio)
+    const clientes = (cliRes as { data: { id: string; bairro: string | null; endereco: string | null }[] | null; error: unknown }).data;
+    if (clientes && !(cliRes as { error: unknown }).error) {
+      const mapa: Record<string, { bairro: string; logradouro: string }> = {};
+      for (const c of clientes) {
+        mapa[c.id] = { bairro: c.bairro ?? "", logradouro: c.endereco ?? "" };
       }
-    } catch (_) { /* silencioso — painel de bairros fica vazio */ }
+      setClientesBairros(mapa);
+    }
 
     setCarregandoAtend(false);
     return (data as Atendimento[]) ?? [];
@@ -1968,19 +1966,29 @@ function LogisticaPage() {
         const [{ data: aqData }, { data: tData }, { data: chData }] = await Promise.all([
           supabase.from("logistica_aquisicoes").select("pedido_id, status").in("pedido_id", ids),
           supabase.from("logistica_tarefas").select("pedido_id, concluida").in("pedido_id", ids),
-          supabase.from("logistica_checks").select("pedido_id, aba, checked, checked_em").in("pedido_id", ids).order("checked_em", { ascending: false }),
+          // só as 3 abas usadas abaixo (evita trazer o histórico de checks das demais abas)
+          supabase.from("logistica_checks").select("pedido_id, aba, checked, checked_em").in("pedido_id", ids).in("aba", ["info", "aquisicao", "tarefas"]).order("checked_em", { ascending: false }),
         ]);
+        // Agrupa por pedido numa só passada (antes era um filter por pedido: n × m)
+        const agrupar = <T extends { pedido_id: string }>(l: T[] | null) => {
+          const m = new Map<string, T[]>();
+          for (const x of l ?? []) { const a = m.get(x.pedido_id); if (a) a.push(x); else m.set(x.pedido_id, [x]); }
+          return m;
+        };
+        const aqPor = agrupar(aqData as { pedido_id: string; status: string }[] | null);
+        const tPor = agrupar(tData as { pedido_id: string; concluida: boolean }[] | null);
+        const chPor = agrupar(chData as { pedido_id: string; aba: string; checked: boolean }[] | null);
         const prog: Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }> = {};
         for (const id of ids) {
-          const aqItens = (aqData ?? []).filter((a: { pedido_id: string }) => a.pedido_id === id);
-          const tItens  = (tData  ?? []).filter((t: { pedido_id: string }) => t.pedido_id === id);
-          const chItens = (chData ?? []).filter((c: { pedido_id: string }) => c.pedido_id === id);
+          const aqItens = aqPor.get(id) ?? [];
+          const tItens  = tPor.get(id) ?? [];
+          const chItens = chPor.get(id) ?? [];
           // Último check de cada aba para este pedido
-          const lastInfo = chItens.find((c: { aba: string }) => c.aba === "info");
-          const lastAquis = chItens.find((c: { aba: string }) => c.aba === "aquisicao");
-          const lastTaref = chItens.find((c: { aba: string }) => c.aba === "tarefas");
+          const lastInfo = chItens.find((c) => c.aba === "info");
+          const lastAquis = chItens.find((c) => c.aba === "aquisicao");
+          const lastTaref = chItens.find((c) => c.aba === "tarefas");
           const tarefasTotal = tItens.length;
-          const tarefasConcluidas = tItens.filter((t: { concluida: boolean }) => t.concluida).length;
+          const tarefasConcluidas = tItens.filter((t) => t.concluida).length;
           prog[id] = {
             info:      lastInfo?.checked  === true,  // check manual clicado
             aquisicao: lastAquis?.checked === true || aqItens.length > 0,
