@@ -19,6 +19,8 @@ export const Route = createFileRoute("/verificar")({
 
 type Res = { encontrado: boolean; tipo: "servico" | "vistoria"; registro: string; versao: number; data_servico: string; emitido_em: string; cliente_resumo: string; garantia_meses: number; valido_ate: string; valido: boolean };
 const br = (iso: string) => new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("pt-BR");
+// "Emitido em" vem com hora (UTC): converte para o horário de Brasília para não mostrar o dia seguinte quando emitido à noite.
+const brEmissao = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
 function Verificar() {
   const inicial = Route.useSearch().c ?? "";
@@ -69,7 +71,7 @@ function Verificar() {
             <div className="flex justify-between gap-3"><dt className="text-slate-500">Documento</dt><dd className="font-semibold">{res.tipo === "vistoria" ? "DTS · Documento Técnico de Vistoria" : "DTE · Documento Técnico de Execução"} · nº {res.registro.toUpperCase()}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">Cliente</dt><dd className="font-semibold">{res.cliente_resumo}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">Data do serviço</dt><dd className="font-semibold">{br(res.data_servico)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">Emitido em</dt><dd className="font-semibold">{br(res.emitido_em)} (versão {res.versao})</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-500">Emitido em</dt><dd className="font-semibold">{brEmissao(res.emitido_em)} (versão {res.versao})</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">Garantia / validade</dt><dd className="font-semibold">{res.garantia_meses} meses · até {br(res.valido_ate)}</dd></div>
           </dl>
           {!res.valido && <p className="mt-3 text-sm text-red-800">Para renovar a manutenção e a vistoria periódica das portas corta-fogo, fale com vendas@portibras.com.br.</p>}
