@@ -73,6 +73,15 @@ const tipoPorta = (it: Item) => (it.informativo_porta ?? "").trim() || (it.tipo_
 const local = (it: Item) => [it.bloco_ala, it.andar_coluna, tipoPorta(it)].map(v => (v ?? "").trim()).filter(Boolean).join(" - ");
 const temManut = (it: Item) => (it.condenados?.manutencao ?? 0) > 0;
 const temCond = (it: Item) => Object.entries(it.condenados ?? {}).some(([k, v]) => v > 0 && k !== "manutencao");
+const dimTxt = (it: Item) => [med(it.medida_largura) && `${med(it.medida_largura)} (L)`, med(it.medida_altura) && `${med(it.medida_altura)} (A)`, med(it.medida_espessura) && `${med(it.medida_espessura)} (E)`].filter(Boolean).join(" x ");
+const trocaEstrutura = (it: Item) => (it.condenados?.porta_corta_fogo ?? 0) > 0 || (it.condenados?.contramarco ?? 0) > 0;
+// linhas "• Material (qtd un) – Medidas/Cor" de uma porta: mesmo texto do DTS
+const linhasCondenados = (it: Item): string[] => Object.entries(it.condenados ?? {}).filter(([k, q]) => q > 0 && k !== "manutencao").map(([k, q]) => {
+  let t = `• ${nomeMaterial(k)} (${q} un)`;
+  if ((k === "porta_corta_fogo" || k === "contramarco") && dimTxt(it)) t += ` – Medidas: ${dimTxt(it)}`;
+  if (k === "pintura_de_porta" && it.cor) t += ` – Cor: ${it.cor}`;
+  return t;
+});
 const condTotal = (it: Item) => !it.execucao_possivel && (it.motivo_inviabilidade ?? "").toLowerCase().startsWith("condenação total");
 
 type Y = { lastAutoTable: { finalY: number } };
@@ -209,28 +218,60 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       ...estiloGrade, startY: y,
       head: [[{ content: "5. RESUMO DE MATERIAIS", colSpan: 2, styles: { fillColor: NAVY, textColor: 255, fontStyle: "bold", halign: "left", fontSize: 10 } }]],
       body: [
-        [{ content: "Materiais Utilizados na Execução", styles: { fillColor: AZUL, textColor: 255, fontStyle: "bold" } }, utilizados.length ? utilizados.map(x => `• ${x}`).join(" ") : "—"],
-        [{ content: "Materiais Condenados / Para Substituição", styles: { fillColor: VERM, textColor: 255, fontStyle: "bold" } }, { content: listaMat(condenados).length ? listaMat(condenados).map(x => `• ${x}`).join(" ") : "—", styles: { fillColor: VERM, textColor: 255 } }],
+        [{ content: "Materiais Utilizados na Execução", styles: { fillColor: AZUL, textColor: 255, fontStyle: "bold" } }, utilizados.length ? utilizados.map(x => `• ${x}`).join("\n") : "—"],
+        [{ content: "Materiais Condenados / Para Substituição", styles: { fillColor: VERM, textColor: 255, fontStyle: "bold" } }, { content: listaMat(condenados).length ? listaMat(condenados).map(x => `• ${x}`).join("\n") : "—", styles: { fillColor: VERM, textColor: 255 } }],
       ],
       columnStyles: { 0: { cellWidth: LARG * 0.42 } },
     });
     y = fimTab(doc) + 6;
 
-    // 6. Condenações (resumo por material + portas)
+    // 6. Condenações — mesmo formato do DTS: resumo de trocas, material × locais e portas com troca (locais e medidas)
+    garantir(70);   // título nunca fica sozinho no fim da página
     barra("6. DAS CONDENAÇÕES");
+    y += 4;
     {
-      const linhas = resumoCond.length ? resumoCond.map(r => `${r.total} – ${r.l} – ${r.portas.join(" ")}`) : ["Nenhuma condenação registrada."];
-      doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
-      const quebradas = linhas.flatMap(l => doc.splitTextToSize(l, LARG - 4) as string[]);
-      const h = 9 + quebradas.length * 4.2; garantir(h + 4);
-      doc.setDrawColor(0); doc.rect(M, y, LARG, h);
-      doc.setFont("helvetica", "bold"); doc.setTextColor(...NAVY); doc.text("RESUMO TOTAL DE MATERIAIS PARA ORÇAMENTO:", M + 2, y + 4.2);
-      doc.setFont("helvetica", "normal"); doc.setTextColor(20);
-      let yy = y + 8.4; for (const l of quebradas) { doc.text(l, M + 2, yy); yy += 4.2; }
-      y += h + 4.5;
+      const FUNDO_VERM: [number, number, number] = [253, 240, 238];
+      const totPecas = resumoCond.reduce((a, r) => a + r.total, 0);
+      const nPortasCond = itens.filter(temCond).length, nTotal = itens.filter(condTotal).length;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+      const quadro = resumoCond.length ? resumoCond.map(r => `• ${r.l}: ${r.total} un`).join("   ") : "Nenhuma peça condenada nesta execução.";
+      const lq = doc.splitTextToSize(quadro, LARG - 10) as string[];
+      const hq = 13 + lq.length * 4.4; garantir(hq + 4);
+      doc.setFillColor(...FUNDO_VERM); doc.setDrawColor(...VERM); doc.setLineWidth(0.3); doc.roundedRect(M, y, LARG, hq, 2.5, 2.5, "FD");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...VERM); doc.text("RESUMO DE TROCAS PARA ORÇAMENTO", M + 5, y + 5.5);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(60, 60, 60);
+      const sub = resumoCond.length ? `${totPecas} peça(s) condenada(s) em ${nPortasCond} porta(s)${nTotal ? ` · ${nTotal} porta(s) com condenação total da estrutura` : ""}` : "";
+      if (sub) doc.text(sub, W - M - 5, y + 5.5, { align: "right" });
+      doc.setFontSize(9); doc.setTextColor(20, 20, 20); lq.forEach((l, i) => doc.text(l, M + 5, y + 11.5 + i * 4.4));
+      y += hq + 6;
+
+      const estTab = { startY: y, margin: { left: M, right: M, bottom: 18 }, theme: "grid" as const, styles: { fontSize: 8.5, cellPadding: 2, lineColor: [150, 150, 150] as [number, number, number], lineWidth: 0.2, textColor: [20, 20, 20] as [number, number, number], valign: "middle" as const }, headStyles: { fillColor: VERM, textColor: 255, fontStyle: "bold" as const }, alternateRowStyles: { fillColor: FUNDO_VERM } };
+      if (resumoCond.length) {
+        doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...VERM); garantir(22); doc.text("Material condenado — onde está (bloco - andar - tipo)", M, y); y += 3;
+        autoTable(doc, { ...estTab, startY: y, head: [["Material", "Qtde", "Portas"]],
+          body: resumoCond.map(r => [r.l, String(r.total), itens.filter(it => (it.condenados?.[r.k] ?? 0) > 0).map(it => `${local(it) || "—"}${(it.condenados?.[r.k] ?? 0) > 1 ? ` (${it.condenados[r.k]} un)` : ""}`).join("  •  ")]),
+          columnStyles: { 0: { cellWidth: 46, fontStyle: "bold" }, 1: { cellWidth: 14, halign: "center" } } });
+        y = fimTab(doc) + 8;
+      }
+      const trocas = itens.filter(trocaEstrutura);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...VERM); garantir(18); doc.text("Portas com troca de folha ou contramarco — locais e medidas", M, y); y += 3;
+      if (!trocas.length) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...CINZA); doc.text("Nenhuma porta com troca de folha ou de contramarco.", M, y + 5); y += 12; }
+      else {
+        autoTable(doc, { ...estTab, startY: y, head: [["Local", "Especificação", "Medidas / cor"]],
+          body: trocas.map(it => [local(it) || "—", [(it.condenados?.porta_corta_fogo ?? 0) > 0 ? `Trocar ${String(it.condenados.porta_corta_fogo).padStart(2, "0")} folha` : "", (it.condenados?.contramarco ?? 0) > 0 ? "Contramarco" : ""].filter(Boolean).join(" · "),
+            [dimTxt(it) || "—", it.cor ? `Cor: ${it.cor}` : ""].filter(Boolean).join("  |  ")]) });
+        y = fimTab(doc) + 8;
+      }
+      const semExec = itens.filter(i => !i.execucao_possivel);
+      if (semExec.length) {
+        doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...VERM); garantir(22); doc.text("Portas que não puderam ser executadas", M, y); y += 3;
+        autoTable(doc, { ...estTab, startY: y, head: [["Local", "Motivo"]], body: semExec.map(it => [local(it) || "—", it.motivo_inviabilidade || "—"]), columnStyles: { 0: { cellWidth: 60 } } });
+        y = fimTab(doc) + 8;
+      }
     }
 
     // 7. Relatório completo
+    garantir(100);
     barra("7. RELATÓRIO COMPLETO DE EXECUÇÃO");
     y += 3;
     const cw = LARG / 3, FH = 56;
@@ -243,10 +284,15 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       const c3: [string, string, ([number, number, number] | undefined)?][] = [];
       if (it.execucao_possivel) c3.push(["Confirmação:", ok ? "Confirmo que todos os testes mecânicos e de fechamento automático foram realizados com sucesso." : "Informo que ainda há problemas a serem resolvidos nesta porta"]);
       else c3.push(["Motivo:", it.motivo_inviabilidade ?? ""]);
-      c3.push(["Condenados:", listaMat(it.condenados).join(", "), undefined]);
+      // condenados: um item por linha, com medidas/cor (igual ao DTS)
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+      const condBlocos = linhasCondenados(it).map(t => doc.splitTextToSize(t, cw - 6) as string[]);
+      const temCondPorta = condBlocos.length > 0 || condTotal(it);
+      if (!condBlocos.length) c3.push(["Condenados:", "Nenhum", undefined]);
+      const hCond = condBlocos.length ? 4.6 + condBlocos.reduce((a, l) => a + l.length * 4.1 + 0.8, 0) : 0;
       const hCol = (lista: { r: string; v: string }[], w: number) => lista.reduce((a, x) => a + alturaRot(w - 4, x.r, x.v), 0);
       const h1 = hCol(c1.map(([r, v]) => ({ r, v })), cw), h2 = hCol(c2.map(([r, v]) => ({ r, v })), cw), h3 = hCol(c3.map(([r, v]) => ({ r, v })), cw);
-      const hCorpo = Math.max(h1, h2, h3) + 3;
+      const hCorpo = Math.max(h1, h2, h3 + hCond) + 3;
       garantir(7 + hCorpo + 6 + FH + 4);
       // cabeçalho
       doc.setFillColor(...NAVY); doc.rect(M, y, LARG, 6, "F");
@@ -255,10 +301,16 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       y += 6;
       // corpo
       doc.setFillColor(...AZUL_CLARO); doc.rect(M, y, cw, hCorpo, "F");
+      if (temCondPorta) { doc.setFillColor(253, 240, 238); doc.rect(M + 2 * cw, y, cw, hCorpo, "F"); }
       doc.setDrawColor(0); doc.setLineWidth(0.2); doc.rect(M, y, LARG, hCorpo); doc.line(M + cw, y, M + cw, y + hCorpo); doc.line(M + 2 * cw, y, M + 2 * cw, y + hCorpo);
       let a = y + 4.5; for (const [r, v] of c1) a = rot(M + 2, a, cw - 4, r, v);
       a = y + 4.5; for (const [r, v, cor] of c2) a = rot(M + cw + 2, a, cw - 4, r, v, cor);
-      a = y + 4.5; for (const [r, v] of c3) a = rot(M + 2 * cw + 2, a, cw - 4, r, v, r === "Condenados:" ? VERM : undefined, r === "Condenados:" ? VERM : NAVY);
+      a = y + 4.5; for (const [r, v] of c3) a = rot(M + 2 * cw + 2, a, cw - 4, r, v, r === "Condenados:" && v !== "Nenhum" ? VERM : undefined, r === "Condenados:" && v !== "Nenhum" ? VERM : NAVY);
+      if (condBlocos.length) {
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...VERM); doc.text("Condenados:", M + 2 * cw + 2, a); a += 4.2;
+        doc.setFont("helvetica", "normal"); doc.setTextColor(140, 30, 20);
+        for (const l of condBlocos) { for (const ln of l) { doc.text(ln, M + 2 * cw + 3, a); a += 4.1; } a += 0.8; }
+      }
       y += hCorpo;
       // fotos
       doc.setFillColor(...AZUL); doc.rect(M, y, LARG, 6, "F");
@@ -598,8 +650,8 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
   }
 
   if (vistoria && blocoTrocasFinal) { y += 4; (blocoTrocasFinal as () => void)(); }
-  if (vistoria) {
-    // ── Credenciais e conformidade (última página)
+  {
+    // ── Credenciais e conformidade (última página) — igual no DTS e no DTE; só os textos citam "vistoria" ou "execução"
     type C3 = [number, number, number];
     const FUN: C3 = [241, 243, 242];
     const ico = {
@@ -648,7 +700,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       y += h + 6; }
     // normas de referência (texto; sem uso de marca de terceiros)
     { const gap = 4, w2 = (LARG - gap) / 2, h = 24;
-      const normas: [string, string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência", "Norma de referência das portas corta-fogo vistoriadas"], ["ABNT NBR 11785", "Barra antipânico — Requisitos", "Norma de referência das barras antipânico"]];
+      const normas: [string, string, string][] = [["ABNT NBR 11742:2026", "Porta resistente ao fogo para saída de emergência", vistoria ? "Norma de referência das portas corta-fogo vistoriadas" : "Norma de referência das portas corta-fogo atendidas"], ["ABNT NBR 11785", "Barra antipânico — Requisitos", "Norma de referência das barras antipânico"]];
       normas.forEach(([t, st, d], i) => { const x = M + i * (w2 + gap);
         doc.setFillColor(...FUN); doc.roundedRect(x, y, w2, h, 3.5, 3.5, "F"); doc.setFillColor(...P2); doc.roundedRect(x, y, 2.4, h, 1.2, 1.2, "F");
         doc.setFont("helvetica", "bold"); doc.setFontSize(12.5); doc.setTextColor(...P1); doc.text(t, x + 7, y + 8);
@@ -690,7 +742,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
     const texto = [
       "Este relatório e os demais documentos emitidos pela PORTIBRAS SISTEMAS CONTRA INCÊNDIO LTDA são confidenciais e destinam-se exclusivamente ao cliente identificado neste documento.",
       "É vedada a reprodução, a divulgação ou o compartilhamento, total ou parcial, a terceiros sem autorização prévia e por escrito da PORTIBRAS.",
-      "As informações, imagens e dados coletados durante a vistoria são tratados com sigilo e utilizados apenas para a finalidade deste relatório, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).",
+      `As informações, imagens e dados coletados durante ${vistoria ? "a vistoria" : "a execução do serviço"} são tratados com sigilo e utilizados apenas para a finalidade deste relatório, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).`,
       `O número do relatório (${registro.toUpperCase()}) é único, intransferível e não se repete. Para confirmar a autenticidade deste documento, entre em contato: vendas@portibras.com.br.`,
     ];
     doc.setFont("helvetica", "normal"); doc.setFontSize(8);
