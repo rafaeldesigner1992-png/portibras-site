@@ -438,20 +438,22 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
   if (vistoria && ex.pintura && !temF("cor")) faltasCond.push("a foto da cor da porta");
 
   useEffect(() => {
-    let vivos: string[] = [];
+    let vivos: string[] = [], ativo = true;
     (async () => {
       const novo: Partial<Record<TipoFoto, string>> = {};
       for (const t of TODOS_TIPOS_FOTO) {
         const b = await lerFotoLocal(item.id, t);
+        if (!ativo) return;
         if (b) { const u = URL.createObjectURL(b); vivos.push(u); novo[t] = u; continue; }
         // sem cópia neste aparelho (foto tirada em outro celular): mostra a que já está no servidor
         const path = t === "antes" ? item.foto_antes : t === "depois" ? item.foto_depois : t === "inviabilidade" ? item.foto_inviabilidade : item.fotos_extra?.[t];
         if (path && navigator.onLine) { const u = await urlFoto(path).catch(() => null); if (u) novo[t] = u; }
       }
+      if (!ativo) return;
       setFotos(novo);
       setExtraAbertas(FOTOS_EXTRAS.filter(t => novo[t] || item.fotos_extra?.[t]).length);
     })();
-    return () => vivos.forEach(URL.revokeObjectURL);
+    return () => { ativo = false; vivos.forEach(URL.revokeObjectURL); };
   }, [item.id]);
 
   async function tirarFoto(t: TipoFoto, f: File | undefined) {
@@ -464,7 +466,8 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
       window.alert(`Não consegui salvar a foto neste aparelho (${e instanceof Error ? e.message : "erro"}). Tire a foto de novo.`);
       return;
     }
-    setFotos(x => ({ ...x, [t]: URL.createObjectURL(blob) }));
+    const nova = URL.createObjectURL(blob);
+    setFotos(x => { if (x[t]?.startsWith("blob:")) URL.revokeObjectURL(x[t]!); return { ...x, [t]: nova }; });
     const agora = new Date().toISOString();
     if (t === "antes") set("ts_antes", agora); else if (t === "depois") set("ts_depois", agora);
   }
