@@ -9,11 +9,14 @@ export function KanbanRolagem({ children, minHeight = 420 }: { children: ReactNo
 
   useEffect(() => {
     const el = corpo.current; if (!el) return;
-    const medir = () => setLargura(el.scrollWidth);
-    medir();
-    const ro = new ResizeObserver(medir); ro.observe(el); Array.from(el.children).forEach(c => ro.observe(c));
-    const mo = new MutationObserver(medir); mo.observe(el, { childList: true, subtree: true });
-    return () => { ro.disconnect(); mo.disconnect(); };
+    let raf = 0;
+    const medir = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setLargura(el.scrollWidth)); };
+    const ro = new ResizeObserver(medir);
+    const observarFilhos = () => { ro.disconnect(); ro.observe(el); Array.from(el.children).forEach(c => ro.observe(c)); };
+    observarFilhos(); medir();
+    // só muda a lista de colunas (não cada card): observar a subárvore inteira disparava a medição a cada arrastar/digitar
+    const mo = new MutationObserver(() => { observarFilhos(); medir(); }); mo.observe(el, { childList: true });
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); };
   }, []);
 
   const sync = (de: "topo" | "corpo") => {

@@ -28,7 +28,7 @@ export function AFazerAba({ pedidos, agendadoDe, onAbrir }: { pedidos: P[]; agen
       const passaLimite = limite ? (atrasoDU(limite, prev) ?? 0) < 0 : false;
       return { p, ps, prox, limite, prev, atrasado, passaLimite, atrasoEtapa };
     })
-    .sort((a, b) => Number(b.atrasado) - Number(a.atrasado) || (a.limite ?? "9999").localeCompare(b.limite ?? "9999")), [pedidos, hoje]);
+    .sort((a, b) => Number(b.atrasado) - Number(a.atrasado) || (a.limite ?? "9999").localeCompare(b.limite ?? "9999")), [pedidos, hoje, agendadoDe]);
   const lista = linhas.filter(l => filtro === "todos" ? true : filtro === "atrasados" ? l.atrasado || l.passaLimite : l.prox?.fase === filtro);
   const cont = (k: Filtro) => linhas.filter(l => k === "todos" ? true : k === "atrasados" ? l.atrasado || l.passaLimite : l.prox?.fase === k).length;
   return (
