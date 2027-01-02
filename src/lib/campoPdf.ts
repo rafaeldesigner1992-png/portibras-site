@@ -5,6 +5,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { BANDEIRA_BR } from "@/lib/campoBandeiras";
+import qrcode from "qrcode-generator";
 import { LOGO_CREA, LOGO_CREA_PROP } from "@/lib/campoCrea";
 import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
@@ -757,6 +758,26 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       doc.setFillColor(255, 255, 255); doc.roundedRect(xl - 1.5, y + 2.5, wl + 3, hl + 3, 2, 2, "F"); try { doc.addImage(LOGO_CREA, "JPEG", xl, y + 4, wl, hl, undefined, "FAST"); } catch { /* sem logo */ }
       doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...P0); doc.text("Registro profissional", M + 111, y + 10.5);
       doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...CINZA); doc.text("Engenharia e Agronomia", M + 111, y + 15); doc.text("do Rio de Janeiro", M + 111, y + 19);
+      y += h + 6; }
+
+    // Verificação por QR Code + selo de garantia (próprio da PORTIBRAS)
+    { const h = 40, urlV = `https://www.portibras.com.br/verificar?c=${registro.toLowerCase()}`; garantir(h + 4);
+      doc.setFillColor(...FUN); doc.roundedRect(M, y, LARG, h, 3.5, 3.5, "F");
+      const qr = qrcode(0, "M"); qr.addData(urlV); qr.make(); const n = qr.getModuleCount(), tam = 30, mod = tam / n, qx = M + 6, qy = y + 5;
+      doc.setFillColor(255, 255, 255); doc.rect(qx - 1.5, qy - 1.5, tam + 3, tam + 3, "F"); doc.setFillColor(0, 0, 0);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) doc.rect(qx + c * mod, qy + r * mod, mod + 0.02, mod + 0.02, "F");
+      doc.link(qx, qy, tam, tam, { url: urlV });
+      doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...P2); doc.text("VERIFIQUE ESTE DOCUMENTO", M + 42, y + 9);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...P1); doc.text("Aponte a câmera do celular", M + 42, y + 15.5);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CINZA);
+      (doc.splitTextToSize(`Confirme a autenticidade e a validade. Ou acesse portibras.com.br/verificar e informe o nº ${registro.toUpperCase()}.`, 78) as string[]).forEach((l, i) => doc.text(l, M + 42, y + 21 + i * 3.6));
+      // selo de garantia
+      const cx = M + LARG - 22, cy = y + h / 2;
+      doc.setFillColor(...P2); doc.circle(cx, cy, 15.5, "F"); doc.setDrawColor(...P4); doc.setLineWidth(0.5); doc.circle(cx, cy, 14, "S");
+      doc.setFont("helvetica", "bold"); doc.setTextColor(255, 255, 255); doc.setFontSize(6); doc.text("GARANTIA", cx, cy - 6, { align: "center" });
+      doc.setFontSize(17); doc.text(String(GARANTIA_MESES), cx, cy + 2.5, { align: "center" });
+      doc.setFontSize(7); doc.text("MESES", cx, cy + 7, { align: "center" });
+      doc.setFontSize(4.8); doc.setTextColor(...P5); doc.text("PORTIBRAS", cx, cy + 11, { align: "center" });
       y += h + 6; }
 
     // Termo de sigilo e confidencialidade

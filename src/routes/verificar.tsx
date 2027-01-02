@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
 import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
@@ -26,6 +26,9 @@ function Verificar() {
   const [carregando, setCarregando] = useState(false);
   const [res, setRes] = useState<Res | null | "nao">(null);
   const [erro, setErro] = useState("");
+
+  useEffect(() => { if (/^[0-9a-fA-F]{8}$/.test(inicial.trim())) void consultar(); /* vindo do QR Code */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function consultar(e?: React.FormEvent) {
     e?.preventDefault();
@@ -76,6 +79,16 @@ function Verificar() {
         <p className="font-bold">Fique atento</p>
         <p className="mt-1">Somente a PORTIBRAS emite documentos com este sistema de verificação. Nenhum documento emitido por outra empresa é atestado por nós.</p>
         <p className="mt-1">Se alguma empresa disser que é associada ou filial da PORTIBRAS, confira aqui o código do documento que ela emitiu. Sem consulta válida, desconfie.</p>
+      </section>
+
+      <section className="mt-6 flex items-center gap-4 rounded-2xl bg-slate-100 p-4">
+        <div className="flex h-24 w-24 flex-shrink-0 flex-col items-center justify-center rounded-full border-4 border-[#7fe0c7] bg-[#0f6b5b] text-white">
+          <span className="text-[9px] font-bold">GARANTIA</span><span className="text-3xl font-extrabold leading-none">6</span><span className="text-[10px] font-bold">MESES</span>
+        </div>
+        <div>
+          <p className="font-bold text-[#0f3d36]">Garantia PORTIBRAS de 6 meses</p>
+          <p className="text-xs text-slate-600">Contada da data do serviço, conforme consta no documento (DTE ou DTS). Confirme a validade pelo número do documento.</p>
+        </div>
       </section>
 
       <section className="mt-6 rounded-2xl bg-[#0f3d36] p-5 text-white">
