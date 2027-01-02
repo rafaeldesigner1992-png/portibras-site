@@ -2007,7 +2007,7 @@ function LogisticaPage() {
           supabase.from("logistica_tarefas").select("pedido_id, concluida").in("pedido_id", ids),
           supabase.from("logistica_checks").select("pedido_id, aba, checked, checked_em").in("pedido_id", ids).order("checked_em", { ascending: false }),
         ]);
-        const prog: Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean }> = {};
+        const prog: Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }> = {};
         for (const id of ids) {
           const aqItens = (aqData ?? []).filter((a: { pedido_id: string }) => a.pedido_id === id);
           const tItens  = (tData  ?? []).filter((t: { pedido_id: string }) => t.pedido_id === id);
@@ -2078,6 +2078,8 @@ function LogisticaPage() {
         info:      p[pedidoId]?.info ?? false,
         aquisicao: aItens.length > 0,
         tarefas:   tItens.length > 0,
+        tarefasTotal: tItens.length,
+        tarefasConcluidas: tItens.filter(t => t.concluida).length,
       },
     }));
   }
@@ -2112,6 +2114,8 @@ function LogisticaPage() {
           info:      aba === "info"      ? novoEstado : (p[pedidoAberto.id]?.info ?? false),
           aquisicao: aba === "aquisicao" ? novoEstado : (p[pedidoAberto.id]?.aquisicao ?? false),
           tarefas:   aba === "tarefas"   ? novoEstado : (p[pedidoAberto.id]?.tarefas ?? false),
+          tarefasTotal: p[pedidoAberto.id]?.tarefasTotal ?? 0,
+          tarefasConcluidas: p[pedidoAberto.id]?.tarefasConcluidas ?? 0,
         },
       }));
     }
