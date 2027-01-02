@@ -507,7 +507,8 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         <h2 className="mr-auto text-base font-bold">{vistoria ? "Vistoria · " : ""}Porta {i.ordem}</h2>
         {existe && !somenteLeitura && <button onClick={() => confirm("Excluir esta porta?") && onExcluir(i.id)} className="flex h-11 w-11 items-center justify-center"><Trash2 className="h-5 w-5 text-red-400" /></button>}
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto p-3 pb-28">
+      <div className="flex-1 space-y-4 overflow-y-auto p-3 pb-28">
+        <Sec on={!vistoria} n={1} titulo="Identificação" legenda="Onde a porta está: bloco, andar e tipo da porta.">
         <div className="grid grid-cols-2 gap-2">
           <div><label className="text-xs font-semibold text-gray-500">Bloco / Ala</label><input value={i.bloco_ala ?? ""} onChange={e => set("bloco_ala", e.target.value || null)} className={campoTxt} /></div>
           <div><label className="text-xs font-semibold text-gray-500">Andar / Coluna</label><input value={i.andar_coluna ?? ""} onChange={e => set("andar_coluna", e.target.value || null)} className={campoTxt} /></div>
@@ -522,6 +523,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         <div><label className="text-xs font-semibold text-gray-500">Tipo da porta</label>
           <div className="flex flex-wrap gap-1.5">{TIPOS_REFERENCIA.map(t => <button key={t} onClick={() => set("tipo_referencia", t)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", i.tipo_referencia === t ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div>
         </div>
+        </Sec>
         {vistoria ? (
           <>
             {blocoNorma}
@@ -538,7 +540,8 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
           </>
         ) : (
           <>
-        {blocoNorma}
+        <Sec on n={2} titulo="Padrão normativo" legenda="Confere o mínimo que a norma exige (NBR 11.742): marque Conforme ou Não conforme em cada item.">{blocoNorma}</Sec>
+        <Sec on n={3} titulo="Execução" legenda="O que foi feito na porta: tipo de serviço, fotos de antes e depois e materiais aplicados.">
         <div><label className="text-xs font-semibold text-gray-500">Foi possível executar?</label>
           <div className="flex gap-2">{([[true, "Sim"], [false, "Não"]] as const).map(([v, r]) => <button key={r} onClick={() => set("execucao_possivel", v)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-bold", i.execucao_possivel === v ? (v ? "bg-[#1a6b2f] text-white" : "bg-red-600 text-white") : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r}</button>)}</div>
         </div>
@@ -555,13 +558,19 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
               <div className="flex gap-2">{([["manutencao", "Manutenção"], ["instalacao", "Instalação"]] as const).map(([v, r]) => <button key={v} onClick={() => set("tipo_servico", v)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-bold", i.tipo_servico === v ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{r}</button>)}</div></div>
             <div className="flex gap-2">{foto("antes", "Antes")}{foto("depois", "Depois")}</div>
             {materiais("materiais", "Materiais aplicados", "text-[#1a6b2f]")}
+          </>
+        )}
+        </Sec>
+        {i.execucao_possivel && (
+          <Sec on n={4} titulo="Teste de funcionamento" legenda="Resultado do teste: a porta fecha e trava sozinha? Registra se está OK ou se há falha.">
             <div><label className="text-xs font-semibold text-gray-500">Teste de funcionamento</label>
               <div className="flex gap-1.5">{TESTES.map(t => <button key={t} onClick={() => set("teste_funcionamento", t)} className={cn("flex-1 rounded-xl py-2.5 text-sm font-semibold", i.teste_funcionamento === t ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{t}</button>)}</div></div>
-          </>
+          </Sec>
         )}
 
           </>
         )}
+        <Sec on={!vistoria} n={5} titulo="Condenação (caso haja)" legenda="Só preencha se houver peça condenada: materiais, motivo, solução proposta e medidas para o orçamento.">
         {!(vistoria && i.teste_funcionamento === "Conforme") && <>
         {vistoria && (
           <div className="rounded-xl border border-gray-200 bg-white p-3">
@@ -617,6 +626,7 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
             <input placeholder={corPadrao ? `Cor (padrão: ${corPadrao})` : "Cor"} value={i.cor ?? ""} onChange={e => set("cor", e.target.value || null)} className={campoTxt} />
           </div></div>
         )}
+        </Sec>
       </div>
       {!somenteLeitura && (
         <div className="absolute inset-x-0 bottom-0 border-t border-gray-200 bg-white p-3">
@@ -625,6 +635,25 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
         </div>
       )}
     </div>
+  );
+}
+
+// Etapa colorida do formulário da porta (DTE): número, título e legenda curta; linha de separação entre etapas
+const CORES_ETAPA = {
+  1: "border-slate-400 bg-slate-50", 2: "border-indigo-400 bg-indigo-50/60", 3: "border-emerald-500 bg-emerald-50/60",
+  4: "border-amber-500 bg-amber-50/60", 5: "border-red-500 bg-red-50/60",
+} as const;
+const COR_NUM = { 1: "bg-slate-500", 2: "bg-indigo-500", 3: "bg-emerald-600", 4: "bg-amber-500", 5: "bg-red-600" } as const;
+function Sec({ on, n, titulo, legenda, children }: { on: boolean; n: 1 | 2 | 3 | 4 | 5; titulo: string; legenda: string; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <section className={cn("space-y-3 rounded-xl border-l-4 border-y border-r border-y-gray-200 border-r-gray-200 p-3 shadow-sm", CORES_ETAPA[n])}>
+      <div className="flex items-start gap-2 border-b border-gray-200 pb-2">
+        <span className={cn("mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-white", COR_NUM[n])}>{n}</span>
+        <div><p className="text-sm font-bold uppercase tracking-wide text-gray-800">{titulo}</p><p className="text-[11px] leading-snug text-gray-500">{legenda}</p></div>
+      </div>
+      {children}
+    </section>
   );
 }
 
