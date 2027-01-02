@@ -1,3 +1,4 @@
+import { KanbanRolagem } from "@/components/painel/KanbanRolagem";
 import { AFazerAba } from "@/components/painel/AFazerAba";
 import { LogicaEntregaCard } from "@/components/painel/LogicaEntregaCard";
 import { avisoAoMover } from "@/lib/logisticaEntrega";
@@ -447,7 +448,7 @@ const PRIORIDADE_CORES: Record<string, string> = {
 };
 
 // ─── Pedidos Logísticos (vindos do CRM) ───────────────────────────────────────
-type EtapaLogistica  = "tratamento" | "aguard_material" | "aguard_cobranca" | "em_execucao" | "concluido" | "cancelado";
+type EtapaLogistica  = "tratamento" | "aguard_material" | "aguard_cobranca" | "aguard_execucao" | "em_execucao" | "concluido" | "cancelado";
 type TipoCobranca    = "antes" | "apos" | "sem_cobranca";
 type StatusCobranca  = "aguardando" | "cobrado_parcial" | "cobrado_total";
 
@@ -3090,12 +3091,13 @@ function LogisticaPage() {
           { key: "tratamento",      label: "Tratamento",       acento: "border-t-orange-400",  pill: "bg-orange-100 text-orange-700",  dot: "bg-orange-400" },
           { key: "aguard_material", label: "Aguard. Material", acento: "border-t-amber-400",   pill: "bg-amber-100 text-amber-700",    dot: "bg-amber-400" },
           { key: "aguard_cobranca", label: "Aguard. Cobrança", acento: "border-t-blue-400",    pill: "bg-blue-100 text-blue-700",      dot: "bg-blue-400" },
+          { key: "aguard_execucao", label: "Contrato aguard. execução", acento: "border-t-teal-400", pill: "bg-teal-100 text-teal-700", dot: "bg-teal-400" },
           { key: "em_execucao",     label: "Em Execução",      acento: "border-t-violet-400",  pill: "bg-violet-100 text-violet-700",  dot: "bg-violet-400" },
           { key: "concluido",       label: "Concluído",        acento: "border-t-emerald-400", pill: "bg-emerald-100 text-emerald-700",dot: "bg-emerald-400" },
         ];
         const PROX: Record<EtapaLogistica, EtapaLogistica | null> = {
           tratamento: "aguard_material", aguard_material: "em_execucao",
-          aguard_cobranca: "em_execucao", em_execucao: "concluido",
+          aguard_cobranca: "em_execucao", aguard_execucao: "em_execucao", em_execucao: "concluido",
           concluido: null, cancelado: null,
         };
         const COB_STYLE: Record<TipoCobranca, { label: string; cls: string }> = {
@@ -3158,7 +3160,7 @@ function LogisticaPage() {
 
             {/* ── Kanban ── */}
             {!ehCelular && viewPedidos === "kanban" && (
-            <div className="flex gap-3 overflow-x-auto pb-4" style={{ minHeight: 420 }}>
+            <KanbanRolagem>
               {ETAPAS.map(etapa => {
                 const cards = pedidosLog.filter(p => p.etapa === etapa.key);
                 const volCol = cards.reduce((s, p) => s + (p.valor_venda ?? 0), 0);
@@ -3458,7 +3460,7 @@ function LogisticaPage() {
                   </div>
                 );
               })}
-            </div>
+            </KanbanRolagem>
             )} {/* fim viewPedidos === "kanban" */}
 
             {/* ── Vista Lista ── */}
@@ -3888,10 +3890,10 @@ function LogisticaPage() {
                               onChange={e => moverEtapa(pedidoAberto, e.target.value as EtapaLogistica)}
                               className="text-sm font-semibold text-gray-800 bg-transparent w-full outline-none"
                             >
-                              {(["tratamento","aguard_material","aguard_cobranca","em_execucao","concluido","cancelado"] as EtapaLogistica[]).map(e => (
+                              {(["tratamento","aguard_material","aguard_cobranca","aguard_execucao","em_execucao","concluido","cancelado"] as EtapaLogistica[]).map(e => (
                                 <option key={e} value={e}>{
                                   { tratamento:"Tratamento", aguard_material:"Aguard. Material",
-                                    aguard_cobranca:"Aguard. Cobrança", em_execucao:"Em Execução",
+                                    aguard_cobranca:"Aguard. Cobrança", aguard_execucao:"Contrato aguard. execução", em_execucao:"Em Execução",
                                     concluido:"Concluído", cancelado:"Cancelado" }[e]
                                 }</option>
                               ))}
