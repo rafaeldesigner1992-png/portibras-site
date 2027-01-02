@@ -11,8 +11,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { z } from "zod";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 
 const WHATSAPP_NUMBER = "5521968072058";
 
@@ -118,7 +116,8 @@ ${irregularBlock}
 Gostaria de validar esses pontos com um técnico e entender o modelo de faturamento direto da fábrica.`;
 }
 
-function generateReportPDF(answers: AnswerMap, client: ClientData) {
+async function generateReportPDF(answers: AnswerMap, client: ClientData) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const risk = getRiskLevel(answers);
   const today = new Date().toLocaleDateString("pt-BR");
@@ -289,7 +288,7 @@ export function Diagnostico() {
 
   function handleDownloadReport() {
     if (submittedAnswers && submittedClient) {
-      generateReportPDF(submittedAnswers, submittedClient);
+      void generateReportPDF(submittedAnswers, submittedClient);
     }
   }
 
