@@ -11,6 +11,13 @@
 create index if not exists atendimentos_data_agendada_idx on public.atendimentos (data_agendada);
 create index if not exists atendimentos_status_idx on public.atendimentos (status);
 
--- Junções N:N: a chave única já cobre compra_id/material_id; faltava o outro lado (busca e cascade de exclusão)
-create index if not exists logistica_compras_atend_pedido_idx on public.logistica_compras_atendimentos (pedido_id);
-create index if not exists logistica_mat_comprar_atend_atendimento_idx on public.logistica_materiais_comprar_atendimentos (atendimento_id);
+-- Junções N:N: só cria se a tabela existir no seu banco (não dá erro se a migration antiga nunca foi aplicada)
+do $$
+begin
+  if to_regclass('public.logistica_compras_atendimentos') is not null then
+    create index if not exists logistica_compras_atend_pedido_idx on public.logistica_compras_atendimentos (pedido_id);
+  end if;
+  if to_regclass('public.logistica_materiais_comprar_atendimentos') is not null then
+    create index if not exists logistica_mat_comprar_atend_atendimento_idx on public.logistica_materiais_comprar_atendimentos (atendimento_id);
+  end if;
+end $$;
