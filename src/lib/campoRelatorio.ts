@@ -44,6 +44,61 @@ export async function buscarCnpjCliente(s: { cliente_id: string | null; cliente_
   try { return localStorage.getItem(chave); } catch { return null; }
 }
 
+
+// ── Histórico do card do cliente no CRM ─────────────────────────────────────────────────────────────────
+// Todo DTE/DTS arquivado é registrado no histórico do lead (card) do cliente, com um link que abre o PDF arquivado.
+// O link usa o endereço interno "relatorio:<id>": o CRM troca por um link temporário do arquivo privado na hora do clique.
+type ServCrm = { cliente_id: string | null; cliente_nome: string; vistoria_id: string | null };
+async function acharLead(s: ServCrm): Promise<string | null> {
+  if (s.vistoria_id) {
+    const { data } = await supabase.from("vistorias").select("lead_id").eq("id", s.vistoria_id).maybeSingle();
+    const l = (data as { lead_id?: string | null } | null)?.lead_id; if (l) return l;
+  }
+  if (s.cliente_id) {
+    const { data } = await supabase.from("crm_leads").select("id").eq("cliente_id", s.cliente_id).order("criado_em", { ascending: false }).limit(1);
+    const l = (data as { id: string }[] | null)?.[0]?.id; if (l) return l;
+  }
+  const nome = (s.cliente_nome ?? "").trim();
+  if (nome) {
+    const { data } = await supabase.from("crm_leads").select("id").ilike("nome", nome.replace(/[\\%_]/g, m => `\\${m}`)).order("criado_em", { ascending: false }).limit(1);
+    const l = (data as { id: string }[] | null)?.[0]?.id; if (l) return l;
+  }
+  return null;
+}
+type RelCrm = { id: string; versao: number; tipo: "servico" | "vistoria"; registro: string; nome_arquivo: string };
+async function registrarNoCard(r: RelCrm, s: ServCrm): Promise<boolean> {
+  try {
+    const lead = await acharLead(s); if (!lead) return false;
+    const sigla = r.tipo === "vistoria" ? "DTS" : "DTE";
+    const { error } = await supabase.from("crm_conversas").insert({
+      lead_id: lead, autor: "Sistema",
+      texto: `📎 **${sigla} finalizado** (registro ${r.registro}, versão ${r.versao})\n[${r.nome_arquivo}](relatorio:${r.id})`,
+    });
+    return !error;
+  } catch { return false; }
+}
+// Rede de segurança: relatórios dos últimos 3 dias que ainda não foram para o card (ex.: finalizados antes desta função existir)
+const CHAVE_CRM = "campo_crm_ok";
+async function completarCardsCrm(): Promise<void> {
+  try {
+    let ok: string[] = []; try { ok = JSON.parse(localStorage.getItem(CHAVE_CRM) ?? "[]"); } catch { /* vazio */ }
+    const desde = new Date(Date.now() - 3 * 86400000).toISOString();
+    const { data: rels } = await supabase.from("relatorios_campo").select("id,servico_id,versao,tipo,registro,nome_arquivo").gte("gerado_em", desde).order("gerado_em", { ascending: false }).limit(30);
+    const novos = ((rels ?? []) as (RelCrm & { servico_id: string })[]).filter(r => !ok.includes(r.id));
+    if (!novos.length) return;
+    const { data: ja } = await supabase.from("crm_conversas").select("texto").or(novos.map(r => `texto.ilike.*relatorio:${r.id}*`).join(","));
+    const postados = new Set(((ja ?? []) as { texto: string }[]).flatMap(x => [...x.texto.matchAll(/relatorio:([0-9a-f-]{36})/g)].map(m => m[1])));
+    const { data: servs } = await supabase.from("servicos_campo").select("id,cliente_id,cliente_nome,vistoria_id").in("id", [...new Set(novos.map(r => r.servico_id))]);
+    const porId = new Map(((servs ?? []) as (ServCrm & { id: string })[]).map(x => [x.id, x]));
+    for (const r of novos) {
+      if (postados.has(r.id)) { ok.push(r.id); continue; }
+      const sv = porId.get(r.servico_id); if (!sv) continue;
+      if (await registrarNoCard(r, sv)) ok.push(r.id);
+    }
+    try { localStorage.setItem(CHAVE_CRM, JSON.stringify(ok.slice(-200))); } catch { /* sem espaço */ }
+  } catch { /* tenta na próxima sincronização */ }
+}
+
 async function arquivarUm(servicoId: string): Promise<"feito" | "aguardar" | "descartar"> {
   const s = await lerServicoLocal(servicoId);
   if (!s || s.status !== "finalizado") return "descartar";        // foi reaberto: quando finalizar de novo entra na fila
@@ -64,6 +119,7 @@ async function arquivarUm(servicoId: string): Promise<"feito" | "aguardar" | "de
       servico_id: servicoId, versao, tipo: s.tipo, registro: registroServico(s), arquivo_path: path, nome_arquivo: nomeArquivoRelatorio(s), sha256: sha, bytes: blob.size, gerado_por: sess.user.id,
     }).select("id").single();
     if (error) throw new Error(`registro: ${error.message}`);
+    await registrarNoCard({ id: (ins as { id: string }).id, versao, tipo: s.tipo, registro: registroServico(s), nome_arquivo: nomeArquivoRelatorio(s) }, s);   // card do cliente no CRM
     await pedirBackupDrive((ins as { id: string }).id);              // se falhar, fica marcado para nova tentativa
     return "feito";
   }
@@ -88,6 +144,7 @@ export async function processarArquivamentos(): Promise<void> {
     try { const r = await arquivarUm(id); if (r === "aguardar") restam.push(id); } catch { restam.push(id); }
   }
   gravarFila(restam);
+  await completarCardsCrm();
   // backups do Drive que falharam antes
   const { data: sess } = await supabase.auth.getUser();
   if (sess.user) {

@@ -3498,10 +3498,32 @@ function CrmPage() {
     setEnviando(false);
   }
 
+  // abre o PDF arquivado (DTE/DTS) gerado pelo app de campo: link temporário do arquivo privado, criado na hora do clique
+  async function abrirRelatorioArquivado(id: string) {
+    const w = window.open("", "_blank");
+    try {
+      const { data: r } = await supabase.from("relatorios_campo").select("arquivo_path").eq("id", id).maybeSingle();
+      const caminho = (r as { arquivo_path?: string } | null)?.arquivo_path;
+      if (!caminho) throw new Error("sem arquivo");
+      const { data, error } = await supabase.storage.from("relatorios-campo").createSignedUrl(caminho, 300);
+      if (error || !data?.signedUrl) throw new Error("sem link");
+      if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+    } catch { w?.close(); setToast({ msg: "Não consegui abrir o relatório agora. Tente de novo.", tipo: "erro" }); }
+  }
+
   function renderTextoComLinks(texto: string) {
     // Divide por links [texto](url) e bold **texto**
-    const partes = texto.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\)|\*\*[^*]+\*\*)/g);
+    const partes = texto.split(/(\[[^\]]+\]\((?:https?:\/\/|relatorio:)[^)]+\)|\*\*[^*]+\*\*)/g);
     return partes.map((parte, i) => {
+      const rel = parte.match(/^\[([^\]]+)\]\(relatorio:([0-9a-f-]{36})\)$/);
+      if (rel) {
+        return (
+          <a key={i} href="#" onClick={e => { e.preventDefault(); abrirRelatorioArquivado(rel[2]); }}
+            className="text-blue-600 hover:underline font-medium">
+            {rel[1]}
+          </a>
+        );
+      }
       const linkMatch = parte.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
       if (linkMatch) {
         return (
