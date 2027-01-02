@@ -6,7 +6,9 @@ export const Route = createFileRoute("/privacidade")({
     meta: [
       { title: "Política de Privacidade | PORTIBRAS" },
       { name: "description", content: "Como a PORTIBRAS trata dados pessoais e arquivos nos seus sistemas." },
+      { property: "og:url", content: "https://www.portibras.com.br/privacidade" },
     ],
+    links: [{ rel: "canonical", href: "https://www.portibras.com.br/privacidade" }],
   }),
 });
 

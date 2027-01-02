@@ -25,7 +25,9 @@ export const Route = createFileRoute("/diagnostico")({
         content:
           "Quiz técnico baseado na NBR 11.742. Receba seu nível de risco e relatório oficial em PDF na hora.",
       },
+      { property: "og:url", content: "https://www.portibras.com.br/diagnostico" },
     ],
+    links: [{ rel: "canonical", href: "https://www.portibras.com.br/diagnostico" }],
   }),
 });
 

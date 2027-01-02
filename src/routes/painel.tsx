@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/painel")({
   component: PainelLayout,
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
 });
 
 function PainelLayout() {

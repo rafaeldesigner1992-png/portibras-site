@@ -12,7 +12,10 @@ import { Execucao } from "@/components/campo/Execucao";
 import { Ranking } from "@/components/campo/Ranking";
 import { hojeISO } from "@/lib/campoIniciar";
 
-export const Route = createFileRoute("/campo")({ component: CampoApp });
+export const Route = createFileRoute("/campo")({
+  component: CampoApp,
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
+});
 
 type Aba = "agenda" | "os" | "execucao" | "ranking";
 

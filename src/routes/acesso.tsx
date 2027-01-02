@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/acesso")({
   component: AcessoPage,
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
 });
 
 function AcessoPage() {

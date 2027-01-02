@@ -32,8 +32,8 @@ export const Route = createFileRoute("/")({
         content:
           "Manutenção, instalação e laudos técnicos de portas corta-fogo no RJ. Desde 2015. Maracanã, Shopping Leblon, CCBB e +500 clientes atendidos.",
       },
-      { property: "og:image", content: "https://www.rfire.com.br/og-image.jpg" },
-      { property: "og:url", content: "https://www.rfire.com.br" },
+      { property: "og:image", content: "https://www.portibras.com.br/logo-portibras.png" },
+      { property: "og:url", content: "https://www.portibras.com.br/" },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "pt_BR" },
       { property: "og:site_name", content: "R Fire & Portibras" },
@@ -45,6 +45,7 @@ export const Route = createFileRoute("/")({
           "Manutenção, instalação e laudos técnicos de portas corta-fogo no RJ. Desde 2015.",
       },
     ],
+    links: [{ rel: "canonical", href: "https://www.portibras.com.br/" }],
   }),
 });
 
