@@ -2216,7 +2216,12 @@ function LogisticaPage() {
     const updates: Partial<PedidoLogistico> = { etapa: novaEtapa };
     if (novaEtapa === "concluido" && !pedido.entregue_em) updates.entregue_em = hojeISO();
     if (novaEtapa === "aguard_cobranca") updates.tipo_cobranca = "apos";
-    await supabase.from("logistica_pedidos").update(updates).eq("id", pedido.id);
+    const { error: erroMover } = await supabase.from("logistica_pedidos").update(updates).eq("id", pedido.id);
+    if (erroMover) {
+      setAtualizandoEtapa(null);
+      alert(`Não consegui mover o card: ${erroMover.message}\n\nSe a etapa for "Contrato aguard. execução", falta rodar o SQL 20270147_etapa_contrato_aguardando.sql no Supabase.`);
+      return;
+    }
     setPedidosLog(ps => ps.map(p => p.id === pedido.id ? { ...p, ...updates } : p));
     if (pedidoAberto?.id === pedido.id) setPedidoAberto(p => p ? { ...p, ...updates } : p);
     // Se for ticket e movido para concluido/cancelado, remove da lista de tickets em aberto
