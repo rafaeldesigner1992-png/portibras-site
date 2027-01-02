@@ -2,12 +2,7 @@
 // Serviço  → D.T.E. – Documento Técnico de Execução (modelo DTE da PORTIBRAS)
 // Vistoria → Relatório técnico / DTS (modelo Relatório técnico da PORTIBRAS)
 // Tudo aqui é determinístico: só imprime o que foi registrado no formulário, sem texto gerado por IA e sem arredondar medidas.
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
-import { BANDEIRA_BR } from "@/lib/campoBandeiras";
-import qrcode from "qrcode-generator";
-import { LOGO_CREA, LOGO_CREA_PROP } from "@/lib/campoCrea";
-import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
+import type { jsPDF } from "jspdf";   // bibliotecas pesadas (jsPDF, tabelas, selos, bandeira) só carregam quando o PDF é gerado
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
 export const GARANTIA_MESES = 6;   // garantia padrão do DTE (decisão do dono em 02/01/2027); para mudar, altere aqui
@@ -92,6 +87,9 @@ type Y = { lastAutoTable: { finalY: number } };
 const fimTab = (doc: jsPDF) => (doc as unknown as Y).lastAutoTable.finalY;
 
 export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], opcoes: OpcoesPdf = {}): Promise<Blob> {
+  const [{ jsPDF }, { default: autoTable }, { default: qrcode }, { BANDEIRA_BR }, { LOGO_CREA, LOGO_CREA_PROP }, { SELO_ISO, SELO_ROTARY }] = await Promise.all([
+    import("jspdf"), import("jspdf-autotable"), import("qrcode-generator"), import("@/lib/campoBandeiras"), import("@/lib/campoCrea"), import("@/lib/campoSelosMocelin"),
+  ]);
   const itens = itensEntrada ?? (await listarItensLocais(servico.id));
   const vistoria = servico.tipo === "vistoria";
   let blocoTrocasFinal: (() => void) | null = null;

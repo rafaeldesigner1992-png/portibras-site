@@ -3,7 +3,6 @@ import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { OrcamentosEnviados, importarItensOrcamentoParaPedido } from "@/components/painel/OrcamentosEnviados";
-import jsPDF from "jspdf";
 import {
   Plus, Search, Phone, Mail, X, LayoutList, Columns,
   Building2, FileText, Calendar, MessageSquare, ChevronRight,
@@ -899,6 +898,7 @@ body{font-family:'Times New Roman',Times,serif;background:#fff;color:#1f2937;fon
 
       // Gera PDF com jsPDF e salva no histórico
       try {
+        const { default: jsPDF } = await import("jspdf");
         const doc = new jsPDF({ unit: "pt", format: "a4" });
         const pageWidth = doc.internal.pageSize.getWidth();
         const margin = 50;
