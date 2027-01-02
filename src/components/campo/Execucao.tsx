@@ -512,12 +512,10 @@ function ItemForm({ vistoria, corPadrao, item, existe, somenteLeitura, onFechar,
           <div><label className="text-xs font-semibold text-gray-500">Bloco / Ala</label><input value={i.bloco_ala ?? ""} onChange={e => set("bloco_ala", e.target.value || null)} className={campoTxt} /></div>
           <div><label className="text-xs font-semibold text-gray-500">Andar / Coluna</label><input value={i.andar_coluna ?? ""} onChange={e => set("andar_coluna", e.target.value || null)} className={campoTxt} /></div>
         </div>
-        <div><label className="text-xs font-semibold text-gray-500">Informativo da porta <span className="font-normal text-gray-400">· pode marcar mais de um</span></label>
+        <div><label className="text-xs font-semibold text-gray-500">Informativo da porta <span className="font-normal text-gray-400">· escolha uma opção</span></label>
           <div className="mt-1 flex flex-wrap gap-2">{INFORMATIVO_PORTA.map(t => {
-            const sel = (i.informativo_porta ?? "").split(",").map(x => x.trim()).filter(Boolean);
-            const on = sel.includes(t);
-            const prox = INFORMATIVO_PORTA.filter(x => (x === t ? !on : sel.includes(x)));
-            return <button key={t} type="button" onClick={() => set("informativo_porta", prox.join(", ") || null)}
+            const on = (i.informativo_porta ?? "").split(",")[0].trim() === t;
+            return <button key={t} type="button" onClick={() => set("informativo_porta", on ? null : t)}
               className={cn("h-10 rounded-full px-4 text-sm font-semibold", on ? "bg-[#1a6b2f] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200")}>{on ? "✓ " : ""}{t}</button>;
           })}</div>
         </div>
