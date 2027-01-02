@@ -764,7 +764,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       "Este relatório e os demais documentos emitidos pela PORTIBRAS SISTEMAS CONTRA INCÊNDIO LTDA são confidenciais e destinam-se exclusivamente ao cliente identificado neste documento.",
       "É vedada a reprodução, a divulgação ou o compartilhamento, total ou parcial, a terceiros sem autorização prévia e por escrito da PORTIBRAS.",
       `As informações, imagens e dados coletados durante ${vistoria ? "a vistoria" : "a execução do serviço"} são tratados com sigilo e utilizados apenas para a finalidade deste relatório, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).`,
-      `O número do relatório (${registro.toUpperCase()}) é único, intransferível e não se repete. Para confirmar a autenticidade deste documento, entre em contato: vendas@portibras.com.br.`,
+      `O número do relatório (${registro.toUpperCase()}) é único, intransferível e não se repete. Para confirmar a autenticidade e a validade deste documento (garantia de ${GARANTIA_MESES} meses, contada da data do serviço), acesse www.portibras.com.br/verificar e informe o número, ou entre em contato: vendas@portibras.com.br.`,
     ];
     doc.setFont("helvetica", "normal"); doc.setFontSize(8);
     const ls = texto.map(t => doc.splitTextToSize(t, LARG - 12) as string[]);

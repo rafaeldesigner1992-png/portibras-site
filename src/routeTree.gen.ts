@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as VerificarRouteImport } from './routes/verificar'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PainelRouteImport } from './routes/painel'
@@ -59,6 +60,11 @@ import { Route as PainelAdminCampoRouteImport } from './routes/painel/admin-camp
 import { Route as PainelAdminRouteImport } from './routes/painel/admin'
 import { Route as PainelAuthContaAzulRouteImport } from './routes/painel/auth/conta-azul'
 
+const VerificarRoute = VerificarRouteImport.update({
+  id: '/verificar',
+  path: '/verificar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
   '/privacidade': typeof PrivacidadeRoute
+  '/verificar': typeof VerificarRoute
   '/painel/admin': typeof PainelAdminRoute
   '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
@@ -362,6 +369,7 @@ export interface FileRoutesByTo {
   '/campo': typeof CampoRoute
   '/diagnostico': typeof DiagnosticoRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/verificar': typeof VerificarRoute
   '/painel/admin': typeof PainelAdminRoute
   '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
@@ -414,6 +422,7 @@ export interface FileRoutesById {
   '/painel': typeof PainelRouteWithChildren
   '/portal': typeof PortalRouteWithChildren
   '/privacidade': typeof PrivacidadeRoute
+  '/verificar': typeof VerificarRoute
   '/painel/admin': typeof PainelAdminRoute
   '/painel/admin-campo': typeof PainelAdminCampoRoute
   '/painel/cargos': typeof PainelCargosRoute
@@ -467,6 +476,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/portal'
     | '/privacidade'
+    | '/verificar'
     | '/painel/admin'
     | '/painel/admin-campo'
     | '/painel/cargos'
@@ -516,6 +526,7 @@ export interface FileRouteTypes {
     | '/campo'
     | '/diagnostico'
     | '/privacidade'
+    | '/verificar'
     | '/painel/admin'
     | '/painel/admin-campo'
     | '/painel/cargos'
@@ -567,6 +578,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/portal'
     | '/privacidade'
+    | '/verificar'
     | '/painel/admin'
     | '/painel/admin-campo'
     | '/painel/cargos'
@@ -619,10 +631,18 @@ export interface RootRouteChildren {
   PainelRoute: typeof PainelRouteWithChildren
   PortalRoute: typeof PortalRouteWithChildren
   PrivacidadeRoute: typeof PrivacidadeRoute
+  VerificarRoute: typeof VerificarRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/verificar': {
+      id: '/verificar'
+      path: '/verificar'
+      fullPath: '/verificar'
+      preLoaderRoute: typeof VerificarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacidade': {
       id: '/privacidade'
       path: '/privacidade'
@@ -1079,6 +1099,7 @@ const rootRouteChildren: RootRouteChildren = {
   PainelRoute: PainelRouteWithChildren,
   PortalRoute: PortalRouteWithChildren,
   PrivacidadeRoute: PrivacidadeRoute,
+  VerificarRoute: VerificarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

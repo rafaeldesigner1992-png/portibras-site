@@ -1,3 +1,4 @@
+import { ExecucoesAba } from "@/components/painel/ExecucoesAba";
 import { RoteirosDoPedido } from "@/components/painel/RoteirosDoPedido";
 import { LancarServicoNoPedido } from "@/components/painel/ServicosCatalogo";
 import { diasUteisEntre, hojeISO } from "@/lib/planoEntrega";
@@ -961,7 +962,7 @@ function GanttView({ atendimentos, carregando }: { atendimentos: Atendimento[]; 
 }
 
 function LogisticaPage() {
-  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis" | "contratos">("pedidos");
+  const [aba, setAba] = useState<"estoque" | "suprimentos" | "equipe" | "tecnico" | "atendimentos" | "compras" | "gantt" | "pedidos" | "entregas" | "entregaveis" | "contratos" | "execucoes">("pedidos");
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -1078,7 +1079,7 @@ function LogisticaPage() {
   const searchAba = Route.useSearch().aba;
   const navegarLog = Route.useNavigate();
   useEffect(() => {
-    if (searchAba && searchAba !== aba && ["pedidos", "compras", "entregas", "entregaveis", "contratos", "atendimentos", "gantt", "estoque", "suprimentos", "equipe", "tecnico"].includes(searchAba)) setAba(searchAba as typeof aba);
+    if (searchAba && searchAba !== aba && ["pedidos", "compras", "entregas", "entregaveis", "contratos", "atendimentos", "execucoes", "gantt", "estoque", "suprimentos", "equipe", "tecnico"].includes(searchAba)) setAba(searchAba as typeof aba);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchAba]);
   useEffect(() => {
@@ -3026,7 +3027,7 @@ function LogisticaPage() {
       <div className="mb-3"><MetasDoSetor area="logistica" lateral={ehCelular ? <PainelTempoAtendimento relogio compacto /> : undefined} /></div>
       {/* Cabeçalho compacto: título + abas em botões */}
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
+        <h1 className="text-xl font-bold text-gray-900">Logística <span className="font-medium text-gray-400">· {({ pedidos: "Pedidos", compras: "Compras", entregas: "Entregas", entregaveis: "Entregáveis", contratos: "Contratos", atendimentos: "Atendimentos", execucoes: "Execuções", gantt: "Gantt", estoque: "Estoque", suprimentos: "Suprimentos", equipe: "Equipe", tecnico: "Área Técnica" } as Record<string, string>)[aba] ?? ""}</span></h1>
         {!ehCelular && <div className="ml-auto flex-shrink-0"><PainelTempoAtendimento relogio /></div>}
         {ehCelular && (
           <div className="order-last -mx-3 w-[calc(100%+1.5rem)] overflow-x-auto px-3 pb-1 scrollbar-none">
@@ -3038,6 +3039,7 @@ function LogisticaPage() {
                 { key: "entregaveis", label: "Entregáveis", icon: PackageCheck },
                 { key: "contratos", label: "Contratos", icon: FileText },
                 { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
+                { key: "execucoes", label: "Execuções", icon: FileCheck },
                 { key: "gantt", label: "Gantt", icon: BarChart2 },
                 { key: "estoque", label: "Estoque", icon: Package },
                 { key: "equipe", label: "Equipe", icon: HardHat },
@@ -6945,6 +6947,7 @@ function LogisticaPage() {
       {/* ═══════ ABA GANTT ═══════ */}
       {aba === "entregas" && <EntregasAba />}
       {aba === "entregaveis" && <EntregaveisAba />}
+      {aba === "execucoes" && <ExecucoesAba />}
       {aba === "contratos" && (
         <ContratosLogistica
           atendimentos={atendimentos}

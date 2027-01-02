@@ -88,6 +88,7 @@ const LOGISTICA_ABAS = [
   { key: "entregaveis", label: "Entregáveis", icon: PackageCheck },
   { key: "contratos", label: "Contratos", icon: FileText },
   { key: "atendimentos", label: "Atendimentos", icon: ClipboardList },
+  { key: "execucoes", label: "Execuções", icon: FileCheck },
   { key: "gantt", label: "Gantt", icon: BarChart2 },
   { key: "estoque", label: "Estoque", icon: Package },
   { key: "equipe", label: "Equipe", icon: HardHat },
