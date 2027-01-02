@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { calcular, type Premissas, type Mes } from "@/components/painel/AgendaAnual";
+import { Engrenagens } from "@/components/painel/Engrenagens";
 import { ProblemasMeuDia } from "@/components/painel/ProblemasMeuDia";
 import { brl, curta, diaSemana, efeito, horas, iso, nota, parte, somar, valorUnidade, DIA_CHEIO, PESO, type Compromisso, type Funil, type Modelo, type Pessoa, type Tarefa, linhasRotina, EVENTO } from "@/lib/meuDia";
 
@@ -128,23 +129,24 @@ export function MeuDia() {
   const mesHoje = Number(hoje.slice(5, 7));
   const projecao = premissas ? [1, 2, 3].map((n) => ({ dias: n * 30, m: meses.find((x) => x.mes === mesHoje + n) })).filter((x) => x.m).map((x) => ({ dias: x.dias, mes: x.m!.mes, meta: calcular(premissas, x.m!).meta })) : [];
 
+  const avisar = () => window.dispatchEvent(new CustomEvent(EVENTO, { detail: "tela" })); // atualiza os marcadores do topo
   async function marcar(t: Tarefa, feito: number) {
     const v = Math.max(0, feito);
     setTarefas((l) => l.map((x) => (x.id === t.id ? { ...x, feito: v } : x)));
     const r = await supabase.from("meu_dia_tarefas").update({ feito: v }).eq("id", t.id);
-    if (r.error) { setErro(r.error.message); carregar(); }
+    if (r.error) { setErro(r.error.message); carregar(); } else avisar();
   }
   async function retirar(t: Tarefa) {
     if (!window.confirm(`Tirar “${t.titulo}” deste dia?`)) return;
     const r = await supabase.from("meu_dia_tarefas").update({ ignorada: true }).eq("id", t.id);
     if (r.error) setErro(r.error.message);
-    carregar();
+    carregar(); avisar();
   }
   async function adicionar() {
     if (!nova.trim() || !pessoa) return;
     const r = await supabase.from("meu_dia_tarefas").insert({ pessoa, data: dia, titulo: nova.trim(), peso: 2 });
     if (r.error) setErro(r.error.message); else setNova("");
-    carregar();
+    carregar(); avisar();
   }
   async function moverVistorias(t: Tarefa, para: string) {
     const falta = t.alvo ? t.alvo - t.feito : 1;
@@ -154,13 +156,13 @@ export function MeuDia() {
       : await supabase.from("meu_dia_tarefas").insert({ pessoa: t.pessoa, data: para, titulo: t.titulo, porque: t.porque, tipo: t.tipo, alvo: falta, peso: t.peso });
     if (!r.error) await supabase.from("meu_dia_tarefas").update(t.feito ? { alvo: t.feito } : { ignorada: true }).eq("id", t.id);
     else setErro(r.error.message);
-    carregar();
+    carregar(); avisar();
   }
   async function agendar(c: Compromisso) {
     if (!window.confirm(`Marcar “${c.cliente ?? c.titulo}” na agenda em ${curta(dia)}? A Logística passa a mostrar essa data.`)) return;
     const r = await supabase.from(c.origem === "atendimento" ? "atendimentos" : "vistorias").update(c.origem === "atendimento" ? { data_agendada: dia } : { data_agendada: dia, status: "agendada" }).eq("id", c.id);
     if (r.error) setErro(r.error.message);
-    carregar();
+    carregar(); avisar();
   }
   async function vincular(id: string) {
     await supabase.from("meu_dia_pessoas").delete().eq("pessoa", "marilia");
@@ -238,7 +240,7 @@ export function MeuDia() {
           return (
             <li key={t.id} className={cn("rounded-xl border p-3", ok ? "border-emerald-200 bg-emerald-50/50" : "border-gray-200")}>
               <div className="flex items-start gap-3">
-                <button aria-label="Marcar como feito" onClick={() => marcar(t, ok ? 0 : t.alvo ?? 1)} className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border", ok ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300")}>{ok && <Check className="h-4 w-4" />}</button>
+                <button aria-label="Marcar como feito" onClick={() => marcar(t, !ok ? t.alvo ?? 1 : t.alvo && t.feito > t.alvo ? t.feito : 0)} className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border", ok ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300")}>{ok && <Check className="h-4 w-4" />}</button>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-gray-900">{t.titulo}</p>
                   {t.porque && <p className="text-xs text-gray-500">{t.porque} · {PESO[t.peso]}</p>}
@@ -261,6 +263,8 @@ export function MeuDia() {
           <button onClick={adicionar} className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white">Adicionar</button>
         </div>
       </section>
+
+      <Engrenagens />
 
       <section className={caixa}>
         <h2 className="mb-1 font-bold text-gray-900">O que esperar em 30, 60 e 90 dias</h2>

@@ -1,57 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import { EVENTO, iso, linhasRotina, parte, type Modelo, type Pessoa, type Tarefa } from "@/lib/meuDia";
+import { CONTATOS, EVENTO, iso, parte, type Tarefa } from "@/lib/meuDia";
+import { useHoje } from "@/lib/meuDiaHoje";
 
-const CONTAM = ["prospeccao", "proposta", "contrato"];
 const CURTO: Record<string, string> = { prospeccao: "Contato", proposta: "Retorno de proposta", contrato: "Oferta de contrato" };
 
 // Barra com as tarefas de hoje. Grava na mesma tabela do Meu Dia, então os dois ficam sempre iguais.
 export function BarraDoDia() {
-  const { usuario } = useAuth();
-  const { pathname } = useLocation();
-  const [pessoa, setPessoa] = useState<Pessoa | null>(null);
-  const [tarefas, setTarefas] = useState<Tarefa[]>([]);
+  const { pessoa, vinculado, tarefas, setTarefas, carregar } = useHoje();
   const [aberta, setAberta] = useState(() => localStorage.getItem("barra-dia") !== "fechada");
   const [nova, setNova] = useState<string | null>(null);
   const [perguntar, setPerguntar] = useState(false);
   const [erro, setErro] = useState(false);
-  const criado = useRef("");
-  const id = usuario?.id;
-
-  const carregar = useCallback(async () => {
-    if (!id) return;
-    const v = await supabase.from("meu_dia_pessoas").select("pessoa").eq("usuario_id", id).maybeSingle();
-    const p = (v.data as { pessoa: Pessoa } | null)?.pessoa ?? null;
-    setPessoa(p);
-    if (!p) return;
-    const hoje = iso(new Date());
-    if (criado.current !== hoje) {
-      const [cfg, mods] = await Promise.all([
-        supabase.from("meu_dia_config").select("inicio").eq("id", 1).maybeSingle(),
-        supabase.from("meu_dia_modelos").select("*").eq("ativo", true).eq("pessoa", p),
-      ]);
-      if (cfg.data && mods.data) {
-        const novas = linhasRotina(mods.data as Modelo[], hoje, hoje, cfg.data.inicio);
-        const r = novas.length ? await supabase.from("meu_dia_tarefas").upsert(novas, { onConflict: "modelo_id,data", ignoreDuplicates: true }) : null;
-        if (!r?.error) criado.current = hoje;
-      }
-    }
-    const t = await supabase.from("meu_dia_tarefas").select("*").eq("data", hoje).eq("pessoa", p).order("peso", { ascending: false }).order("titulo");
-    if (!t.error) setTarefas(((t.data ?? []) as Tarefa[]).filter((x) => !x.ignorada && x.data === hoje));
-  }, [id]);
-
-  // Recarrega ao trocar de tela, ao voltar para a aba, quando o Meu Dia avisa e a cada 30s.
-  useEffect(() => { carregar(); }, [carregar, pathname]);
-  useEffect(() => {
-    const atualizar = (e?: Event) => { if (document.visibilityState === "visible" && (e as CustomEvent | undefined)?.detail !== "barra") carregar(); };
-    const t = setInterval(() => atualizar(), 30000);
-    window.addEventListener(EVENTO, atualizar); document.addEventListener("visibilitychange", atualizar);
-    return () => { clearInterval(t); window.removeEventListener(EVENTO, atualizar); document.removeEventListener("visibilitychange", atualizar); };
-  }, [carregar]);
 
   // Clicou para ligar, chamar no WhatsApp ou mandar e-mail: pergunta se conta na meta (clicar não é o mesmo que falar).
   useEffect(() => {
@@ -68,20 +31,20 @@ export function BarraDoDia() {
     setTarefas((l) => l.map((x) => (x.id === t.id ? { ...x, feito: v } : x)));
     const r = await supabase.from("meu_dia_tarefas").update({ feito: v }).eq("id", t.id);
     setErro(!!r.error);
-    if (r.error) carregar(); else window.dispatchEvent(new CustomEvent(EVENTO, { detail: "barra" }));
+    if (r.error) carregar(); else window.dispatchEvent(new Event(EVENTO));
   }
   async function adicionar() {
     const titulo = nova?.trim();
     if (!titulo || !pessoa) return;
     const r = await supabase.from("meu_dia_tarefas").insert({ pessoa, data: iso(new Date()), titulo, peso: 2 });
     setErro(!!r.error);
-    if (!r.error) { setNova(null); carregar(); }
+    if (!r.error) { setNova(null); window.dispatchEvent(new Event(EVENTO)); }
   }
   function alternar() { localStorage.setItem("barra-dia", aberta ? "fechada" : "aberta"); setAberta(!aberta); }
 
-  if (!pessoa) return null;
+  if (!vinculado) return null;
   const feitas = tarefas.filter((t) => parte(t) >= 1).length;
-  const contaveis = tarefas.filter((t) => t.alvo && CONTAM.includes(t.tipo));
+  const contaveis = tarefas.filter((t) => t.alvo && CONTATOS.includes(t.tipo));
 
   return (
     <div className="flex-shrink-0 border-b border-gray-200 bg-white px-3 py-2 text-sm">
@@ -101,7 +64,7 @@ export function BarraDoDia() {
             const ok = parte(t) >= 1;
             return (
               <li key={t.id} title={t.titulo} className={cn("flex flex-shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-2", ok ? "border-emerald-300 bg-emerald-50" : "border-gray-200")}>
-                <button type="button" aria-label={`Marcar ${t.titulo}`} onClick={() => marcar(t, ok ? 0 : t.alvo ?? 1)} className={cn("flex h-6 w-6 items-center justify-center rounded-full border", ok ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300")}>{ok && <Check className="h-3.5 w-3.5" />}</button>
+                <button type="button" aria-label={`Marcar ${t.titulo}`} onClick={() => marcar(t, !ok ? t.alvo ?? 1 : t.alvo && t.feito > t.alvo ? t.feito : 0)} className={cn("flex h-6 w-6 items-center justify-center rounded-full border", ok ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300")}>{ok && <Check className="h-3.5 w-3.5" />}</button>
                 <span className={cn("max-w-[14rem] truncate text-xs", ok ? "text-gray-400 line-through" : "text-gray-800")}>{t.titulo}</span>
                 {t.alvo ? (
                   <>

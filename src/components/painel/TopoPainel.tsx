@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, Camera, CalendarClock, MessageCircle, User, Users, X } from "lucide-react";
+import { MarcadoresDoDia } from "@/components/painel/MarcadoresDoDia";
 import { useAuth } from "@/hooks/useAuth";
 import { useFotoUsuario } from "@/lib/fotoUsuario";
 import { useClimaHoje, diasParaFimDoAno } from "@/lib/clima";
@@ -114,6 +115,8 @@ export function TopoPainel() {
           <span className="max-xl:hidden opacity-80">· {clima.local}</span>
         </span>
       )}
+
+      <MarcadoresDoDia />
 
       <div className="ml-auto flex min-w-0 items-center gap-2 md:gap-3">
         {permitido && n > 0 && (

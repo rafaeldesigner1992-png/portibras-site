@@ -56,6 +56,7 @@ export function horas(lista: Compromisso[]): number {
 export const DIA_CHEIO = 5;
 
 // Linhas de rotina de um período (o upsert ignora as que já existem, então não apaga o que foi marcado).
+export const CONTATOS = ["prospeccao", "proposta", "contrato"]; // contatos com clientes
 export const EVENTO = "meu-dia:mudou"; // avisa a barra do topo e a tela Meu Dia uma da outra
 export function linhasRotina(modelos: Modelo[], de: string, ate: string, inicio: string, alvo?: (m: Modelo, data: string) => number | null) {
   const linhas: Record<string, unknown>[] = [];
