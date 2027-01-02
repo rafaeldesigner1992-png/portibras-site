@@ -5,7 +5,6 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import changelog from "@/lib/changelog.json";
-import versaoAtual from "@/versao.json";
 import { GrandeImplantacao } from "@/components/painel/GrandeImplantacao";
 
 export const Route = createFileRoute("/painel/versoes")({ component: VersoesPage });
@@ -71,7 +70,7 @@ function VersoesPage() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-3xl font-bold leading-none text-gray-900"><History className="h-7 w-7" /> Versões e melhorias</h1>
-          <p className="mt-1 text-sm text-gray-500">Versão atual do sistema: <b className="text-gray-800">v{versaoAtual.numero}</b> · {versoes.length} versões registradas · {lista.filter(m => m.status !== "concluido").length} melhorias na fila</p>
+          <p className="mt-1 text-sm text-gray-500">Versão atual do sistema: <b className="text-gray-800">v{__APP_VERSAO__}</b> · {versoes.length} versões registradas · {lista.filter(m => m.status !== "concluido").length} melhorias na fila</p>
         </div>
         <div className="btn-pilula-grupo">
           <button onClick={() => setAba("implantacao")} className={aba === "implantacao" ? "on" : ""}>🏗️ Grande implantação</button>
@@ -134,7 +133,7 @@ function VersoesPage() {
                             <div className="mt-2 space-y-2 border-t border-gray-100 pt-2">
                               {m.detalhe && <p className="text-xs leading-relaxed text-gray-600">{m.detalhe}</p>}
                               <div className="grid grid-cols-2 gap-1.5">
-                                <select className="input-field !py-1 text-xs" value={m.status} onChange={e => atualizar(m.id, { status: e.target.value as Status, ...(e.target.value === "concluido" && !m.versao_entregue ? { versao_entregue: versaoAtual.numero } : {}) })}>
+                                <select className="input-field !py-1 text-xs" value={m.status} onChange={e => atualizar(m.id, { status: e.target.value as Status, ...(e.target.value === "concluido" && !m.versao_entregue ? { versao_entregue: __APP_VERSAO__ } : {}) })}>
                                   {COLUNAS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                                 </select>
                                 <select className="input-field !py-1 text-xs" value={m.prioridade} onChange={e => atualizar(m.id, { prioridade: e.target.value as Prioridade })}>
