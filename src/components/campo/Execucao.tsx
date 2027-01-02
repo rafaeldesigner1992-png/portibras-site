@@ -188,7 +188,9 @@ function ServicoView({ servico, online, onVoltar, onMudou, onEnviar }: { servico
     const f: Servico = { ...s, checklist: lista, ...(ac ? { acompanhado: ac.valor === "sim", nome_acompanhante: ac.valor === "sim" ? ac.por?.trim() || null : null } : {}) };
     await salvarServicoLocal(f); setS(f);
   }
-  const check = s.checklist ?? [];
+  // itens aposentados do checklist padrão: somem também dos serviços já abertos
+  const RETIRADOS = ["Sinalizar a área de trabalho", "Limpeza e retirada de resíduos", "Resumo apresentado ao acompanhante"];
+  const check = (s.checklist ?? []).filter(c => !RETIRADOS.includes(c.texto));
   const checkFeitos = check.filter(c => c.feito).length;
 
   async function finalizar(forcar = false) {

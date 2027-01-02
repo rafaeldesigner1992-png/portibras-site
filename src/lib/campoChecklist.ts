@@ -8,14 +8,11 @@ const SERVICO: Modelo = [
   ["Antes de começar", "Conferir o escopo e a quantidade de portas do pedido", true],
   ["Antes de começar", "Separar materiais e ferramentas", false],
   ["Antes de começar", "EPIs em uso (luvas, óculos, calçado)", true],
-  ["Antes de começar", "Sinalizar a área de trabalho", false],
   ["Durante a execução", "Foto ANTES de cada porta", true],
   ["Durante a execução", "Lançar os materiais aplicados em cada porta", true],
   ["Durante a execução", "Materiais condenados registrados com foto", false],
   ["Ao terminar", "Foto DEPOIS de cada porta", true],
   ["Ao terminar", "Teste de funcionamento: a porta fecha e trava sozinha", true],
-  ["Ao terminar", "Limpeza e retirada de resíduos", false],
-  ["Ao terminar", "Resumo apresentado ao acompanhante", false],
 ];
 
 // Na vistoria o que é conferido porta a porta fica no formulário da porta; o checklist guarda só a chegada e o acompanhamento.
