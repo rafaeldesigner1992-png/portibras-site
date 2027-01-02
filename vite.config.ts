@@ -16,7 +16,7 @@ const build = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo"
 export default defineConfig({
   define: { __APP_VERSAO__: JSON.stringify(versao), __APP_COMMIT__: JSON.stringify(commit), __APP_BUILD__: JSON.stringify(build) },
   plugins: [
-    TanStackRouterVite({ routesDirectory: "./src/routes", generatedRouteTree: "./src/routeTree.gen.ts" }),
+    TanStackRouterVite({ routesDirectory: "./src/routes", generatedRouteTree: "./src/routeTree.gen.ts", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
     tsconfigPaths(),
