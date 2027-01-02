@@ -9,6 +9,9 @@ import { LOGO_CREA, LOGO_CREA_PROP } from "@/lib/campoCrea";
 import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
 import { lerFotoLocal, listarItensLocais, nomeMaterial, resumoCondenacoes, urlFoto, ITENS_NORMA, FOTOS_EXTRAS, normaIncompleta, type Item, type Servico, type TipoFoto } from "@/lib/campoOffline";
 
+export const GARANTIA_MESES = 6;   // garantia padrão do DTE (decisão do dono em 02/01/2027); para mudar, altere aqui
+// soma meses a uma data ISO (AAAA-MM-DD), mantendo o dia (ou o último dia do mês, se não existir)
+const somarMeses = (iso: string, n: number) => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); const t = new Date(y, m - 1 + n, 1); const ult = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(Math.min(d, ult)).padStart(2, "0")}`; };
 export const NORMA = "NBR 11.742/26";   // texto do modelo; para mudar o ano da norma em todos os relatórios, altere aqui
 const NAVY: [number, number, number] = [31, 56, 100];
 const AZUL: [number, number, number] = [46, 90, 156];
@@ -189,6 +192,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
       [rotCel("Hora de Início"), servico.hora_inicio || "", rotCel("Hora de Término"), servico.hora_termino || ""],
       [rotCel("Acompanhado por"), { content: servico.acompanhado ? servico.nome_acompanhante || "Sim" : "Sem acompanhante", colSpan: 3 }],
       [rotCel("Descrição do Serviço"), { content: servico.descricao || "", colSpan: 3 }],
+      [rotCel("Garantia"), { content: `${GARANTIA_MESES} meses, contados da data da execução (até ${fmtData(somarMeses(servico.data_servico, GARANTIA_MESES))})`, colSpan: 3 }],
     ], { 0: { cellWidth: 42 }, 1: { cellWidth: 42 }, 2: { cellWidth: 42 } });
 
     const atendidas = itens.filter(i => i.execucao_possivel).length;
