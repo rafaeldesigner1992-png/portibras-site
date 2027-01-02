@@ -7,8 +7,9 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 
-// Número da versão (src/versao.json, +1 a cada atualização publicada), commit e data/hora do build, mostrados no topo do painel.
-const versao = JSON.parse(readFileSync(resolve(__dirname, "src/versao.json"), "utf8")).numero as number;
+// Número da versão (o maior de src/lib/changelog.json, a mesma lista da tela "Versões"), commit e data/hora do build, mostrados no topo do painel.
+const changelog = JSON.parse(readFileSync(resolve(__dirname, "src/lib/changelog.json"), "utf8")) as { numero: number }[];
+const versao = Math.max(...changelog.map((v) => v.numero));
 const commit = (process.env.VERCEL_GIT_COMMIT_SHA ?? (() => { try { return execSync("git rev-parse HEAD").toString().trim(); } catch { return ""; } })()).slice(0, 7);
 const build = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
