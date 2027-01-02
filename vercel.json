@@ -145,7 +145,7 @@
       "destination": "/portal.html"
     },
     {
-      "source": "/((?!calculadora|api/|neon-auth/|assets/).*)",
+      "source": "/((?!calculadora|api/|neon-auth/|assets/|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ],
