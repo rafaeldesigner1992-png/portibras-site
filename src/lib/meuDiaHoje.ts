@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
@@ -23,7 +23,31 @@ async function criarRotina(pessoa: Pessoa, hoje: string) {
   return !r.error;
 }
 
+type ResHoje = { vinc: Pessoa | null; p: Pessoa | null; t: Tarefa[] | null; serv: { status: string }[] };
+let criadoHoje = ""; // "pessoa|data" já garantido neste navegador (antes era por instância do hook)
+let emVoo: { chave: string; p: Promise<ResHoje | null> } | null = null;
+
+// Busca única (sem mexer em estado do React), para poder ser dividida entre o topo e a barra do dia.
+async function buscarHoje(id: string, admin: boolean): Promise<ResHoje | null> {
+  const v = await supabase.from("meu_dia_pessoas").select("pessoa").eq("usuario_id", id).maybeSingle();
+  if (v.error) return null;
+  const vinc = (v.data as { pessoa: Pessoa } | null)?.pessoa ?? null;
+  const p: Pessoa | null = vinc ?? (admin ? "rafael" : null);
+  if (!p) return { vinc, p, t: null, serv: [] };
+  const hoje = iso(new Date());
+  if (criadoHoje !== `${p}|${hoje}` && (await criarRotina(p, hoje))) criadoHoje = `${p}|${hoje}`;
+  const [t, a] = await Promise.all([
+    supabase.from("meu_dia_tarefas").select("*").eq("data", hoje).eq("pessoa", p).order("peso", { ascending: false }).order("titulo"),
+    supabase.from("atendimentos").select("status, classificacao").eq("data_agendada", hoje),
+  ]);
+  const serv = ((a.data ?? []) as { status: string; classificacao: string | null }[]).filter((x) => x.status !== "Cancelado" && x.classificacao !== "Vistoria");
+  // "Executar serviços" só conta em dia que tem serviço na agenda.
+  const lista = t.error ? null : ((t.data ?? []) as Tarefa[]).filter((x) => !x.ignorada && x.data === hoje && (x.tipo !== "execucao" || serv.length > 0));
+  return { vinc, p, t: lista, serv };
+}
+
 // Tarefas e serviços de hoje de quem está logado. Atualiza ao trocar de tela, ao voltar para a aba, quando avisam e a cada 30s.
+// O topo e a barra do dia usam este hook ao mesmo tempo: as atualizações automáticas dividem a mesma busca.
 export function useHoje() {
   const { usuario } = useAuth();
   const { pathname } = useLocation();
@@ -31,36 +55,38 @@ export function useHoje() {
   const [vinculado, setVinculado] = useState(false);
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [servicos, setServicos] = useState<{ status: string }[]>([]);
-  const criado = useRef("");
   const id = usuario?.id, admin = usuario?.perfil === "admin";
 
-  const carregar = useCallback(async () => {
+  // forcar = true (padrão, usado depois de gravar algo): sempre busca de novo. Automático: reaproveita busca em andamento.
+  const carregarBase = useCallback(async (forcar: boolean) => {
     if (!id) return;
-    const v = await supabase.from("meu_dia_pessoas").select("pessoa").eq("usuario_id", id).maybeSingle();
-    if (v.error) return;
-    const vinc = (v.data as { pessoa: Pessoa } | null)?.pessoa ?? null;
-    const p: Pessoa | null = vinc ?? (admin ? "rafael" : null);
-    setVinculado(!!vinc); setPessoa(p);
-    if (!p) return;
-    const hoje = iso(new Date());
-    if (criado.current !== hoje && (await criarRotina(p, hoje))) criado.current = hoje;
-    const [t, a] = await Promise.all([
-      supabase.from("meu_dia_tarefas").select("*").eq("data", hoje).eq("pessoa", p).order("peso", { ascending: false }).order("titulo"),
-      supabase.from("atendimentos").select("status, classificacao").eq("data_agendada", hoje),
-    ]);
-    const serv = ((a.data ?? []) as { status: string; classificacao: string | null }[]).filter((x) => x.status !== "Cancelado" && x.classificacao !== "Vistoria");
-    setServicos(serv);
-    // "Executar serviços" só conta em dia que tem serviço na agenda.
-    if (!t.error) setTarefas(((t.data ?? []) as Tarefa[]).filter((x) => !x.ignorada && x.data === hoje && (x.tipo !== "execucao" || serv.length > 0)));
+    const chave = `${id}|${admin}|${iso(new Date())}`;
+    let p: Promise<ResHoje | null>;
+    if (!forcar && emVoo?.chave === chave) p = emVoo.p;
+    else {
+      p = buscarHoje(id, !!admin);
+      const mine = { chave, p };
+      emVoo = mine;
+      void p.finally(() => { if (emVoo === mine) emVoo = null; });
+    }
+    const r = await p;
+    if (!r) return;
+    setVinculado(!!r.vinc); setPessoa(r.p);
+    if (!r.p) return;
+    setServicos(r.serv);
+    if (r.t) setTarefas(r.t);
   }, [id, admin]);
+  const carregar = useCallback(() => carregarBase(true), [carregarBase]);
+  const carregarAuto = useCallback(() => carregarBase(false), [carregarBase]);
 
-  useEffect(() => { carregar(); }, [carregar, pathname]);
+  useEffect(() => { void carregarAuto(); }, [carregarAuto, pathname]);
   useEffect(() => {
-    const atualizar = () => { if (document.visibilityState === "visible") carregar(); };
+    const atualizar = () => { if (document.visibilityState === "visible") void carregarAuto(); };
+    const aviso = () => { if (document.visibilityState === "visible") void carregar(); }; // alguém gravou: busca de novo
     const t = setInterval(atualizar, 30000);
-    window.addEventListener(EVENTO, atualizar); document.addEventListener("visibilitychange", atualizar);
-    return () => { clearInterval(t); window.removeEventListener(EVENTO, atualizar); document.removeEventListener("visibilitychange", atualizar); };
-  }, [carregar]);
+    window.addEventListener(EVENTO, aviso); document.addEventListener("visibilitychange", atualizar);
+    return () => { clearInterval(t); window.removeEventListener(EVENTO, aviso); document.removeEventListener("visibilitychange", atualizar); };
+  }, [carregarAuto, carregar]);
 
   return { pessoa, vinculado, tarefas, setTarefas, servicos, carregar };
 }
