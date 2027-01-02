@@ -1,3 +1,4 @@
+import { RoteirosDoPedido } from "@/components/painel/RoteirosDoPedido";
 import { LancarServicoNoPedido } from "@/components/painel/ServicosCatalogo";
 import { diasUteisEntre, hojeISO } from "@/lib/planoEntrega";
 import { GanttEntregas } from "@/components/painel/GanttEntregas";
@@ -1007,7 +1008,7 @@ function LogisticaPage() {
   // progresso por pedido: { aquisicao: bool, tarefas: bool }
   const [progressoCards, setProgressoCards] = useState<Record<string, { info: boolean; aquisicao: boolean; tarefas: boolean; tarefasTotal: number; tarefasConcluidas: number }>>({});
   const [pedidoAberto, setPedidoAberto] = useState<PedidoLogistico | null>(null);
-  const [abaPedido, setAbaPedido] = useState<"entrega" | "info" | "aquisicao" | "tarefas" | "custos" | "atendimento" | "plano">("entrega");
+  const [abaPedido, setAbaPedido] = useState<"entrega" | "info" | "aquisicao" | "tarefas" | "custos" | "atendimento" | "roteiros" | "plano">("entrega");
   // Sinal laranja/vermelho de conversa ativa com o cliente (portal)
   const { sinalDe } = useSinaisConversa(true);
   // Cobranças do Conta Azul ligadas à venda do pedido aberto
@@ -3744,7 +3745,7 @@ function LogisticaPage() {
 
                   {/* Abas internas — botões em duas fileiras */}
                   {(() => {
-                    const ABAS = [{ key: "entrega", label: "Entrega" }, { key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Conversa" }, { key: "plano", label: "Plano ✨" }] as const;
+                    const ABAS = [{ key: "entrega", label: "Entrega" }, { key: "info", label: "Informações" }, { key: "aquisicao", label: "Aquisição" }, { key: "tarefas", label: "Tarefas" }, { key: "custos", label: "Custos" }, { key: "atendimento", label: "Conversa" }, { key: "roteiros", label: "Roteiros" }, { key: "plano", label: "Plano ✨" }] as const;
                     const sinalAba = sinalDe(pedidoAberto.id, (pedidoAberto as PedidoLogistico & { cnpj?: string | null }).cnpj);
                     const pendAq = aquisicoes.filter(a => a.status === "pendente").length;
                     const botao = (t: typeof ABAS[number]) => {
@@ -4606,6 +4607,10 @@ function LogisticaPage() {
                     {abaPedido === "plano" && (
                       <AgenteLogistica pedido={pedidoAberto as unknown as { id: string; cliente_empresa: string | null; cliente_nome: string | null; data_sinal?: string | null; prazo_entrega?: string | null }}
                         onAplicado={() => { carregarAquisicoes(pedidoAberto.id); carregarTarefas(pedidoAberto.id); }} />
+                    )}
+
+                    {abaPedido === "roteiros" && (
+                      <RoteirosDoPedido atendimentoId={(pedidoAberto as PedidoLogistico).atendimento_id} nomes={[pedidoAberto.cliente_empresa, pedidoAberto.cliente_nome]} />
                     )}
 
                     {abaPedido === "atendimento" && (
