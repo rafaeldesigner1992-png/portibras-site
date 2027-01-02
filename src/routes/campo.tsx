@@ -68,6 +68,8 @@ function CampoApp() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").then(async () => {
         const reg = await navigator.serviceWorker.ready;
+        // Os pedaços pesados do PDF agora carregam sob demanda: baixa-os aqui (com internet) para o PDF funcionar offline no campo.
+        if (navigator.onLine) await Promise.all([import("jspdf"), import("jspdf-autotable"), import("qrcode-generator"), import("@/lib/campoBandeiras"), import("@/lib/campoCrea"), import("@/lib/campoSelosMocelin")]).catch(() => undefined);
         const urls = Array.from(new Set(performance.getEntriesByType("resource").map(r => r.name).filter(u => u.startsWith(location.origin))));
         reg.active?.postMessage({ type: "cache", urls: [...urls, "/logo-portibras.png", "/campo.webmanifest"] });
       }).catch(() => undefined);
