@@ -51,7 +51,7 @@ export const TODOS_TIPOS_FOTO: TipoFoto[] = ["antes", "depois", "inviabilidade",
 // Itens obrigatórios por porta (NBR 11.742): true = tem, false = falta, ausente = não conferido
 export interface ItensNorma { dobradicas?: boolean; fechadura?: boolean; placa?: boolean; selo?: boolean; pintura_recusada?: boolean }
 export const ITENS_NORMA: { k: keyof ItensNorma; l: string }[] = [
-  { k: "dobradicas", l: "3 dobradiças" }, { k: "fechadura", l: "1 fechadura ou barra antipânico" },
+  { k: "dobradicas", l: "3 dobradiças do mesmo tipo, no mínimo" }, { k: "fechadura", l: "1 fechadura ou barra antipânico" },
   { k: "placa", l: "1 placa fotoluminescente" }, { k: "selo", l: "Selo normativo" },
 ];
 // Regras da vistoria a partir do que foi condenado: medidas, pintura (cor + foto da cor)

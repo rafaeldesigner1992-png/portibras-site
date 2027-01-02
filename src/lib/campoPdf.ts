@@ -318,7 +318,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
         for (const x of ITENS_NORMA) {
           const okN = compl ? it.itens_norma?.[x.k] !== false : null;
           const corN: [number, number, number] = okN === null ? [170, 180, 176] : okN ? P4 : [255, 128, 108];
-          doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(255, 255, 255); doc.text(doc.splitTextToSize(x.l, cw - 8)[0] ?? x.l, M + 4, qy);
+          doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(255, 255, 255); while (doc.getTextWidth(x.l) > cw - 8 && doc.getFontSize() > 5) doc.setFontSize(doc.getFontSize() - 0.25); doc.text(x.l, M + 4, qy);
           doc.setFillColor(...corN); doc.circle(M + 5, qy + 2.6, 0.9, "F");
           doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...corN); doc.text(okN === null ? "Não avaliado" : okN ? "Conforme" : "Não conforme", M + 7.5, qy + 3.4);
           qy += 7.4;
@@ -616,7 +616,7 @@ export async function gerarPdfServico(servico: Servico, itensEntrada?: Item[], o
           for (const x of ITENS_NORMA) {
             const ok = compl ? it.itens_norma?.[x.k] !== false : null;
             const cor: RGB = ok === null ? [170, 180, 176] : ok ? P4 : [255, 128, 108];
-            doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(255, 255, 255); doc.text(doc.splitTextToSize(x.l, c1w - 8)[0] ?? x.l, M + 4, qy);
+            doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(255, 255, 255); while (doc.getTextWidth(x.l) > c1w - 8 && doc.getFontSize() > 5) doc.setFontSize(doc.getFontSize() - 0.25); doc.text(x.l, M + 4, qy);
             doc.setFillColor(...cor); doc.circle(M + 5, qy + 2.6, 0.9, "F");
             doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...cor); doc.text(ok === null ? "Não avaliado" : ok ? "Conforme" : "Não conforme", M + 7.5, qy + 3.4);
             qy += 7.4;
