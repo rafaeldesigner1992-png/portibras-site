@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
+import { SELO_ISO, SELO_ROTARY } from "@/lib/campoSelosMocelin";
+
+const SAFE_URL = "https://transparencyreport.google.com/safe-browsing/search?url=portibras.com.br&hl=pt_BR";
 
 export const Route = createFileRoute("/verificar")({
   component: Verificar,
@@ -38,6 +41,7 @@ function Verificar() {
 
   return (
     <main className="mx-auto max-w-xl px-5 py-12 text-slate-800">
+      <img src="/logo-portibras.png" alt="PORTIBRAS" className="mb-5 h-14 w-auto" />
       <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">PORTIBRAS Sistemas contra Incêndio</p>
       <h1 className="mt-1 text-3xl font-bold">Consultar documento</h1>
       <p className="mt-2 text-slate-600">Confirme se o seu DTE (execução de serviço) ou DTS (vistoria) é autêntico e se a garantia de 6 meses, contada da data do serviço, continua valendo.</p>
@@ -67,6 +71,26 @@ function Verificar() {
           {!res.valido && <p className="mt-3 text-sm text-red-800">Para renovar a manutenção e a vistoria periódica das portas corta-fogo, fale com vendas@portibras.com.br.</p>}
         </section>
       )}
+      <section className="mt-8 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="font-bold">Fique atento</p>
+        <p className="mt-1">Somente a PORTIBRAS emite documentos com este sistema de verificação. Nenhum documento emitido por outra empresa é atestado por nós.</p>
+        <p className="mt-1">Se alguma empresa disser que é associada ou filial da PORTIBRAS, confira aqui o código do documento que ela emitiu. Sem consulta válida, desconfie.</p>
+      </section>
+
+      <section className="mt-6">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Materiais com certificação do fabricante (Mocelin)</p>
+        <div className="mt-2 flex items-center gap-4">
+          <img src={SELO_ISO} alt="Selo ISO do fabricante" className="h-16 w-auto rounded" />
+          <img src={SELO_ROTARY} alt="Selo Rotary do fabricante" className="h-16 w-auto rounded" />
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-xl border border-slate-200 p-4 text-sm">
+        <p className="font-semibold">Site verificado pelo Google Navegação Segura</p>
+        <p className="mt-1 text-slate-600">Confira você mesmo a situação de segurança de portibras.com.br no relatório público do Google.</p>
+        <a href={SAFE_URL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block font-semibold text-emerald-700 underline">Ver relatório do Google</a>
+      </section>
+
       <p className="mt-8 text-xs text-slate-500">Por sigilo, mostramos só o nome resumido do cliente. Esta consulta não exibe fotos, endereço nem valores.</p>
     </main>
   );
