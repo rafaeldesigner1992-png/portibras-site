@@ -51,7 +51,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="min-h-screen bg-background">
+    <main className="min-h-[100dvh] bg-background">
       <Navbar />
       <Hero />
       <Differentials />

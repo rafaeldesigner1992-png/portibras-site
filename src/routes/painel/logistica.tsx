@@ -3381,7 +3381,7 @@ function LogisticaPage() {
                                   <button
                                     onClick={e => { e.stopPropagation(); moverEtapa(p, prox); }}
                                     disabled={atualizandoEtapa === p.id}
-                                    className={cn("flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-semibold transition-colors opacity-0 group-hover:opacity-100",
+                                    className={cn("flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-semibold transition-colors opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100",
                                       slaExpired ? "bg-white/20 text-white hover:bg-white/30" : "bg-red-200 text-red-800 hover:bg-red-300"
                                     )}
                                   >
@@ -3490,7 +3490,7 @@ function LogisticaPage() {
                                 <button
                                   onClick={e => { e.stopPropagation(); moverEtapa(p, prox); }}
                                   disabled={atualizandoEtapa === p.id}
-                                  className="flex items-center gap-0.5 rounded-full bg-[#1a6b2f]/8 px-2 py-0.5 text-[9px] font-semibold text-[#1a6b2f] hover:bg-[#1a6b2f]/15 disabled:opacity-40 transition-colors opacity-0 group-hover:opacity-100"
+                                  className="flex items-center gap-0.5 rounded-full bg-[#1a6b2f]/8 px-2 py-0.5 text-[9px] font-semibold text-[#1a6b2f] hover:bg-[#1a6b2f]/15 disabled:opacity-40 transition-colors opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                                 >
                                   {atualizandoEtapa === p.id ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <ChevronRight className="h-2.5 w-2.5" />}
                                   Avançar
@@ -8663,7 +8663,7 @@ function LogisticaPage() {
                             <button
                               onClick={() => abrirGoogleCalendar(item)}
                               title="Agendar no Google Calendar"
-                              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 hover:border-blue-300 hover:text-blue-700 hover:bg-blue-50 transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
+                              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 hover:border-blue-300 hover:text-blue-700 hover:bg-blue-50 transition-colors opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 flex-shrink-0"
                             >
                               <CalendarIcon className="h-3.5 w-3.5" /> Google Calendar
                             </button>

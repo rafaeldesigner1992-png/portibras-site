@@ -4454,7 +4454,7 @@ function CrmPage() {
                             {isAdmin && (
                               <button
                                 onClick={() => { if (confirm("Apagar esta mensagem?")) apagarMensagem(c.id); }}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-red-100 text-gray-300 hover:text-red-500"
+                                className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1 rounded hover:bg-red-100 text-gray-300 hover:text-red-500"
                                 title="Apagar mensagem">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>

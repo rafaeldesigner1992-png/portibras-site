@@ -5,7 +5,7 @@ import { WHATSAPP_URL, trackWhatsAppConversion } from "./WhatsAppFloat";
 
 export function Hero() {
   return (
-    <section className="relative min-h-screen w-full overflow-hidden bg-charcoal-deep">
+    <section className="relative min-h-[100dvh] w-full overflow-hidden bg-charcoal-deep">
       <div className="absolute inset-0">
         <img
           src={heroImg}
@@ -18,7 +18,7 @@ export function Hero() {
         <div className="absolute inset-0 bg-gradient-to-t from-charcoal-deep via-transparent to-transparent" />
       </div>
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 pt-28 pb-16">
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] max-w-7xl flex-col justify-center px-6 pt-28 pb-16">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

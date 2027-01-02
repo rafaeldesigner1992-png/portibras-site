@@ -6,7 +6,7 @@ const items = [
     icon: Factory,
     title: "Peças Direto da Fábrica",
     desc: "Materiais faturados diretamente pelo fabricante para garantir o melhor preço e procedência original.",
-    span: "lg:col-span-2 lg:row-span-2",
+    span: "",
     accent: true,
   },
   {
@@ -25,7 +25,7 @@ const items = [
     icon: Zap,
     title: "Atendimento Ágil no RJ",
     desc: "Equipe técnica pronta para intervir com rapidez e precisão em todo o Rio de Janeiro.",
-    span: "lg:col-span-2",
+    span: "",
   },
 ];
 
@@ -52,7 +52,7 @@ export function Differentials() {
           </p>
         </motion.div>
 
-        <div className="mt-14 grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-2 gap-5">
+        <div className="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
           {items.map((item, i) => {
             const Icon = item.icon;
             return (
