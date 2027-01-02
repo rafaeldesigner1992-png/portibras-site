@@ -39,12 +39,13 @@ serve(async (req) => {
   const hoje = iso(hojeBR());
   const linhas = abertos.map((p: any) => {
     const semCob = p.tipo_cobranca === "sem_cobranca";
+    const dsp = (f: string) => (p.etapas_dispensadas ?? []).includes(f);
     const ag = p.agendado_em || (p.atendimento_id ? agend[p.atendimento_id] : null);
     const passos = [
-      { f: "cobranca", ok: semCob || (!!p.cobranca_feita_em && !!p.nf_emitida_em), prazo: p.prazo_cobranca },
-      { f: "compra", ok: !!p.compra_feita_em, prazo: p.prazo_compra },
-      { f: "separar", ok: !!p.material_separado_em, prazo: null },
-      { f: "agendar", ok: !!ag, prazo: null },
+      { f: "cobranca", ok: semCob || dsp("cobranca") || (!!p.cobranca_feita_em && !!p.nf_emitida_em), prazo: p.prazo_cobranca },
+      { f: "compra", ok: dsp("compra") || !!p.compra_feita_em, prazo: p.prazo_compra },
+      { f: "separar", ok: dsp("separar") || !!p.material_separado_em, prazo: null },
+      { f: "agendar", ok: dsp("agendar") || !!ag, prazo: null },
       { f: "entregar", ok: false, prazo: p.data_entrega },
     ];
     const prox = passos.find(s => !s.ok)!;

@@ -8,11 +8,12 @@ export interface PedidoEntrega {
   prazo_cobranca?: string | null; cobranca_feita_em?: string | null; nf_emitida_em?: string | null;
   prazo_compra?: string | null; compra_feita_em?: string | null; material_separado_em?: string | null;
   agendado_em?: string | null; entregue_em?: string | null;
+  etapas_dispensadas?: string[] | null;   // etapas marcadas como "não há necessidade"
 }
 export type Fase = "cobranca" | "compra" | "separar" | "agendar" | "entregar";
 export interface Passo {
   fase: Fase; titulo: string; legenda: string;
-  prazo: string | null; feitoEm: string | null; feito: boolean; parcial: string | null;
+  prazo: string | null; feitoEm: string | null; feito: boolean; dispensado: boolean; parcial: string | null;
   faltaAntes: string[];       // etapas anteriores ainda não feitas
 }
 // Tempo médio (dias úteis) de cada etapa, usado só para sugerir a Previsão de entrega. Ajuste aqui se a realidade for outra.
@@ -23,7 +24,8 @@ export function passosLogistica(p: PedidoEntrega, agendadoAuto?: string | null):
   const semCob = p.tipo_cobranca === "sem_cobranca";
   const cobOk = semCob || (!!p.cobranca_feita_em && !!p.nf_emitida_em);
   const agend = p.agendado_em || agendadoAuto || null;
-  const base: Omit<Passo, "faltaAntes">[] = [
+  const disp = (f: Fase) => f !== "entregar" && !!p.etapas_dispensadas?.includes(f);
+  const base0: Omit<Passo, "faltaAntes" | "dispensado">[] = [
     { fase: "cobranca", titulo: "Cobrança e nota fiscal", legenda: semCob ? "Pedido sem cobrança: etapa dispensada" : "Cobrar o cliente e emitir a nota antes de comprar o material",
       prazo: p.prazo_cobranca ?? null, feitoEm: semCob ? null : p.nf_emitida_em ?? p.cobranca_feita_em ?? null, feito: cobOk,
       parcial: semCob ? null : p.cobranca_feita_em && !p.nf_emitida_em ? "Cobrado; falta emitir a nota" : !p.cobranca_feita_em && p.nf_emitida_em ? "Nota emitida; falta cobrar" : null },
@@ -32,6 +34,7 @@ export function passosLogistica(p: PedidoEntrega, agendadoAuto?: string | null):
     { fase: "agendar", titulo: "Agendamento", legenda: "Marcar a data com o cliente (só com material comprado e separado)", prazo: null, feitoEm: agend, feito: !!agend, parcial: null },
     { fase: "entregar", titulo: "Serviço entregue", legenda: "Executar e entregar (todas as etapas anteriores cumpridas)", prazo: p.data_entrega ?? null, feitoEm: p.entregue_em ?? null, feito: p.etapa === "concluido" || !!p.entregue_em, parcial: null },
   ];
+  const base: Omit<Passo, "faltaAntes">[] = base0.map(b => { const d = disp(b.fase) || (b.fase === "cobranca" && semCob); return { ...b, dispensado: d, feito: b.feito || d, feitoEm: d ? null : b.feitoEm, parcial: d ? null : b.parcial, legenda: disp(b.fase) ? "Marcada como não há necessidade neste pedido" : b.legenda }; });
   return base.map((b, i) => ({ ...b, faltaAntes: base.slice(0, i).filter(x => !x.feito).map(x => ROTULO_FASE[x.fase]) }));
 }
 

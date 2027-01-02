@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { hojeISO } from "@/lib/planoEntrega";
 import { atrasoDU, br, limiteDoPedido, passosLogistica, previsaoEntrega, type PedidoEntrega } from "@/lib/logisticaEntrega";
 
-type Patch = Partial<Record<"prazo_comercial" | "data_entrega" | "prazo_cobranca" | "cobranca_feita_em" | "nf_emitida_em" | "prazo_compra" | "compra_feita_em" | "material_separado_em" | "agendado_em" | "entregue_em", string | null>>;
+type Patch = { etapas_dispensadas?: string[] } & Partial<Record<"prazo_comercial" | "data_entrega" | "prazo_cobranca" | "cobranca_feita_em" | "nf_emitida_em" | "prazo_compra" | "compra_feita_em" | "material_separado_em" | "agendado_em" | "entregue_em", string | null>>;
 
 const campoData = "h-9 rounded-lg border border-gray-300 bg-white px-2 text-xs text-gray-800";
 
@@ -63,7 +63,8 @@ export function LogicaEntregaCard({ pedido, agendadoAuto, onSalvar }: { pedido: 
                     {p.feito ? <Check className="h-3.5 w-3.5" /> : bloqueado ? <Lock className="h-3 w-3" /> : i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-gray-900">{p.titulo}{p.feito && p.feitoEm && <span className="ml-2 text-[11px] font-medium text-emerald-700">feito em {br(p.feitoEm)}</span>}
+                    <p className="text-sm font-bold text-gray-900">{p.titulo}{p.dispensado && <span className="ml-2 rounded-full bg-gray-100 px-1.5 py-0.5 text-[9px] font-bold text-gray-500">NÃO HÁ NECESSIDADE</span>}
+                      {p.feito && !p.dispensado && p.feitoEm && <span className="ml-2 text-[11px] font-medium text-emerald-700">feito em {br(p.feitoEm)}</span>}
                       {vez === p.fase && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">PRÓXIMA</span>}</p>
                     <p className="text-[11px] text-gray-500">{p.legenda}</p>
                     {p.parcial && <p className="text-[11px] font-semibold text-amber-700">{p.parcial}</p>}
@@ -71,7 +72,10 @@ export function LogicaEntregaCard({ pedido, agendadoAuto, onSalvar }: { pedido: 
                     {atraso !== null && atraso < 0 && <p className="text-[11px] font-semibold text-red-600">Prazo vencido há {-atraso} dia(s) útil(eis)</p>}
                   </div>
                 </div>
-                {!(p.fase === "cobranca" && pedido.tipo_cobranca === "sem_cobranca") && (
+                {p.dispensado && !(p.fase === "cobranca" && pedido.tipo_cobranca === "sem_cobranca") && (
+                  <div className="mt-2 pl-8"><button type="button" onClick={() => onSalvar({ etapas_dispensadas: (pedido.etapas_dispensadas ?? []).filter(x => x !== p.fase) })} className="h-8 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-600">Reativar etapa</button></div>
+                )}
+                {!p.dispensado && (
                   <div className="mt-2 flex flex-wrap gap-2 pl-8">
                     {p.fase === "cobranca" && <>
                       <Data rotulo="Prazo" valor={pedido.prazo_cobranca} onChange={v => onSalvar({ prazo_cobranca: v })} />
@@ -88,6 +92,10 @@ export function LogicaEntregaCard({ pedido, agendadoAuto, onSalvar }: { pedido: 
                     {!p.feito && p.fase !== "cobranca" && (
                       <button type="button" onClick={() => onSalvar(p.fase === "compra" ? { compra_feita_em: hoje } : p.fase === "separar" ? { material_separado_em: hoje } : p.fase === "agendar" ? { agendado_em: hoje } : { entregue_em: hoje })}
                         className="mt-3 h-9 self-end rounded-lg bg-[#1a6b2f] px-3 text-xs font-bold text-white">Feito hoje</button>
+                    )}
+                    {!p.feito && p.fase !== "entregar" && (
+                      <button type="button" onClick={() => onSalvar({ etapas_dispensadas: [...(pedido.etapas_dispensadas ?? []), p.fase] })}
+                        className="mt-3 h-9 self-end rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-600">Não há necessidade</button>
                     )}
                     {p.fase === "cobranca" && !p.feito && (
                       <button type="button" onClick={() => onSalvar({ cobranca_feita_em: pedido.cobranca_feita_em ?? hoje, nf_emitida_em: pedido.nf_emitida_em ?? hoje })}

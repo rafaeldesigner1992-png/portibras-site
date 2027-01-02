@@ -494,7 +494,7 @@ interface PedidoLogistico {
   contrato_visita?: number | null;
   atendimento_id?: string | null;
   prazo_comercial?: string | null; data_entrega?: string | null; prazo_cobranca?: string | null; cobranca_feita_em?: string | null; nf_emitida_em?: string | null;
-  prazo_compra?: string | null; compra_feita_em?: string | null; material_separado_em?: string | null; agendado_em?: string | null; entregue_em?: string | null;
+  prazo_compra?: string | null; compra_feita_em?: string | null; material_separado_em?: string | null; agendado_em?: string | null; entregue_em?: string | null; etapas_dispensadas?: string[] | null;
 }
 
 interface ItemAquisicao {
