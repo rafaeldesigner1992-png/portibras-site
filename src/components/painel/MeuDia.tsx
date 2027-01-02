@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { calcular, type Premissas, type Mes } from "@/components/painel/AgendaAnual";
 import { ProblemasMeuDia } from "@/components/painel/ProblemasMeuDia";
-import { brl, curta, diaSemana, efeito, horas, iso, nota, parte, somar, valorUnidade, DIA_CHEIO, PESO, type Compromisso, type Funil, type Modelo, type Pessoa, type Tarefa } from "@/lib/meuDia";
+import { brl, curta, diaSemana, efeito, horas, iso, nota, parte, somar, valorUnidade, DIA_CHEIO, PESO, type Compromisso, type Funil, type Modelo, type Pessoa, type Tarefa, linhasRotina, EVENTO } from "@/lib/meuDia";
 
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const NOMES: Record<Pessoa, string> = { rafael: "Rafael", marilia: "Marília" };
@@ -61,16 +61,10 @@ export function MeuDia() {
     setPessoa((atual) => atual ?? vinculos.find((v) => v.usuario_id === usuario.id)?.pessoa ?? "rafael");
 
     // Cria as tarefas de rotina que faltam (não sobrescreve o que já foi marcado).
-    const novas: Record<string, unknown>[] = [];
-    for (let d = de < cfg.data.inicio ? cfg.data.inicio : de; d <= ate; d = somar(d, 1)) {
-      for (const md of (modelos.data ?? []) as Modelo[]) {
-        if (!md.dias.includes(diaSemana(d)) || (md.de && d < md.de) || (md.ate && d > md.ate)) continue;
-        let alvo = md.alvo;
-        const mes = lm.find((x) => x.mes === Number(d.slice(5, 7)) && x.ano === Number(d.slice(0, 4)));
-        if (md.tipo === "vistoria" && prem && mes) alvo = Math.max(1, Math.ceil(calcular(prem, mes).vistorias / 13)); // ~13 dias de vistoria por mês
-        novas.push({ modelo_id: md.id, pessoa: md.pessoa, data: d, titulo: md.titulo, porque: md.porque, tipo: md.tipo, alvo, peso: md.peso });
-      }
-    }
+    const novas = linhasRotina((modelos.data ?? []) as Modelo[], de, ate, cfg.data.inicio, (md, d) => {
+      const mes = lm.find((x) => x.mes === Number(d.slice(5, 7)) && x.ano === Number(d.slice(0, 4)));
+      return md.tipo === "vistoria" && prem && mes ? Math.max(1, Math.ceil(calcular(prem, mes).vistorias / 13)) : md.alvo; // ~13 dias de vistoria por mês
+    });
     if (novas.length) {
       const r = await supabase.from("meu_dia_tarefas").upsert(novas, { onConflict: "modelo_id,data", ignoreDuplicates: true });
       if (r.error) setErro(r.error.message);
@@ -105,6 +99,13 @@ export function MeuDia() {
     setEstado("pronto");
   }, [usuario, dia, hoje, admin]);
   useEffect(() => { carregar(); }, [carregar]);
+  // Mantém a tela viva: marcações feitas na barra do topo ou no outro aparelho aparecem sozinhas.
+  useEffect(() => {
+    const atualizar = (e?: Event) => { if (document.visibilityState === "visible" && (e as CustomEvent | undefined)?.detail !== "tela") carregar(); };
+    const t = setInterval(() => atualizar(), 60000);
+    window.addEventListener(EVENTO, atualizar); document.addEventListener("visibilitychange", atualizar);
+    return () => { clearInterval(t); window.removeEventListener(EVENTO, atualizar); document.removeEventListener("visibilitychange", atualizar); };
+  }, [carregar]);
 
   const funil: Funil | null = premissas ? { contatoVistoria: taxa, fechamento: premissas.fechamento, ticket: premissas.ticket, valorContrato: premissas.contrato_valor } : null;
   // "Executar serviços" só conta em dia que tem serviço na agenda.

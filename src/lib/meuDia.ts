@@ -54,3 +54,16 @@ export function horas(lista: Compromisso[]): number {
   }, 0);
 }
 export const DIA_CHEIO = 5;
+
+// Linhas de rotina de um período (o upsert ignora as que já existem, então não apaga o que foi marcado).
+export const EVENTO = "meu-dia:mudou"; // avisa a barra do topo e a tela Meu Dia uma da outra
+export function linhasRotina(modelos: Modelo[], de: string, ate: string, inicio: string, alvo?: (m: Modelo, data: string) => number | null) {
+  const linhas: Record<string, unknown>[] = [];
+  for (let d = de < inicio ? inicio : de; d <= ate; d = somar(d, 1)) {
+    for (const m of modelos) {
+      if (!m.dias.includes(diaSemana(d)) || (m.de && d < m.de) || (m.ate && d > m.ate)) continue;
+      linhas.push({ modelo_id: m.id, pessoa: m.pessoa, data: d, titulo: m.titulo, porque: m.porque, tipo: m.tipo, alvo: alvo ? alvo(m, d) : m.alvo, peso: m.peso });
+    }
+  }
+  return linhas;
+}
